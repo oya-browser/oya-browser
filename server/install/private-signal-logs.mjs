@@ -3,6 +3,10 @@
  * WhatsApp session objects (keys included) from their session code, so this script used to
  * patch those files; libsignal 7 ships without a console call. It now only checks that none
  * came back, at install and again when the adapter starts, since a package can change between.
+ *
+ * A tripwire for a careless upstream change, not the control: the regex misses aliased or
+ * computed console access. What keeps keys out of the logs is the silent logger the socket
+ * passes to baileys (whatsapp/socket.ts socketConfig), which its Signal core logs through.
  */
 import fs from 'node:fs';
 import path from 'node:path';

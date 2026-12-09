@@ -8,7 +8,7 @@ const { create } = await import('../../../../../src/modules/assistants/records.t
 const { connect, acquire, disconnect } = await import('../../../../../src/modules/assistants/whatsapp/store.ts');
 const { authentication } = await import('../../../../../src/modules/assistants/whatsapp/auth.ts');
 const { savePolicy } = await import('../../../../../src/modules/assistants/whatsapp/policy.ts');
-const { incoming, waVersion } = await import('../../../../../src/modules/assistants/whatsapp/socket.ts');
+const { incoming, socketConfig, waVersion } = await import('../../../../../src/modules/assistants/whatsapp/socket.ts');
 const { flush } = await import('../../../../../src/modules/assistants/whatsapp/outbox.ts');
 const { processThread } = await import('../../../../../src/modules/assistants/worker.ts');
 const { unpack } = await import('../../../../../src/modules/assistants/records.ts');
@@ -73,8 +73,13 @@ it('handles only new direct messages and sends a saved response once', async () 
   assert.equal((await svc.store.list('assistant_device_key', { project: p })).length, 0);
 });
 
-// Signal session secrets never reaching the logs is held by install/private-signal-logs.mjs, which
-// refuses a libsignal with any console call (tests/unit/install/private-signal-logs.test.ts).
+it('hands baileys a logger that drops everything, so Signal keys never reach a log', () => {
+  const { logger } = socketConfig({}, [2, 3000, 1]);
+  assert.equal(logger.level, 'silent');
+  assert.equal(logger.child({ class: 'signal' }), logger);
+  for (const level of ['trace', 'debug', 'info', 'warn', 'error'])
+    assert.equal(logger[level]({ key: 'secret' }), undefined);
+});
 
 it('binds calendar commands and replies to the verified sender when a phone number is reassigned', async () => {
   const project = (await svc.project('calendar-lids')).id;

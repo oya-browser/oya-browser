@@ -73,24 +73,8 @@ it('handles only new direct messages and sends a saved response once', async () 
   assert.equal((await svc.store.list('assistant_device_key', { project: p })).length, 0);
 });
 
-it('keeps Signal session diagnostics out of both worker output streams', async () => {
-  const { spawnSync } = await import('node:child_process');
-  const script = `
-    const {createRequire}=require('node:module');
-    const signal=createRequire(require.resolve('baileys'))('libsignal');
-    const record=Object.create(signal.SessionRecord.prototype);
-    const session={indexInfo:{closed:-1},currentRatchet:{rootKey:'OUTPUT-CANARY'}};
-    record.closeSession(session);
-    record.closeSession(session);
-    record.openSession(session);
-  `;
-  const result = spawnSync(process.execPath, ['-e', script], {
-    cwd: new URL('../../../../../', import.meta.url),
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stdout + result.stderr, /OUTPUT-CANARY/);
-});
+// Signal session secrets never reaching the logs is held by install/private-signal-logs.mjs, which
+// refuses a libsignal with any console call (tests/unit/install/private-signal-logs.test.ts).
 
 it('binds calendar commands and replies to the verified sender when a phone number is reassigned', async () => {
   const project = (await svc.project('calendar-lids')).id;

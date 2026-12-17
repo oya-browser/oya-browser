@@ -19,7 +19,7 @@ const API = process.env.OYA_API_URL || 'https://oyabrowser.com/api';
 /** The MoveGB project's key, from the console's project settings. */
 const KEY = process.env.OYA_PROJECT_KEY;
 /** How long one reply may take: the server's own reply deadline plus queueing. */
-const REPLY_TIMEOUT_MS = 240_000;
+const REPLY_TIMEOUT_MS = 330_000;
 /** Gap between polls for a reply. */
 const POLL_MS = 2_000;
 /** Worker states that mean the reply is not ready yet. */

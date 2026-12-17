@@ -13,8 +13,11 @@ export const LIMITS = {
   attachedSkills: 8,
   skillText: 1500,
 };
-/** Upper bound before treating an interrupted model call as an unknown outcome. */
-export const LEASE_MS = 300_000;
+/**
+ * Upper bound before treating an interrupted model call as an unknown outcome. It must outlast the longest turn:
+ * MEDIA_MS, REPLY_MS and the builder's event functions around the reply, or another worker answers it again.
+ */
+export const LEASE_MS = 400_000;
 /** Time between worker recovery scans. */
 export const RECOVERY_MS = 15_000;
 /** Operators enable the preview after provisioning model access. */
@@ -51,8 +54,11 @@ export const ACTIVE_CONTACTS = 8;
 export const PRESENCE_MS = 6000;
 /** Grace period for active turns during a server shutdown. */
 export const REPLY_DRAIN_MS = 20_000;
-/** Bound independently admitted browser lifetimes below the turn lease. */
-export const LOOKUP_MS = 55_000;
+/**
+ * How long one page may take, its browser's start included. A search and the result it opens get one each: sharing
+ * 55 seconds, they needed about 50, so any slow start lost the result.
+ */
+export const LOOKUP_MS = 60_000;
 /** Allow the managed browser to enroll and render its document. */
 export const READY_POLL_MS = 350;
 /** How often a read waiting for a free browser asks again; each try takes the project's lock, so not more often. */
@@ -68,15 +74,15 @@ export const SETTLE_POLL_MS = 1_000;
 export const SETTLE_QUIET_MS = 5_000;
 /** Shorter text than this is likely a shell still waiting for its booking widget or timetable. */
 export const THIN_PAGE_CHARS = 1_500;
-/** The longest a read waits for a thin or ever-changing page before taking what is there. */
-export const SETTLE_MAX_MS = 16_000;
+/** The longest a read waits for a thin or ever-changing page before taking what is there: some show prices only after 16 seconds. */
+export const SETTLE_MAX_MS = 30_000;
 /** Keep evidence within a short-message model budget. */
 export const PAGE_CHARS = 20_000;
 
 /** Model IDs the self-host operator explicitly permits on their shared provider credential. */
 export const localModels = () => (process.env.OYA_ASSISTANTS_LOCAL_MODELS || '').split(',').map((id) => id.trim());
-/** Leave enough time to record a timed-out turn before another worker can reclaim its lease. */
-export const REPLY_MS = 210_000;
+/** Room for a full search and then a second round of reads, and still inside LEASE_MS so a timed-out turn is recorded. */
+export const REPLY_MS = 300_000;
 /** Bound the list a public search page may offer to the source selector. */
 export const SEARCH_LINKS = 12;
 /** Consent and its confirmation must finish within one short pairing window. */
@@ -128,7 +134,9 @@ export const TURN_READS = 6;
 /** Time kept back from the reply deadline for the model calls inside a read and the final tool-free answer. */
 export const SYNTHESIS_MS = 40_000;
 /** Browser visits one read can make: the page itself and the one link followed from it. */
-export const READ_HOPS = 1;
+export const READ_HOPS = 2;
+/** Search results tried before a search counts as failed; the second gets only the time the first two pages left over. */
+export const SEARCH_TRIES = 2;
 /** The window browser lookups are counted over, matching the hourly sandbox quota they draw on. */
 export const LOOKUP_WINDOW_MS = 3_600_000;
 /** Governed browsers one contact may start per hour: ten fully read replies, so no contact can drain a project. */
@@ -148,7 +156,7 @@ export const MEDIA_MAX_BYTES = 5_000_000;
 export const VOICE_MAX_SECONDS = 120;
 /**
  * The download and the one model call that turn a voice note or photo into text. It runs before the reply, so
- * MEDIA_MS + REPLY_MS must stay under LEASE_MS or another worker could reclaim the turn mid-reply.
+ * MEDIA_MS and REPLY_MS together must stay under LEASE_MS or another worker could reclaim the turn mid-reply.
  */
 export const MEDIA_MS = 45_000;
 /** The sample rate voice notes are decoded to: enough for speech, and a third of the size of Opus's 48 kHz. */

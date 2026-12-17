@@ -1,5 +1,7 @@
 /** A public read starts a standard Oya Cloud browser under a fresh identity, and always stops it. */
 import assert from 'node:assert/strict';
+import dns from 'node:dns/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { after, afterEach, beforeEach, it, mock } from 'node:test';
 import { ownDataDir, restoreEnv } from '../../support/data-dir.ts';
 
@@ -18,10 +20,10 @@ after(() => Object.entries(saved).forEach(([name, value]) => restoreEnv(name, va
 const { control } = await import('../../../../src/modules/control/service.ts');
 const { WORKERS } = await import('../../../../src/drivers/sandbox/worker.ts');
 const { create } = await import('../../../../src/modules/assistants/records.ts');
-const { lookup } = await import('../../../../src/modules/assistants/browser.ts');
+const { lookup, recoverLookups } = await import('../../../../src/modules/assistants/browser.ts');
 const { publicPersonaId } = await import('../../../../src/modules/personas/index.ts');
 const { container } = await import('../../../../src/app/container.ts');
-const { SLOT_WAIT_MS } = await import('../../../../src/modules/assistants/constants.ts');
+const { LOOKUP_MS, SLOT_WAIT_MS } = await import('../../../../src/modules/assistants/constants.ts');
 
 let key: string;
 let project: string;
@@ -75,6 +77,7 @@ beforeEach(async (t) => {
 });
 afterEach(() => {
   mock.restoreAll();
+  syncBuiltinESMExports();
   delete WORKERS.fake;
 });
 
@@ -298,3 +301,141 @@ it('keeps the first page when the followed one cannot be opened', async () => {
   assert.equal(page.url, PAGE);
   assert.equal(page.from, undefined);
 });
+
+/** A clock the fake site moves on, so a test can spend a minute without waiting one. */
+function clock() {
+  const real = Date.now.bind(Date);
+  let ahead = 0;
+  mock.method(Date, 'now', () => real() + ahead);
+  return (ms: number) => void (ahead += ms);
+}
+/** A search results page offering these links, in order. */
+const SEARCH = 'https://search.yahoo.com/search?p=yoga';
+const results = (...urls: string[]) => ({
+  url: SEARCH,
+  markdown: 'Results',
+  elements: urls.map((href) => ({ href, text: 'Result' })),
+});
+/** A site whose pages each take `ms` to open. */
+function slowly(site, ms: number) {
+  const pass = clock();
+  const answer = pages(site);
+  mock.method(globalThis, 'fetch', async (url, init) => {
+    if (JSON.parse(init.body).action === 'navigate') pass(ms);
+    return answer(url, init);
+  });
+}
+/** Picks the best result still on offer. */
+const best = async (page) => page.links[0]?.url;
+
+it('gives a search and the result it opens a full LOOKUP_MS each, and recovery leaves them alone', async () => {
+  slowly({ [SEARCH]: results(PAGE), [PAGE]: { url: PAGE, markdown: 'Pass £160' } }, LOOKUP_MS - 15_000);
+  const pass = clock();
+  const cancel = mock.method(control(), 'cancel');
+  const page = await lookup(key, await turn(), { query: 'yoga' }, async (first) => {
+    pass(15_000);
+    await recoverLookups();
+    assert.equal(cancel.mock.callCount(), 0);
+    return best(first);
+  });
+  assert.match(page.text, /Pass £160/);
+});
+
+it('opens the next search result when the first will not open', async () => {
+  const closed = 'https://10.0.0.5/x';
+  mock.method(
+    globalThis,
+    'fetch',
+    pages({ [SEARCH]: results(closed, PAGE), [PAGE]: { url: PAGE, markdown: 'Pass £160' } }),
+  );
+  const page = await lookup(key, await turn(), { query: 'yoga' }, best);
+  assert.equal(page.url, PAGE);
+});
+
+it('stops after SEARCH_TRIES results, and says so by returning no followed page', async () => {
+  const picked = mock.fn(best);
+  mock.method(globalThis, 'fetch', pages({ [SEARCH]: results('https://10.0.0.5/', 'https://10.0.0.6/', PAGE) }));
+  const page = await lookup(key, await turn(), { query: 'yoga' }, picked);
+  assert.equal(picked.mock.callCount(), 2);
+  assert.equal(page.from, undefined);
+});
+
+it('does not try another result without time for it to fill in', async () => {
+  const picked = mock.fn(best);
+  const pass = clock();
+  const answer = pages({
+    [SEARCH]: results('https://93.184.216.35/', PAGE),
+    [PAGE]: { url: PAGE, markdown: 'Loading' },
+  });
+  mock.method(globalThis, 'fetch', async (url, init) => {
+    if (!JSON.parse(init.body).params.url?.includes('216.35')) return answer(url, init);
+    pass(LOOKUP_MS + 35_000);
+    throw Error('The site never answered');
+  });
+  const page = await lookup(key, await turn(), { query: 'yoga' }, picked);
+  assert.equal(picked.mock.callCount(), 1);
+  assert.equal(page.from, undefined);
+});
+
+/** Reports a short page whose price appears only after `at` ms. */
+function late(at: number) {
+  const pass = clock();
+  let shown = 0;
+  mock.method(globalThis, 'fetch', async (_url, init) => {
+    const analyze = JSON.parse(init.body).action === 'analyze';
+    if (analyze) pass(shown ? 4_000 : 0);
+    shown += analyze ? 4_000 : 0;
+    const data = analyze ? { url: PAGE, markdown: shown > at ? 'Pass £160' : 'Loading', elements: [] } : {};
+    return { ok: true, json: async () => ({ ok: true, data }) };
+  });
+}
+it('waits for a price that appears twenty seconds after the page opens', async () => {
+  late(20_000);
+  assert.match((await lookup(key, await turn(), { url: PAGE })).text, /Pass £160/);
+});
+
+it('takes a thin page that arrived late rather than losing it when its time runs out', async () => {
+  slowly({}, LOOKUP_MS - 20_000);
+  const opened = globalThis.fetch;
+  const pass = clock();
+  mock.method(globalThis, 'fetch', async (url, init) => {
+    if (JSON.parse(init.body).action !== 'analyze') return opened(url, init);
+    pass(4_000);
+    return { ok: true, json: async () => ({ ok: true, data: { url: PAGE, markdown: 'Open 9 to 5', elements: [] } }) };
+  });
+  assert.match((await lookup(key, await turn(), { url: PAGE })).text, /Open 9 to 5/);
+});
+
+/** Public addresses for the names these tests use, so nothing asks a real resolver. */
+function names(table: Record<string, string>) {
+  mock.method(dns, 'lookup', async (host) => [{ address: table[host], family: 4 }]);
+  syncBuiltinESMExports();
+}
+for (const [asked, landed] of [
+  ['https://venue.test/', 'https://www.venue.test/'],
+  ['https://www.venue.test/', 'https://venue.test/'],
+])
+  it(`reads ${asked} when it redirects to ${landed}`, async () => {
+    names({ 'venue.test': '93.184.216.34', 'www.venue.test': '93.184.216.34' });
+    commands({ url: landed, markdown: 'Drop-in £14', elements: [] });
+    assert.match((await lookup(key, await turn(), { url: asked })).text, /Drop-in £14/);
+  });
+
+it('refuses a www redirect that resolves to a private address', async () => {
+  names({ 'venue.test': '93.184.216.34', 'www.venue.test': '10.0.0.5' });
+  commands({ url: 'https://www.venue.test/', markdown: 'Router admin', elements: [] });
+  await assert.rejects(lookup(key, await turn(), { url: 'https://venue.test/' }));
+});
+
+for (const landed of ['https://other.test/', 'https://shop.venue.test/', 'https://www.venue.test:8443/'])
+  it(`never reads ${landed} for https://venue.test/`, async () => {
+    names({ 'venue.test': '93.184.216.34', 'www.venue.test': '93.184.216.34' });
+    const pass = clock();
+    commands({ url: landed, markdown: 'Elsewhere', elements: [] });
+    const answer = globalThis.fetch;
+    mock.method(globalThis, 'fetch', async (url, init) => {
+      pass(10_000);
+      return answer(url, init);
+    });
+    await assert.rejects(lookup(key, await turn(), { url: 'https://venue.test/' }), /timed out/);
+  });

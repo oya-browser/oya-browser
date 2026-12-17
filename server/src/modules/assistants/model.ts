@@ -234,7 +234,7 @@ function readCache(ctx, turn, text) {
 }
 /** A failed read is an absent page, so the model answers from what it has. */
 const safeEvidence = (ctx, turn, text, call) => publicEvidence(ctx, turn, text, call).catch(() => null);
-/** A read and its one followed link share one browser and one LOOKUP_MS; start only if that and the answer still fit. */
+/** A read and its one followed link share a browser and take up to LOOKUP_MS each; start only if both and the answer still fit. */
 const readFits = (ctx) => ctx.deadline - Date.now() >= READ_HOPS * LOOKUP_MS + SYNTHESIS_MS;
 /** Preserve the same public planner isolation when a model asks for both browser and local tools. */
 async function toolValue(ctx, call, { feeds: { read, news }, urls }) {
@@ -355,7 +355,9 @@ async function publicEvidence(ctx, turn, text, call?) {
   if (listed) return visit(ctx, turn, { url: listed }, picker(ctx, `${PICK_PAGE}\n${text}`));
   const query = await searchQuery(ctx, text);
   // The first page of a search is only its list of results, so just the page followed from it is evidence.
-  const { from: _results, ...page } = await visit(ctx, turn, { query }, picker(ctx, text));
+  const { from: results, ...page } = await visit(ctx, turn, { query }, picker(ctx, text));
+  // No result opened: the list itself is no evidence, and its address is not a source to send anyone.
+  if (!results) throw Error('No search result could be opened');
   return page;
 }
 /** Chooses the one link worth following from a page that was just read; the same browser then opens it. */

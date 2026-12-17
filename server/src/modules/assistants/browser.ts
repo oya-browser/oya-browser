@@ -18,7 +18,8 @@ import { checkSandboxLaunch, createSandbox, isConfigured as sandboxConfigured } 
 import { isUnclaimedAgentKey } from '../auth/service.ts';
 import { analysisText } from '../agent/element-index.ts';
 import { ROUTINE_SELF_URL } from '../routines/constants.ts';
-import { LOOKUP_MS, PAGE_CHARS, READY_POLL_MS, SEARCH_LINKS, SLOT_POLL_MS, SLOT_WAIT_MS } from './constants.ts';
+import { LOOKUP_MS, PAGE_CHARS, READ_HOPS, READY_POLL_MS, SLOT_POLL_MS, SLOT_WAIT_MS } from './constants.ts';
+import { SEARCH_LINKS, SEARCH_TRIES } from './constants.ts';
 import { SETTLE_MAX_MS, SETTLE_POLL_MS, SETTLE_QUIET_MS, THIN_PAGE_CHARS } from './constants.ts';
 import { admitLookup } from './lookup-admission.ts';
 import { SharedBrowsers } from './shared-browser.ts';
@@ -44,14 +45,14 @@ async function allocate(key, turn, input) {
   const profile = input.signedIn && settings ? turn.browserProfileId : null;
   return remember(turn, id, profile || publicPersonaId(id), settings);
 }
-/** Identify the temporary profile and session to dispose after this turn. */
+/** Identify the temporary profile and session to dispose after this turn. It lives for every page it may read, or recovery would stop it between two. */
 const lookupRow = (turn, id, persona) => ({
   id,
   persona,
   turn: turn.id,
   project: turn.project,
   assistant: turn.assistant,
-  until: Date.now() + LOOKUP_MS,
+  until: Date.now() + READ_HOPS * LOOKUP_MS,
 });
 /** Keep ownership durable before reserving a browser. */
 async function remember(turn, id, persona, settings) {
@@ -161,25 +162,42 @@ async function open(key, row, url) {
  * Read the one link the caller picks from the first page in the same browser: starting a second browser for it
  * doubled the wait. The first page comes along as `from`: a venue's timetable is often an outside widget that shows
  * nothing here, and dropping the home page then left the reply with no facts at all. A signed-in profile never
- * follows, because the contact's words steer which link is picked.
+ * follows, because the contact's words steer which link is picked. A search has `tries` left for its next best result.
  */
-async function followed(key, row, page, next) {
+async function followed(key, row, page, next, tries) {
   if (!next || !isPublicPersona(row.persona)) return page;
   const chosen = await Promise.resolve(next(page)).catch(() => undefined);
   if (!chosen) return page;
   return destination({ url: chosen })
-    .then((url) => open(key, row, url))
+    .then((url) => open(key, secondPage(row), url))
     .then((second) => withFirst(second, page))
-    .catch(() => page);
+    .catch(() => (tries > 1 && timeToSettle(row) ? followed(key, row, without(page, chosen), next, tries - 1) : page));
 }
+/** Another page is worth opening only with time to fill in: one cut short can pass off its loading screen as the facts. */
+const timeToSettle = (row) => row.until - Date.now() > SETTLE_MAX_MS;
+/** The page with one link no longer on offer, after it would not open. */
+const without = (page, url) => ({ ...page, links: page.links.filter((link) => link.url !== url) });
+/** The first page's deadline, which its browser's start counts against, so the second always has its own LOOKUP_MS. */
+const firstPage = (row) => ({ ...row, until: row.until - LOOKUP_MS });
+/** The followed page's deadline, counted from when it is opened. */
+const secondPage = (row) => ({ ...row, until: Math.min(row.until, Date.now() + LOOKUP_MS) });
 /** The followed page with the one it was found on, unless the link led back to the same page. */
 const withFirst = (second, { url, text }) => (second.url === url ? second : { ...second, from: { url, text } });
-/** The observed page is the requested host on a standard port: a redirect to another host or to a service port is never read. */
+/**
+ * The observed page is the requested site on a standard port: a redirect to another host or to a service port is never
+ * read. A site may add or drop its own www, as about one venue site in twenty does.
+ */
 function onSite(observed, url) {
   if (!observed) return false;
   const seen = new URL(observed);
-  return seen.hostname === url.hostname && !seen.port;
+  return bare(seen.hostname) === bare(url.hostname) && !seen.port;
 }
+/** A hostname without its leading www. */
+const bare = (hostname: string) => hostname.replace(/^www\./, '');
+/** A host the redirect changed was never checked, and could name a private address. */
+const checkedHost = async (observed, url) => {
+  if (new URL(observed).hostname !== url.hostname) await destination({ url: observed });
+};
 /**
  * Wait for the requested host's document, then for it to stop filling in: venue timetables and booking widgets
  * arrive seconds after the page shell, and a read taken at first paint saw a heading and no class times.
@@ -189,18 +207,19 @@ async function rendered(key, row, url) {
   for (;;) {
     const data = await command(key, row, 'analyze', { format: 'markdown' });
     const here = onSite(data?.url, url) && (data.markdown?.trim() || data.blocks?.length);
-    if (here && settled(seen, analysisText(data).length)) return pageOf(data);
+    if (here) await checkedHost(data.url, url);
+    if (here && settled(seen, analysisText(data).length, row.until)) return pageOf(data);
     await pause(here ? SETTLE_POLL_MS : READY_POLL_MS);
   }
 }
 /** What a read returns: bounded text, the observed address and the links offered for one follow. */
 const pageOf = (data) => ({ url: data.url, text: analysisText(data).slice(0, PAGE_CHARS), links: sourceLinks(data) });
-/** Settled is unchanged text of a real page's length; a thin or ever-changing page is taken after the longest wait. */
-function settled(seen, size, now = Date.now()) {
+/** Settled is unchanged text of a real page's length; a thin or ever-changing page is taken after the longest wait, or just before its time is up. */
+function settled(seen, size, until, now = Date.now()) {
   seen.first ||= now;
   if (size !== seen.size) Object.assign(seen, { size, changed: now });
   const quiet = now - seen.changed >= SETTLE_QUIET_MS && size >= THIN_PAGE_CHARS;
-  return quiet || now - seen.first >= SETTLE_MAX_MS;
+  return quiet || now - seen.first >= SETTLE_MAX_MS || now >= until - SETTLE_QUIET_MS;
 }
 /** Stop the session even on read failure, and leave a durable cleanup record while the profile is occupied. */
 async function retire(key, row) {
@@ -234,7 +253,7 @@ export async function lookup(key, turn, input, next?) {
   const signedIn = !!(input.signedIn && turn.browserProfileId);
   const page = await browsers.using(sharedBy(turn, input, signedIn), {
     start: () => start(key, turn, input),
-    use: (row) => visit(key, { ...row, lane: randomUUID() }, url, next),
+    use: (row) => visit(key, { ...row, lane: randomUUID() }, url, { next, tries: input.url ? 1 : SEARCH_TRIES }),
     stop: (row) => retire(key, row).catch(() => {}),
   });
   return signedIn ? withoutTokenLinks(page) : page;
@@ -259,7 +278,8 @@ async function start(key, turn, input) {
 /** A page read signed in offers no link carrying a query or fragment, where a site puts one-time export and share tokens. */
 const withoutTokenLinks = (page) => ({ ...page, links: page.links.filter((link) => !/[?#]/.test(link.url)) });
 /** Read the address in this read's own tab, then the one link the caller picks. */
-const visit = async (key, row, url, next) => followed(key, row, await read(key, row, url), next);
+const visit = async (key, row, url, { next, tries }) =>
+  followed(key, row, await read(key, firstPage(row), url), next, tries);
 
 /** Offer only URLs that were actually present in the public search document. */
 function sourceLinks(data) {

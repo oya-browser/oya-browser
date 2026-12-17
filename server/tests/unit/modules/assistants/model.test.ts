@@ -4,7 +4,7 @@ const following = (f, first) => async (_key, _turn, input, next) => {
   const page = first(input);
   const url = await Promise.resolve(next?.(page)).catch(() => undefined);
   if (url) f.pages.push({ url });
-  return url ? { ...page, url } : page;
+  return url ? { ...page, url, from: page } : page;
 };
 /** Exercise one-bubble responses, fresh Oya evidence, and the persisted model selection. */
 import assert from 'node:assert/strict';
@@ -13,7 +13,8 @@ import { ownDataDir } from '../../support/data-dir.ts';
 ownDataDir();
 const { set } = await import('../../../../src/modules/config/service.ts');
 const { respond, readMedia } = await import('../../../../src/modules/assistants/model.ts');
-const { TOOL_ROUNDS, TURN_READS } = await import('../../../../src/modules/assistants/constants.ts');
+const { TOOL_ROUNDS, TURN_READS, MEDIA_MS, REPLY_MS, LEASE_MS, READ_HOPS, LOOKUP_MS, SYNTHESIS_MS } =
+  await import('../../../../src/modules/assistants/constants.ts');
 const { PROGRAM_LIMIT } = await import('../../../../src/modules/assistants/program/constants.ts');
 /** One more call than a single batch may ever hold. */
 const TOO_MANY_READS = PROGRAM_LIMIT.calls + TURN_READS + 1;
@@ -492,6 +493,26 @@ it('leaves the list of search results out of the evidence for a search', async (
   f.services.lookup = async () => ({ url: 'https://weather.test/', text: 'Sunny', from });
   await respond(key, 'Brief', [], 'Weather in Bath?', { ...job, program: directory }, f.services);
   assert.doesNotMatch(JSON.stringify(f.requests.at(-1).messages), /Ten results/);
+});
+it('counts a search whose results would not open as a failed read, never as evidence or a link', async () => {
+  const f = fake([browse({}), { content: 'yogakave offers' }, { content: 'I could not check that just now.' }]);
+  f.services.lookup = async () => ({ url: 'https://search.yahoo.com/search?p=yogakave', text: 'Ten results' });
+  const reply = await respond(key, 'Brief', [], 'YogaKave offers?', { ...job, program: directory }, f.services);
+  assert.equal(reply, 'I could not check that just now.');
+  assert.doesNotMatch(JSON.stringify(f.requests.at(-1).messages), /Ten results|yahoo/);
+});
+it('keeps a venue page when the link picked from it would not open', async () => {
+  const f = fake([browse({ url: 'http://www.gbyogabath.co.uk/' }), { content: 'Drop-in is £14.' }]);
+  f.services.lookup = async () => ({ url: 'http://www.gbyogabath.co.uk/', text: 'Drop-in £14' });
+  await respond(key, 'Brief', [], 'Price?', { ...job, program: directory }, f.services);
+  assert.match(JSON.stringify(f.requests.at(-1).messages), /Drop-in £14/);
+});
+it('keeps the turn lease longer than the longest turn, so no second worker answers it', () => {
+  const hooks = 4; // event functions that may run around one reply
+  assert.ok(MEDIA_MS + REPLY_MS + hooks * PROGRAM_LIMIT.wall < LEASE_MS);
+});
+it('leaves room for a second round of reads after a full search', () => {
+  assert.ok(REPLY_MS - READ_HOPS * LOOKUP_MS >= READ_HOPS * LOOKUP_MS + SYNTHESIS_MS);
 });
 it('stops after TOOL_ROUNDS tool rounds and answers without tools', async () => {
   const round = () => batch(['find', {}]);

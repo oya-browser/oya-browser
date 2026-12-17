@@ -14,6 +14,7 @@ runs:
     - name: Install pinned native distribution
       shell: bash
       env:
+        OYA_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == true }}
         OYA_ENGINE_URL: ${{ inputs.archive-url }}
         OYA_ENGINE_SHA256: ${{ inputs.archive-sha256 }}
       run: bash "$GITHUB_ACTION_PATH/install.sh"

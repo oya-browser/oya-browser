@@ -578,17 +578,21 @@ cannot replace this distribution.
 
 The pinned Linux cloud runtime is
 [`native-engine-44.5.1-linux-x64-20261011`](https://github.com/oya-browser/oya-browser/releases/tag/native-engine-44.5.1-linux-x64-20261011).
-Use its `oya-native-linux-x64-44.5.1.tar.gz` asset with SHA-256
+Use its [Linux x64 archive](https://github.com/oya-browser/oya-browser/releases/download/native-engine-44.5.1-linux-x64-20261011/oya-native-linux-x64-44.5.1.tar.gz) with SHA-256
 `c988c5dfdeb1e120215025907748d3d9c21eed1f8217b91c96f78f0cc43093da`.
 `build-linux.sh` built it natively on EC2 with Electron's release configuration,
 PGO and ThinLTO included, so it matches the npm Electron binary's speed. It does
 not add Linux desktop support. Desktop download workflows exclude runtime
 prereleases when selecting the latest desktop assets.
 
+When a fork pull request receives neither repository variable, the installer
+uses the public archive and digest above. A partial pair always fails. All other
+runs, including deployments, require both repository variables.
+
 Installation checks the checksum before extraction, runs the existing native
 packaging capability probe under Xvfb, then exports `OYA_NATIVE_ENGINE` for the
-job. Missing configuration, failed downloads, checksum mismatches and failed
-native probes fail the job. Server integration also installs the browser's
+job. Failed downloads, checksum mismatches and failed native probes fail the
+job. Server integration also installs the browser's
 dependencies and builds its isolated recording preload because the native
 fixtures load browser modules and generated preload assets directly.
 On Ubuntu runners that restrict unprivileged user namespaces, installation loads
@@ -616,6 +620,8 @@ with its SHA-256. A native build needs none of the `linux-cross-*` patches.
 Validate the unpacked runtime on that host under Xvfb (the native distribution
 probe and the browser's native suites), publish the archive as a native-engine
 prerelease, then set `OYA_NATIVE_LINUX_URL` and `OYA_NATIVE_LINUX_SHA256`.
+Update the public archive and digest both here and in
+`.github/actions/setup-native-engine/install.sh` so fork tests use the same build.
 macOS and Windows desktop apps ship stock Electron and need no engine build.
 
 Provisioning alone does not complete platform validation. The server gateway

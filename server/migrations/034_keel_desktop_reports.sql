@@ -27,14 +27,18 @@ from oya_browser.keel_installs
 where report_source is null
 on conflict (install_id, source) do nothing;
 
--- During rollout or rollback an older receiver writes only the combined row. It cannot clear
--- a previous desktop marker. Compare that marker's timestamp on this row, since another desktop
--- receipt may already be in flight on the separate source row.
+-- Old receivers try to insert before updating combined presence. Capture the attempt even if a
+-- newer desktop check-in has already won and both combined writes would leave the row unchanged.
 create or replace function oya_browser.keep_keel_legacy_receipt() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if new.report_source is not null and new.source_seen_at is not distinct from new.last_seen then
-    return null;
+  -- Migration 026 also inserts without a marker on every deploy. It copies the latest usage row.
+  if new.first_seen <> new.last_seen or exists (
+    select 1 from oya_browser.keel_usage u where u.install_id = new.install_id
+      and u.report_source = 'desktop-opt-in' and u.received_at = new.last_seen
+      and u.version = new.version and u.os = new.os and u.license_id is not distinct from new.license_id
+  ) then
+    return new;
   end if;
 
   insert into oya_browser.keel_install_sources as prior
@@ -43,10 +47,13 @@ begin
   on conflict (install_id, source) do update set
     last_seen = excluded.last_seen, version = excluded.version, os = excluded.os, license_id = excluded.license_id
   where prior.last_seen < excluded.last_seen;
-  return null;
+  update oya_browser.keel_install_sources set first_seen = new.last_seen
+    where install_id = new.install_id and source = 'legacy' and first_seen > new.last_seen;
+  return new;
 end;
 $$;
 
 drop trigger if exists keep_keel_legacy_receipt on oya_browser.keel_installs;
-create trigger keep_keel_legacy_receipt after insert or update of last_seen on oya_browser.keel_installs
-for each row execute function oya_browser.keep_keel_legacy_receipt();
+create trigger keep_keel_legacy_receipt before insert on oya_browser.keel_installs
+for each row when (new.source_seen_at is null and new.report_source is null)
+execute function oya_browser.keep_keel_legacy_receipt();

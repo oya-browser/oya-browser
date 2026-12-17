@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { tokenStore } from './release-announcements/store.mjs';
 import { announce } from './release-announcements/x.mjs';
-import { announcement } from './release-announcements/message.mjs';
+import { announcement, discordMessage } from './release-announcements/message.mjs';
 import {
   DISCORD,
   HOME,
@@ -92,13 +92,76 @@ test('uses only this release, two complete highlights and the three public desti
 
 test('long Unicode, Markdown, links and mentions cannot displace the release destinations', () => {
   const text = announcement(
-    '## [1.2.3]\n- @someone example.com https://example.net/ ' + '開発 🛠️ '.repeat(80) + '\n- Omitted.',
+    '## [1.2.3]\n- @someone example.com https://example.net/ ' + '開発 🛠️ '.repeat(80) + '。\n- Faster startup.',
     tag,
   );
   assert.ok(text.includes(HOME) && text.includes(DISCORD) && text.endsWith('/' + tag));
-  assert.doesNotMatch(text, /someone|example|Omitted|�/);
+  assert.equal(text.split('\n\n')[1], 'Faster startup.');
+  assert.doesNotMatch(text, /someone|example|…|�/);
   assert.equal(text.match(/https:\/\//g).length, 3);
   assert.ok(Buffer.byteLength(text.replace(/https:\/\/\S+/g, '')) + LINK_WEIGHT * 3 <= LIMIT);
+});
+
+test('the published v1.0.386 notes yield a complete fix instead of cutting the opening sentence', () => {
+  const history = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+  assert.equal(
+    announcement(history, 'v1.0.386'),
+    [
+      'Oya Browser v1.0.386',
+      '',
+      'The desktop app no longer loses its sign-in, bookmarks, history and settings when a save is interrupted.',
+      '',
+      'https://oyabrowser.com',
+      'Devs, join Discord https://discord.gg/wqSeXJPygn',
+      'GitHub https://github.com/oya-browser/oya-browser/releases/tag/v1.0.386',
+    ].join('\n'),
+  );
+  const discord = discordMessage(history, 'v1.0.386');
+  assert.match(
+    discord,
+    /• Hosted assistants .*when the first will not open\.\n• Local agent reports .*browser errors\./,
+  );
+});
+
+test('a later complete sentence can fill the second slot without displacing the first', () => {
+  const input =
+    '## [1.2.3]\n- Tabs reopen.\n- ' + 'Long text '.repeat(14) + 'fits alone.\n- Tabs reopen.\n- Search is faster.';
+  assert.equal(announcement(input, tag).split('\n\n')[1], '• Tabs reopen.\n• Search is faster.');
+});
+
+test('a malformed or stripped bullet cannot leave a sentence fragment in the post', () => {
+  const input =
+    '## [1.2.3]\n- This is unfinished\n- The result when the…\n- Visit example.com for details.\n- @someone added support.\n- Downloads resume.';
+  assert.equal(announcement(input, tag).split('\n\n')[1], 'Downloads resume.');
+});
+
+test('abbreviations stay with the names they introduce, even before a later highlight', () => {
+  for (const name of ['U.S. English', 'St. Louis', 'Dr. Smith', 'Ref. Number', 'files incl. PDFs']) {
+    const first = 'The browser now recognizes ' + name + '.';
+    const input = '## [1.2.3]\n### Fixed\n- ' + first + ' More detail.\n- Downloads resume.';
+    assert.equal(announcement(input, tag).split('\n\n')[1], '• ' + first + '\n• Downloads resume.');
+  }
+});
+
+test('a highlight that only fits if cut at an abbreviation is skipped', () => {
+  const input = '## [1.2.3]\n- Search St. Louis ' + 'locations '.repeat(20) + 'again.\n- Downloads resume.';
+  assert.equal(announcement(input, tag).split('\n\n')[1], 'Downloads resume.');
+});
+
+test('oversized notes describe only categories that actually have bullets', () => {
+  const long = '## [1.2.3]\n### Added\n- ' + '大きい'.repeat(80) + '。\n### Fixed\n';
+  assert.equal(announcement(long, tag).split('\n\n')[1], 'Explore the new features in this release.');
+  assert.equal(announcement(long + '- ' + 'x'.repeat(300) + '.', tag).split('\n\n')[1], 'New features and bug fixes.');
+});
+
+test('all recorded releases fit the X budget with three links and no ellipses', () => {
+  const history = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+  for (const [, version] of history.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)) {
+    const post = announcement(history, 'v' + version);
+    assert.doesNotMatch(post, /…|\.{3}|�/, version);
+    assert.equal(post.match(/https:\/\//g)?.length, 3, version);
+    assert.ok(Buffer.byteLength(post.replace(/https:\/\/\S+/g, '')) + LINK_WEIGHT * 3 <= LIMIT, version);
+  }
 });
 
 test('queues all releases after successful production pushes only and never gates deploy', () => {
@@ -151,7 +214,10 @@ test('missing secrets, forks, bad tags, drafts and prereleases never reach X', a
 
 test('preserves command names and code references in real release highlights', () => {
   const history = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-  assert.match(announcement(history, 'v1.0.364'), /OYA_AGENT_TOOLS_ON_DEMAND=1/);
+  assert.equal(
+    announcement(history, 'v1.0.364').split('\n\n')[1],
+    "OYA_AGENT_OPENING_READ=1 reads the page before the model's first turn, so a run does not spend a model call asking for it.",
+  );
   assert.match(announcement(history, 'v1.0.300'), /browser_eval.*window\.lastError/);
 });
 

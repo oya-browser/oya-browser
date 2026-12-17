@@ -68,9 +68,14 @@ context. Rerun the announcement job with the new seed. Leave all other Secrets u
 
 ## Preview the text
 
-Write the most important changes first in CHANGELOG.md. The post uses the first sentence of up to
-two bullets from the matching version. It reserves space for the version, website, developer Discord
-invite and GitHub release. Run both offline suites with `node --test scripts/release-x.test.mjs scripts/release-discord.test.mjs`.
+Start each bullet in CHANGELOG.md with a short, complete sentence explaining what changes for users.
+X reserves space for the version and three links, then scans the tagged release for complete opening
+sentences that fit. Fixes for crashes or lost work come first, followed by other fixes and additions,
+then remaining changes. Within each group, changelog order wins. A second highlight appears only
+when both fit. If none fit, the post summarizes the release categories. Discord keeps the first two
+highlights in changelog order.
+
+Run both offline suites with `node --test scripts/release-x.test.mjs scripts/release-discord.test.mjs`.
 
 Preview any version in the local changelog without credentials or network access. From the repository root, run
 
@@ -81,7 +86,7 @@ node --input-type=module -e "
   const notes = readFileSync('CHANGELOG.md', 'utf8')
   console.log(announcement(notes, process.argv[1]))
   console.log(discordMessage(notes, process.argv[1]))
-" v1.0.364
+" v1.0.386
 ```
 
 ## Recover a missed announcement

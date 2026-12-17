@@ -120,7 +120,8 @@ function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
       <Desktop data={data.desktop} />
       <details className="border-t border-border">
         <summary className="cursor-pointer py-4 text-sm font-medium text-text">
-          Legacy reports · {data.legacy.installs.total} installations
+          Legacy reports · {data.legacy.installs.total}{' '}
+          {data.legacy.installs.total === 1 ? 'installation' : 'installations'}
         </summary>
         <div className="flex flex-col gap-6">
           <p className="text-sm text-text-muted">

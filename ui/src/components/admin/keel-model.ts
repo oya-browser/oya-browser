@@ -18,6 +18,7 @@ export const measuredLabel = (value: number | null, text: string) => (value === 
 /** Coverage counts actual daily snapshots, excluding presence-only markers. */
 export function coverageText(measured: number, reports: number): string {
   if (!measured) return 'Not reported';
+  if (reports === 1) return '1 daily report measured';
   const coverage = `${keelCount(measured)} of ${keelCount(reports)} daily reports`;
   return measured < reports ? `Partial coverage · ${coverage}` : `${coverage} measured`;
 }

@@ -30,7 +30,7 @@ export function KeelMetrics({
         value={keelCount(data.installs.active)}
         sub={
           desktop
-            ? `${keelCount(data.installs.total)} have shared activity to date.`
+            ? `All-time participation · ${keelCount(data.installs.total)}`
             : `${keelCount(data.installs.total)} installations seen in total.`
         }
       />
@@ -69,7 +69,7 @@ function ActivityMetric({
       value={
         <Measurement value={usage.reports ? usage.steps : null} text={usage.reports ? keelCount(usage.steps) : '—'} />
       }
-      sub={usage.reports ? `${keelCount(usage.reports)} daily reports` : 'No daily reports'}
+      sub={usage.reports ? `Daily reports · ${keelCount(usage.reports)}` : 'No daily reports'}
     />
   ) : (
     <Kpi

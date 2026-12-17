@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Release posts on X now show complete highlights without cutting off sentences.
+
 ### Changed
 
 - Staff can now see voluntary Keel desktop activity separately from older reports. The dashboard distinguishes a check-in from a daily report and shows how many days have data.

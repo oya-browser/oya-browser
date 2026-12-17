@@ -83,9 +83,10 @@ the number of people using Keel or reconstruct activity during gaps in reporting
 
 Deploy migrations through `034_keel_desktop_reports.sql` on the main and separate Keel
 databases, then deploy the receiver before rolling out the desktop client. Keep
-the added columns, triggers and `keel_install_sources` on rollback. PostgreSQL
-captures legacy check-ins from older receivers and prevents them from filling
-partial desktop days. Historical receipts seed
+the added columns, trigger and `keel_install_sources` on rollback. PostgreSQL
+captures legacy check-ins from older receivers. All stores reserve `-1` for missing
+desktop measurements, which older receivers cannot fill. The API reports these
+values as null. Historical receipts seed
 the legacy group without changing their dates. SQLite adds the columns automatically.
 File and SQLite stores use the same presence backfill. Never infer participation
 from a version or license ID.

@@ -1,8 +1,8 @@
 -- An explicit desktop opt-in is independent of version, license and historical activity.
 -- Never infer consent from a presence record or backfill a legacy usage day.
 alter table oya_browser.keel_usage add column if not exists report_source text;
-alter table oya_browser.keel_usage add column if not exists last_desktop_fill text;
 alter table oya_browser.keel_installs add column if not exists report_source text;
+alter table oya_browser.keel_installs add column if not exists source_seen_at timestamptz;
 
 -- An installation can change senders without losing its earlier receipt or reported license.
 -- The original one-row-per-install table remains the combined view for older clients.
@@ -28,14 +28,12 @@ where report_source is null
 on conflict (install_id, source) do nothing;
 
 -- During rollout or rollback an older receiver writes only the combined row. It cannot clear
--- a previous desktop marker. A new receiver always writes its own source before the combined row.
+-- a previous desktop marker. Compare that marker's timestamp on this row, since another desktop
+-- receipt may already be in flight on the separate source row.
 create or replace function oya_browser.keep_keel_legacy_receipt() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if new.report_source is not null and not exists (
-    select 1 from oya_browser.keel_install_sources
-    where install_id = new.install_id and source = 'desktop-opt-in' and last_seen < new.last_seen
-  ) then
+  if new.report_source is not null and new.source_seen_at is not distinct from new.last_seen then
     return null;
   end if;
 
@@ -52,20 +50,3 @@ $$;
 drop trigger if exists keep_keel_legacy_receipt on oya_browser.keel_installs;
 create trigger keep_keel_legacy_receipt after insert or update of last_seen on oya_browser.keel_installs
 for each row execute function oya_browser.keep_keel_legacy_receipt();
-
--- Older receivers fill missing values by installation and day alone. A desktop retry names
--- the measurement it supplies. Each field can be filled only once, so the name must change.
-create or replace function oya_browser.guard_keel_desktop_fill() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if new.last_desktop_fill is not distinct from old.last_desktop_fill then
-    return null;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists guard_keel_desktop_fill on oya_browser.keel_usage;
-create trigger guard_keel_desktop_fill before update of runtime_ms, project_ids on oya_browser.keel_usage
-for each row when (old.report_source = 'desktop-opt-in')
-execute function oya_browser.guard_keel_desktop_fill();

@@ -7,7 +7,8 @@ export async function recordKeelPresence(identity: KeelReport['identity'], now: 
   const { install_id, report_source = null, ...metadata } = identity;
   const source = report_source ?? 'legacy';
   await receipt(db, 'keel_install_sources', { install_id, source }, metadata, now);
-  await receipt(db, 'keel_installs', { install_id }, { ...metadata, report_source }, now);
+  const combined = { ...metadata, report_source, source_seen_at: now };
+  await receipt(db, 'keel_installs', { install_id }, combined, now);
 }
 
 /** A late write may extend history, but only a current receipt can replace metadata or remove a license. */
@@ -22,7 +23,8 @@ function historicalInstall(rows: Row[]): Row {
   rows.sort((a, b) => String(a.received_at).localeCompare(String(b.received_at)) || a.day.localeCompare(b.day));
   const { install_id, version, os, license_id, report_source = null, received_at: last_seen } = rows.at(-1)!;
   const first_seen = rows[0].received_at;
-  return { install_id, version, os, license_id, report_source, first_seen, last_seen };
+  const source_seen_at = report_source ? last_seen : null;
+  return { install_id, version, os, license_id, report_source, first_seen, last_seen, source_seen_at };
 }
 
 /** Skip already migrated installations, especially for the file driver which rewrites the whole table. */
@@ -37,24 +39,18 @@ async function missingInstalls(db: Connection, known: Row[]) {
   return Array.from(grouped.values(), historicalInstall);
 }
 
-/** Index receipts by installation so opening an older store takes one pass through each table. */
-function receipts(rows: Row[], source: string) {
-  return new Map(rows.filter((row) => row.source === source).map((row) => [row.install_id, row]));
-}
-
-/** An old receiver cannot clear the desktop marker. New receivers always save their source first. */
-function legacyReceipt(row: Row, desktop?: Row) {
-  const { report_source, ...metadata } = row;
+/** An old receiver updates last_seen without changing the timestamp that belongs to the source marker. */
+function legacyReceipt(row: Row) {
+  const { report_source, source_seen_at, ...metadata } = row;
   if (report_source == null) return { ...metadata, source: 'legacy' };
-  if (desktop && desktop.last_seen < row.last_seen) return { ...metadata, source: 'legacy', first_seen: row.last_seen };
+  if (source_seen_at < row.last_seen) return { ...metadata, source: 'legacy', first_seen: row.last_seen };
 }
 
 /** A rollback may leave newer legacy metadata in the combined record, including an explicit null. */
 function* pendingLegacy(rows: Row[], installs: Row[]) {
-  const legacy = receipts(rows, 'legacy');
-  const desktop = receipts(rows, 'desktop-opt-in');
+  const legacy = new Map(rows.map((row) => [row.install_id, row]));
   for (const row of installs) {
-    const next = legacyReceipt(row, desktop.get(row.install_id));
+    const next = legacyReceipt(row);
     const previous = legacy.get(row.install_id);
     if (next && (!previous || previous.last_seen < row.last_seen)) yield { next, previous };
   }
@@ -62,7 +58,7 @@ function* pendingLegacy(rows: Row[], installs: Row[]) {
 
 /** Batch inserts to avoid rewriting the entire file for each historical installation. */
 async function seedLegacy(db: Connection, installs: Row[]) {
-  const rows = await db.select('keel_install_sources');
+  const rows = await db.select('keel_install_sources', { source: 'legacy' });
   const missing: Row[] = [];
   for (const { next, previous } of pendingLegacy(rows, installs)) {
     if (previous) await replaceLegacy(db, next, previous);

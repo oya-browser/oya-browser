@@ -25,6 +25,8 @@ export { SELF_HOST_FREE_CAP } from '../../platform/license/index.ts';
 export const PING_MAX_COUNT = 1_000_000;
 /** Keel's step meter is an unsigned 32-bit count. */
 export const KEEL_MAX_STEPS = 4_294_967_295;
+/** Outside both measurement domains. Old receivers only fill SQL/JSON null on unmarked retries. */
+export const KEEL_MISSING_DESKTOP_MEASUREMENT = -1;
 /** The version field stays bounded even when it includes a prerelease suffix. */
 export const KEEL_VERSION_MAX_LENGTH = 32;
 /** Characters in the UTC usage day. */

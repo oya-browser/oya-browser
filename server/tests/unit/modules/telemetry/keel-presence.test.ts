@@ -28,6 +28,7 @@ for (const kind of ['file', 'sqlite'])
             os: 'macos',
             license_id: null,
             report_source: null,
+            source_seen_at: null,
             first_seen: '2026-09-02T00:00:00.000Z',
             last_seen: '2026-10-02T00:00:00.000Z',
           },

@@ -155,14 +155,18 @@ describe('Keel admin snapshot', () => {
     const day = { day: '2026-11-01', steps: 4, runtime_ms: 0, project_ids: [] };
     await recordKeelReport({ identity, reports: [day] }, desktopTime);
     assert.equal((await keelOverview(NOW)).legacy.licenses.list[0]?.license_id, 'earlier');
+    // A newer desktop receipt is in flight, but its combined write has not happened yet.
+    const next = '2026-11-03T02:00:00.000Z';
+    await db.update('keel_install_sources', { source: 'desktop-opt-in' }, { last_seen: next });
     // The old receiver updates metadata without knowing about the new report_source column.
     await db.update('keel_installs', { install_id: old.install_id }, { ...old, last_seen: last, license_id: null });
+    await recordKeelReport({ identity, reports: [] }, next);
     const view = await keelOverview(NOW);
     assert.equal(view.installs.total, 1);
     assert.equal(view.legacy.latest_report, last);
     assert.equal(view.legacy.installs.list[0].first_seen, first);
     assert.equal(view.legacy.licenses.total, 0);
-    assert.equal(view.desktop.latest_report, desktopTime);
+    assert.equal(view.desktop.latest_report, next);
     assert.equal(view.desktop.usage.steps, 4);
   });
 

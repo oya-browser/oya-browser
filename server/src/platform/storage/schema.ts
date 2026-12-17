@@ -157,7 +157,6 @@ export const TABLES: Record<string, Table> = {
       runtime_ms: 'int',
       project_ids: 'json',
       report_source: 'text',
-      last_desktop_fill: 'text',
     },
   },
   // Mutable reporting presence stays independent of the immutable daily usage snapshots.
@@ -167,6 +166,7 @@ export const TABLES: Record<string, Table> = {
       ...{ install_id: 'text', first_seen: 'time', last_seen: 'time', version: 'text', os: 'text' },
       license_id: 'text',
       report_source: 'text',
+      source_seen_at: 'time',
     },
   },
   // A sender switch must not overwrite the other source's presence or its nullable license.

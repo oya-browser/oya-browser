@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.386](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.386) · 2026-12-17
+
 ### Changed
 
 - Hosted assistants give a web search and the page it opens a minute each, wait up to 30 seconds for a slow page to fill in, and try the next result when the first will not open. A reply can now take up to five minutes.

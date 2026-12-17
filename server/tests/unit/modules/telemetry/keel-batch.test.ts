@@ -15,7 +15,8 @@ const batch = (reports = [DAY]) => ({ ...IDENTITY, schema_version: 2, reports })
 
 describe('Keel batch validation', () => {
   it('accepts explicitly marked desktop batches and presence without inferring consent from a version', () => {
-    const input = { ...batch([]), report_source: 'desktop-opt-in' };
+    const input = { ...batch([]), schema_version: 3, report_source: 'desktop-opt-in' };
+    assert.throws(() => parseKeelReport({ ...input, schema_version: 2 }, NOW), { field: 'schema_version' });
     assert.equal(parseKeelReport(input, NOW).identity.report_source, input.report_source);
     assert.equal(parseKeelReport({ ...batch(), version: '9.9.9' }, NOW).identity.report_source, undefined);
     assert.throws(() => parseKeelReport({ ...input, license_id: 'license' }, NOW));

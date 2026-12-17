@@ -62,14 +62,16 @@ followers, verification and autocommit. Concurrent lanes add. Projects count dis
 period. Worktrees on one installation deduplicate; the same repository on two installs
 counts twice. No repository path, name, remote, prompt or transcript is reported.
 
-New senders use schema 2 with up to seven immutable daily snapshots per request,
+Opt-in desktop senders use schema 3 with up to seven immutable daily snapshots per request,
 independently nullable runtime/project measurements, and an empty report list for presence.
 Old six-field senders remain accepted. New measurements begin the next full UTC day after
 opt-in. Legacy measurements remain null; independently measured values fill a missing
 measurement once without overwriting original steps or receipt time. Coverage is shown
 beside totals. Old releases can undercount steps. The sender checkpoints monotonic runtime,
 splits UTC boundaries, and persists a bounded ninety-day retry backlog; accepted snapshots
-are removed only after the receiver acknowledges them. The dashboard splits schema 2 reports marked
+are removed only after the receiver acknowledges them. Receivers that only support schema 2
+reject schema 3 during rollback so the desktop can safely retry after recovery.
+The dashboard splits schema 3 reports marked
 `report_source=desktop-opt-in` with a null license from unmarked historical senders
 before applying table limits. The API retains its combined view for older clients.
 As with other public pings, this is self-reported participation. It cannot establish

@@ -114,6 +114,20 @@ describe('POST /api/telemetry/keel/ping', () => {
     assert.equal((await getConnection().select('keel_installs')).length, 1);
   });
 
+  it('retains one marked desktop day when an unsupported batch is retried after upgrade', async () => {
+    const { day, steps, ...identity } = PING;
+    const reports = [{ day, steps, runtime_ms: 500, project_ids: [] }];
+    const body = { ...identity, schema_version: 3, report_source: 'desktop-opt-in', reports };
+    assert.equal((await post({ ...body, schema_version: 2 })).status, 400);
+    assert.deepEqual(await getConnection().select('keel_usage'), []);
+    assert.equal((await post(body)).status, 200);
+    assert.equal((await post(body)).status, 200);
+    const rows = await getConnection().select('keel_usage');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].report_source, body.report_source);
+    assert.equal((await getConnection().select('keel_installs'))[0].report_source, body.report_source);
+  });
+
   it('rate limits Keel separately from Oya Browser pings', async () => {
     for (let i = 0; i < 4; i++) assert.equal((await post(PING)).status, 200);
     assert.equal((await post(PING)).status, 429);

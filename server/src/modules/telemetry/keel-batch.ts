@@ -7,6 +7,7 @@ import {
   KEEL_PROJECTS_PER_DAY,
   KEEL_REPORT_MAX_BYTES,
   KEEL_SCHEMA_VERSION,
+  KEEL_DESKTOP_SCHEMA_VERSION,
   KEEL_DAY_CHARS,
 } from './constants.ts';
 
@@ -70,7 +71,7 @@ function bounded(body) {
   return body;
 }
 
-/** Accepts the original wire format and the explicit v2 envelope without weakening either. */
+/** Accepts the original wire format, unmarked v2 and opt-in v3 desktop batches. */
 export function parseKeelReport(input, now = new Date().toISOString()): KeelReport {
   const body = bounded(input);
   return body?.schema_version === undefined ? legacy(body) : versioned(body, now);
@@ -78,8 +79,8 @@ export function parseKeelReport(input, now = new Date().toISOString()): KeelRepo
 
 /** Versions are explicit so an unsupported sender cannot silently lose fields. */
 function versioned(body, now: string): KeelReport {
-  if (body.schema_version !== KEEL_SCHEMA_VERSION)
-    throw invalid('schema_version', 'supported version', body.schema_version);
+  const version = body.report_source === undefined ? KEEL_SCHEMA_VERSION : KEEL_DESKTOP_SCHEMA_VERSION;
+  if (body.schema_version !== version) throw invalid('schema_version', 'supported version', body.schema_version);
   const { day: _, steps: __, ...identity } = parseKeelPing({ ...body, day: '', steps: 0 });
   if (!Array.isArray(body.reports) || body.reports.length > KEEL_BATCH_DAYS)
     throw invalid('reports', 'bounded daily reports', undefined);

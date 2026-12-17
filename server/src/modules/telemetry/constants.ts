@@ -31,6 +31,8 @@ export const KEEL_VERSION_MAX_LENGTH = 32;
 export const KEEL_DAY_CHARS = 10;
 /** Versioned reports carry completed days in small batches through the existing admission limit. */
 export const KEEL_SCHEMA_VERSION = 2;
+/** An older receiver must reject opt-in desktop reports instead of losing their source. */
+export const KEEL_DESKTOP_SCHEMA_VERSION = 3;
 /** Days in one delivery; the client retains a bounded backlog and drains it incrementally. */
 export const KEEL_BATCH_DAYS = 7;
 /** Distinct project identities an installation can accurately report for one day. */

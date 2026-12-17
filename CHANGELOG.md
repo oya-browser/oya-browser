@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.390](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.390) · 2026-12-17
+
 ### Fixed
 
 - A hosted assistant asked to find new venues now opens the venues' own sites. It used to pick another site's search results, such as Yelp's, which turned it away, so every London search came back empty.

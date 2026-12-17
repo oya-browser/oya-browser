@@ -16,6 +16,46 @@ afterEach(() => {
 });
 
 describe('Keel tab', () => {
+  const missing = { reports: 0, runtime_reports: 0, project_reports: 0, runtime_ms: null, projects: null, steps: 0 };
+  const empty = {
+    ...KEEL_SNAPSHOT,
+    usage: missing,
+    days: [{ ...missing, day: '2026-11-02' }],
+    installs: { total: 0, active: 0, list: [] },
+    licenses: { total: 0, list: [] },
+    latest_report: null,
+  };
+
+  it('does not infer desktop participation from legacy installs when no marked report has arrived', async () => {
+    vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop: empty, legacy: KEEL_SNAPSHOT });
+    render(<KeelTab />);
+    expect(await screen.findByText('No participating desktops have reported yet.')).toBeTruthy();
+    expect(screen.getByText('Latest desktop receipt · Never')).toBeTruthy();
+    expect(screen.getByText('Legacy reports · 117 installations')).toBeTruthy();
+  });
+
+  it('keeps missing measurements and expired receipts visible when neither cohort is active', async () => {
+    const row = { ...KEEL_SNAPSHOT.installs.list[0], ...missing };
+    const desktop = { ...empty, installs: { total: 1, active: 0, list: [row] }, latest_report: row.last_seen };
+    const legacy = { ...desktop, installs: { ...desktop.installs, list: [{ ...row, license_id: 'earlier-id' }] } };
+    vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy });
+    render(<KeelTab />);
+    expect(await screen.findByText('No daily reports in this period.')).toBeTruthy();
+    expect(screen.getByText('No reports received in the last 7 days.')).toBeTruthy();
+    expect(screen.getByText('earlier-id')).toBeTruthy();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(3);
+  });
+
+  it('shows the actual covered days even when the legacy cohort is empty', async () => {
+    const usage = { ...KEEL_SNAPSHOT.usage, runtime_reports: 2, project_reports: 2 };
+    const desktop = { ...KEEL_SNAPSHOT, usage, days: [...empty.days, { day: '2026-11-01', ...usage }] };
+    vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: empty });
+    render(<KeelTab />);
+    expect(await screen.findByText(/1 of 30 days with reports.*approval waits/)).toBeTruthy();
+    expect(screen.getByText('No Keel reports received yet.')).toBeTruthy();
+    expect(screen.getByText(/No license IDs reported/)).toBeTruthy();
+  });
+
   it('separates presence from measured activity and keeps legacy data collapsed', async () => {
     const usage = { reports: 0, runtime_reports: 0, project_reports: 0, runtime_ms: null, projects: null, steps: 0 };
     const desktop = { ...KEEL_SNAPSHOT, usage, days: [] };

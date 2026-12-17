@@ -97,8 +97,8 @@ function Desktop({ data }: { /** Marked desktop reports only. */ data: KeelSnaps
       <div className="space-y-2 text-sm text-text-muted">
         <DailyStatus data={data} />
         <p>
-          Only installations that opt in under Settings → Privacy appear here. Daily activity starts on the next full
-          UTC day and can arrive late.
+          Only installations that opt in under Settings → Preferences → Privacy appear here. Daily activity starts on
+          the next full UTC day and can arrive late.
         </p>
         <p>
           Steps count distinct agent tool calls that perform work. Projects count repositories where a run started.
@@ -136,7 +136,7 @@ function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
 /** Opening this tab starts its own guarded request independently of overview and billing. */
 export function KeelView({ state }: { /** Independent protected feed. */ state: ReturnType<typeof useKeel> }) {
   return (
-    <div className="flex flex-col gap-6" aria-busy={state.loading}>
+    <div className="flex flex-col gap-6 [&_span.font-medium]:text-xs [&_h2+span]:text-xs" aria-busy={state.loading}>
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl text-text">Keel</h2>

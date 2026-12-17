@@ -12,6 +12,7 @@ describe('Keel measurement display', () => {
   });
 
   it('states partial and unavailable measurement coverage', () => {
+    expect(measurementNote({ ...KEEL_SNAPSHOT.usage, runtime_reports: 2 })).toContain('measured reports only');
     expect(coverageText(0, 10)).toBe('Not reported');
     expect(coverageText(2, 3)).toBe('Partial coverage · 2 of 3 daily reports');
     expect(coverageText(3, 3)).toBe('3 of 3 daily reports measured');

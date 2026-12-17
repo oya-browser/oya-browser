@@ -41,14 +41,17 @@ function openFile(file: string): number | undefined {
   }
 }
 
+/** An atomic restore keeps the previous descriptor valid but changes which file a save would replace. */
+function verifyVaultEntry(file: string, stat: fs.BigIntStats): void {
+  const entry = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  if (!entry?.isFile() || stat.dev !== entry.dev || stat.ino !== entry.ino) throw new LoginError('storage');
+}
+
 /** Check the opened file before allocating. Windows lacks O_NOFOLLOW, so verify the directory entry too. */
 function inspectFile(file: string, descriptor: number): fs.BigIntStats {
   const stat = fs.fstatSync(descriptor, { bigint: true });
   if (!stat.isFile() || !stat.size || stat.size > MAX_FILE_BYTES) throw new LoginError('storage');
-  if (!fs.constants.O_NOFOLLOW) {
-    const entry = fs.lstatSync(file, { bigint: true });
-    if (!entry.isFile() || stat.dev !== entry.dev || stat.ino !== entry.ino) throw new LoginError('storage');
-  }
+  if (!fs.constants.O_NOFOLLOW) verifyVaultEntry(file, stat);
   return stat;
 }
 
@@ -60,6 +63,7 @@ function readVaultSnapshot(file: string, descriptor: number): Buffer {
   const after = fs.fstatSync(descriptor, { bigint: true });
   if (read !== bytes.length || after.size !== before.size || after.mtimeNs !== before.mtimeNs)
     throw new LoginError('storage');
+  verifyVaultEntry(file, before);
   return bytes;
 }
 

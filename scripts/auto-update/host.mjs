@@ -1,20 +1,7 @@
 /** Bounded host commands, safe diagnostics and durable state, independent of the running server. */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  constants,
-  existsSync,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  rmdirSync,
-  writeFileSync,
-} from 'node:fs';
+import fs from 'node:fs';
 import { join } from 'node:path';
 import { DIRECTORY, OUTPUT_LIMIT, PRIVATE, PROBE_MS, STOP_MS } from './constants.mjs';
 
@@ -126,24 +113,34 @@ const REGULAR_FILE = 'Expected a regular file. Check the deployment and update s
 
 /** Reject links at open time and avoid waiting for a writer if the path is a pipe. */
 function openFile(path) {
-  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
   requireOK(O_NOFOLLOW, REGULAR_FILE);
   try {
-    return openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    return fs.openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
   } catch (error) {
     requireOK(error.code !== 'ELOOP', REGULAR_FILE);
     throw error;
   }
 }
 
-/** Read the same file we validated even if settings or state are replaced concurrently. */
+/** A restore or edit while reading must not become the basis of the next settings or state write. */
+function verifyEntry(path, before) {
+  const now = fs.lstatSync(path, { bigint: true });
+  requireOK(now.isFile() && before.dev === now.dev && before.ino === now.ino, REGULAR_FILE);
+  requireOK(before.size === now.size && before.mtimeNs === now.mtimeNs, REGULAR_FILE);
+}
+
+/** Read the same regular file we validated and reject a stale snapshot. */
 export function file(path) {
   const descriptor = openFile(path);
   try {
-    requireOK(fstatSync(descriptor).isFile(), REGULAR_FILE);
-    return readFileSync(descriptor, 'utf8');
+    const before = fs.fstatSync(descriptor, { bigint: true });
+    requireOK(before.isFile(), REGULAR_FILE);
+    const data = fs.readFileSync(descriptor, 'utf8');
+    verifyEntry(path, before);
+    return data;
   } finally {
-    closeSync(descriptor);
+    fs.closeSync(descriptor);
   }
 }
 
@@ -151,22 +148,22 @@ export function file(path) {
 export function save(path, value) {
   const tmp = path + '.' + randomUUID();
   try {
-    writeFileSync(tmp, value, { flag: 'wx', mode: PRIVATE });
-    renameSync(tmp, path);
+    fs.writeFileSync(tmp, value, { flag: 'wx', mode: PRIVATE });
+    fs.renameSync(tmp, path);
   } finally {
-    rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
 }
 
 /** A normal clone owns its scheduler state. Linked worktrees share too much state to update independently. */
 export function storage() {
   requireOK(
-    existsSync('.git') && lstatSync('.git').isDirectory(),
+    fs.existsSync('.git') && fs.lstatSync('.git').isDirectory(),
     'Run from an Oya checkout with its own .git directory.',
   );
   const path = join('.git', 'oya-auto');
-  if (!existsSync(path)) mkdirSync(path, { mode: DIRECTORY });
-  requireOK(lstatSync(path).isDirectory(), 'Check the .git/oya-auto directory.');
+  if (!fs.existsSync(path)) fs.mkdirSync(path, { mode: DIRECTORY });
+  requireOK(fs.lstatSync(path).isDirectory(), 'Check the .git/oya-auto directory.');
   return path;
 }
 
@@ -174,7 +171,7 @@ export function storage() {
 export async function exclusive(task) {
   const lock = '.git/oya-update.lock';
   try {
-    mkdirSync(lock, { mode: DIRECTORY });
+    fs.mkdirSync(lock, { mode: DIRECTORY });
   } catch (e) {
     requireOK(e.code !== 'EEXIST', 'Update already running. Check the updater before retrying.');
     throw e;
@@ -182,6 +179,6 @@ export async function exclusive(task) {
   try {
     return await task();
   } finally {
-    rmdirSync(lock);
+    fs.rmdirSync(lock);
   }
 }

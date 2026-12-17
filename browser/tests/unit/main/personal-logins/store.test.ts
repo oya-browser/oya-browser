@@ -137,6 +137,32 @@ test('growth during a bounded read blocks replacement and a restored vault can b
   assert.deepEqual(store.read(owner).rows, []);
 });
 
+test('a restore during a save survives the stale writer and permits a fresh retry', (t) => {
+  const { store, files } = vaultFixture(t);
+  const first = store.write(owner, '', []);
+  const [file] = files();
+  const original = fs.readFileSync(file);
+  const restored = store.write(owner, first.revision, rows);
+  const backup = file + '.backup';
+  fs.renameSync(file, backup);
+  fs.writeFileSync(file, original);
+  const read = fs.readSync;
+  t.mock.method(
+    fs,
+    'readSync',
+    (fd: number, buffer: Buffer) => {
+      const length = read(fd, buffer);
+      fs.renameSync(backup, file);
+      return length;
+    },
+    { times: 1 },
+  );
+  assert.throws(() => store.write(owner, first.revision, []), /storage/);
+  assert.deepEqual(store.read(owner), restored);
+  store.write(owner, restored.revision, []);
+  assert.deepEqual(store.read(owner).rows, []);
+});
+
 test('a short read closes the descriptor without accepting a partial vault', (t) => {
   const { store } = vaultFixture(t);
   const first = store.write(owner, '', rows);

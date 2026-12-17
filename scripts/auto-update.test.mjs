@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
+import fs, {
   cpSync,
   existsSync,
   mkdirSync,
@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ORIGIN } from './auto-update/constants.mjs';
+import { file } from './auto-update/host.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const read = (path) => readFileSync(path, 'utf8');
@@ -76,11 +77,13 @@ case "$*" in
  *"ai.oya.server-build"*) if [ -f "$HOME/custom" ];then echo custom;else echo source;fi;;
  *".State.Running"*) test -f "$HOME/stopped" && echo false || echo true;;
  inspect*) cat "$HOME/labels";;
- *"node -p"*) cat "$HOME/version";;
+ *"node -p"*)
+   if [ -f "$HOME/replacement" ] && [ -f "$HOME/built" ]; then mv "$HOME/replacement" deployments/docker/.env; fi
+   cat "$HOME/version";;
  *"readyz"*) test ! -f "$HOME/fail-ready";;
  version*) echo linux/amd64;;
  *"up -d"*) test ! -f "$HOME/fail-up" || exit 1;rm -f "$HOME/stopped";cd "$HOME/app space" || exit 1;node -p "require('./browser/package.json').version" > "$HOME/version";;
- *build*) echo "PRIVATE_SAMPLE"; if [ -f "$HOME/edit-during-build" ];then echo UPDATED=1 > deployments/docker/oya.env;fi; if [ -f "$HOME/stop-during-build" ]; then touch "$HOME/stopped";fi; test ! -f "$HOME/fail-build";;
+ *build*) echo "PRIVATE_SAMPLE"; touch "$HOME/built"; if [ -f "$HOME/edit-during-build" ];then echo UPDATED=1 > deployments/docker/oya.env;fi; if [ -f "$HOME/stop-during-build" ]; then touch "$HOME/stopped";fi; test ! -f "$HOME/fail-build";;
  *) exit 1;;
 esac
 `,
@@ -230,6 +233,27 @@ test('an inaccessible user crontab is never overwritten', (t) => {
   write(f.path('denied'), '');
   assert.match(f.run('enable', false), /crontab/);
   assert.ok(!existsSync(f.path('cron')));
+});
+
+test('a settings file replaced during a read must be read again before use', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'oya-settings-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, '.env');
+  const next = join(root, 'next');
+  write(path, 'original');
+  write(next, 'replacement');
+  t.mock.method(
+    fs,
+    'readFileSync',
+    (descriptor, encoding) => {
+      const data = readFileSync(descriptor, encoding);
+      fs.renameSync(next, path);
+      return data;
+    },
+    { times: 1 },
+  );
+  assert.throws(() => file(path));
+  assert.equal(file(path), 'replacement');
 });
 
 test('linked or nonregular settings block updates before Docker starts', (t) => {
@@ -417,6 +441,17 @@ test('changing optional Postgres settings while building prevents recreation', (
   write(f.path('edit-during-build'), '');
   assert.match(f.run('run', false), /Settings changed/);
   assert.doesNotMatch(read(f.path('docker')), / up /);
+});
+
+test('a settings edit during the last Docker probe survives without a restart and can be retried', (t) => {
+  const f = fixture(t, true);
+  const updated = read(f.env) + 'OPERATOR_EDIT=keep\n';
+  write(f.path('replacement'), updated);
+  assert.match(f.run('run', false), /Settings changed/);
+  assert.equal(read(f.env), updated);
+  assert.doesNotMatch(read(f.path('docker')), / up /);
+  assert.match(f.run(), /Verified v1.0.10/);
+  assert.match(read(f.env), /OPERATOR_EDIT=keep/);
 });
 
 test('a checkout-only fast-forward retires a stale pending release and deploys the newer build', (t) => {

@@ -819,6 +819,90 @@ jobs:
         # shellcheck disable=SC2016
         echo '::warning title=IndexNow notification failed::Production deployment succeeded; the IndexNow notification failed. See the script error above. Retry from the repository root: `npm run indexnow`.'
 
+  # The updater requires a green production workflow. A posting outage must not block it.
+  announce-discord:
+    name: Announce release on Discord
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'oya-browser/oya-browser' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    environment:
+      name: production
+      deployment: false
+    concurrency:
+      group: announce-discord-oyabrowser
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - name: Send the release to Discord
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+      run: node scripts/release-announcements/discord.mjs
+    - name: Report Discord announcement failure
+      if: failure()
+      run: echo '::warning title=Discord announcement incomplete::Check the job summary and release channel before retrying. Production is deployed.'
+
+  announce-x:
+    name: Announce release on X
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'oya-browser/oya-browser' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    environment:
+      name: production
+      deployment: false
+    # All release tags share a single-use refresh token. Queue instead of replacing waiting tags.
+    concurrency:
+      group: announce-x-oyabrowser
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      with:
+        workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+        service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+    - uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3.0.0
+      with:
+        cluster_name: ${{ secrets.GKE_CLUSTER }}
+        location: ${{ secrets.GKE_ZONE }}
+        project_id: ${{ secrets.GKE_PROJECT }}
+        # IAM-checked DNS endpoint: the clusters' public IP endpoint is being closed.
+        use_dns_based_endpoint: true
+
+    - name: Post the release highlights
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+        X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+        X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+      run: node scripts/release-announcements/x.mjs
+    - name: Report announcement failure
+      if: failure()
+      run: echo '::warning title=X announcement incomplete::Check the job summary and X before retrying. Production is deployed.'
+
   publish-npm:
     name: Publish SDK and CLI to npm
     # After the deploy, so a new SDK never calls a route the server does not

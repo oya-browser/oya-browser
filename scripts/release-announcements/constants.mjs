@@ -1,0 +1,21 @@
+/** Trusted publishing destinations and bounded work for release announcements. */
+export const HOME = 'https://oyabrowser.com';
+export const DISCORD = 'https://discord.gg/wqSeXJPygn';
+export const POST_URL = 'https://api.x.com/2/tweets';
+export const LIMIT = 280;
+export const LINK_WEIGHT = 23;
+export const HIGHLIGHTS = 2;
+export const NETWORK_MS = 15_000;
+export const TOKEN_URL = 'https://api.x.com/2/oauth2/token';
+export const SECRET_NAME = 'oya-release-x-oauth';
+export const STORAGE_MS = 30_000;
+export const MAX_TOKEN_LENGTH = 4096;
+export const AUTH_REJECTED = new Set([400, 401, 403]);
+export const CREATED = 201;
+export const REJECTED = new Set([400, 401, 402, 403, 404, 422, 429]);
+export const SOCIAL_ENV = 'release-announcements';
+export const GUILD = '1553811299241168896';
+export const CHANNEL = '1583154417601880144';
+export const DISCORD_LIMIT = 2000;
+export const SUPPRESS_EMBEDS = 4;
+export const DISCORD_REJECTED = new Set([400, 401, 403, 404, 429]);

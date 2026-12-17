@@ -22,8 +22,15 @@ releases cannot do. `.nvmrc` pins 24, the version CI and the images run.
 git clone https://github.com/oya-browser/oya-browser.git
 cd oya-browser
 npm run setup          # root, server, ui and browser dependencies
-npm test               # server suite + CLI suite, no credentials needed
+npm test               # server, CLI, package and script tests
 ```
+
+On macOS, start Docker before running the root `npm test` command. With
+`OYA_NATIVE_ENGINE` unset, server unit tests run locally and the integration
+suite runs in a disposable Linux x64 container with the patched Oya engine.
+The first build downloads the pinned image and locked dependencies. The tests
+run without external networking. With an explicit engine, or on other platforms,
+the usual host suite runs and requires the engine and a built browser preload.
 
 The test suite is hermetic: it runs with no database, no cloud keys and no
 network: `server/tests/support/hermetic.js` keeps `.env` from loading and points
@@ -90,6 +97,11 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the one for the part you touch;
 3. One logical change per PR, with a description of what breaks without it.
 4. If you touched anything under `server/src/modules/control/`, say in the PR how you
    tested tenant isolation: that is the boundary most likely to regress.
+
+The Oya Factory check verifies how the commit was pushed. To pass it, open
+your branch in Oya Factory and choose **Create pull request**, or **Push** if
+the PR is already open. Rerunning GitHub Actions cannot change the origin of
+an earlier push.
 
 ## Releases
 

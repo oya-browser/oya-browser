@@ -1,0 +1,23 @@
+# Keep profiles, local databases, configuration and host dependencies outside Docker.
+**
+!scripts/server-integration.sh
+!packages/sdk/package.json
+!packages/sdk/dist/
+!server/package*.json
+!server/install/
+!server/src/
+!server/vendor/
+!server/migrations/
+!server/tests/support/
+!server/tests/integration/
+!browser/package*.json
+!browser/electron.vite.config.ts
+!browser/tsconfig.json
+!browser/build/
+!browser/anonymity/
+!browser/scripts/
+!browser/src/
+!browser/tests/integration/server-fixture-*.cjs
+**/node_modules
+**/.env
+**/.env.*

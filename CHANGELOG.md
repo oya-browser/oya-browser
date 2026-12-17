@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.389](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.389) · 2026-12-17
+
 ### Added
 
 - Added a timed pause to playbooks. For a dialog that slides into place, insert `{"action":"pause","ms":500}` between the visibility check and the click. Studio offers it under Add step.

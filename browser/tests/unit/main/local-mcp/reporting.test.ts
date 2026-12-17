@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { JsonFile } from '../../../../src/main/app/json-file.ts';
+import * as Sentry from '../../../../src/main/app/sentry.ts';
+import { ACTIVITY_INTERVAL_MS } from '../../../../src/main/local-mcp/constants.ts';
 import { LocalReporting } from '../../../../src/main/local-mcp/reporting.ts';
 
 const dirs: string[] = [];
@@ -137,11 +139,11 @@ test('a failed initial save never sends an installation ID that cannot be found 
   assert.equal(f.requests.length, 0);
 });
 
-test('a v1 daily acknowledgement still requires a v2 notice before any detailed batch', async (t) => {
+test('a v2 daily acknowledgement still requires a v3 notice before any detailed batch', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture();
   f.make();
-  f.file.write({ ...f.file.read(), notice: 'local-mcp-v1', day: new Date().toISOString().slice(0, 10) });
+  f.file.write({ ...f.file.read(), notice: 'local-mcp-v2', day: new Date().toISOString().slice(0, 10) });
   const app = f.make();
   let count = 0;
   f.dialog.showMessageBox = async () => {
@@ -201,4 +203,37 @@ test('a detail stop wins against a delayed daily success', async (t) => {
   await work;
   assert.equal(app.activity, undefined);
   assert.equal(f.make().activity, undefined);
+});
+
+test('only sends MCP issues after a disclosed, acknowledged batch without a stop or workspace change', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const seen: any[] = [];
+  const sdk = new Proxy({ init: () => {}, captureEvent: (e) => seen.push(e), IPCMode: { Classic: 1 } } as any, {
+    get: (target, key) => target[key] ?? (() => ({})),
+  });
+  const settings = { dsn: 'test', env: {}, release: '1.2.3', shellSession: () => ({}) as any };
+  Sentry.startSentry(sdk, settings);
+  t.after(() => Sentry.startSentry(sdk, { ...settings, dsn: '' }));
+  for (const scenario of ['failed notice', 'offline', 'malformed', 'suppressed', 'changed', 'stopped', 'allowed']) {
+    const f = fixture();
+    const reply = Promise.withResolvers<Response>();
+    const app = f.make(async () => reply.promise);
+    if (scenario === 'failed notice')
+      f.dialog.showMessageBox = async () => {
+        throw Error('no display');
+      };
+    app.activity!.begin('private', 'wait_for')('error', 'wait_expired');
+    app.activity!.begin('private', 'browser_eval')('error', 'browser_error');
+    t.mock.timers.tick(ACTIVITY_INTERVAL_MS);
+    await settle();
+    assert.equal(seen.length, 0);
+    if (scenario === 'changed') app.bind();
+    if (scenario === 'stopped') app.stop();
+    if (scenario === 'offline') reply.reject(new Error('offline'));
+    else reply.resolve(Response.json(scenario === 'malformed' ? {} : { stopped: scenario === 'suppressed' }));
+    await settle();
+    assert.equal(seen.length, scenario === 'allowed' ? 2 : 0, scenario);
+  }
+  assert.ok(!JSON.stringify(seen).includes('private'));
 });

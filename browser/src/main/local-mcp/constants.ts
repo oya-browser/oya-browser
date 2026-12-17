@@ -116,7 +116,7 @@ export const KEEL_CHECK_BYTES = 16_384;
 export const KEEL_CHALLENGE = 'oya-keel-challenge';
 
 /** A new disclosure version is shown once before any changed data is sent. */
-export const REPORT_NOTICE = 'local-mcp-v2';
+export const REPORT_NOTICE = 'local-mcp-v3';
 /** UTC day length in an ISO timestamp. */
 export const REPORT_DAY_LENGTH = 10;
 /** A stalled connection cannot retain reporting work indefinitely. */

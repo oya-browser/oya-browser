@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Local agent reports distinguish expired waits, invalid input, command timeouts, control refusals and browser errors. When desktop error reporting is enabled, unsuccessful local MCP operations also appear in Sentry without tool inputs, page content or raw error messages.
+
 ### Fixed
 
 - The desktop app now stops a save if the encrypted login file changes while being read. The self-hosted updater also checks and reads the same settings file. If you already use daily updates, run `./update.sh auto enable` again to refresh the scheduled copy.

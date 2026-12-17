@@ -36,6 +36,17 @@ describe('CommandRunner', () => {
   /** The cmd_result for command `id`. */
   const resultOf = (id) => ctx.socket.ofType('cmd_result').filter((m) => m.id === id);
 
+  it('keeps the completed wait code on the local path only', async () => {
+    ctx.tabs.createTab('https://a.test/');
+    ctx.actions.runPageAction = async (id) => ctx.commands.sendResult(id, false, null, 'private', 'wait_expired');
+    const result = await ctx.commands.runLocal('local', 'lane', 'wait');
+    assert.equal(result.waitReason, 'wait_expired');
+    await ctx.commands.handleCommand({ id: 'remote', action: 'wait' });
+    assert.deepEqual(resultOf('remote'), [
+      { type: 'cmd_result', id: 'remote', ok: false, data: null, error: 'private' },
+    ]);
+  });
+
   it('runs a page command only once the tab’s translation has been undone', async () => {
     ctx.tabs.createTab('https://a.test/');
     let restore!: () => void;

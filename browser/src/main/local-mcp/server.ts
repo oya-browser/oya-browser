@@ -159,10 +159,10 @@ export class LocalMcp {
   /** Resolve exactly once for normal, refused, timed-out and thrown tool results. */
   private async measured(session: string, message: unknown) {
     const finish = measure(this.deps.localReporting?.activity, session, message);
-    let outcome: McpActivity['outcome'] | undefined;
-    const mark: Marker = (value) => (outcome = value);
+    let marks: [McpActivity['outcome']?, LocalResult['waitReason']?] = [];
+    const mark: Marker = (...args) => (marks = args);
     const task = answer(message, (action, params) => this.run(session, action, params, mark));
-    const done = (result: object | null) => finish?.(result, outcome);
+    const done = (result: object | null) => finish?.(result, ...marks);
     void task.then(done, () => done(null));
     return task;
   }
@@ -237,7 +237,7 @@ function parse(body: string): unknown {
 }
 
 /** Record an early refusal or deadline without inspecting command data. */
-type Marker = (outcome: McpActivity['outcome']) => void;
+type Marker = (outcome: McpActivity['outcome'], wait?: LocalResult['waitReason']) => void;
 
 /** Clear the deadline once the caller has its answer. The underlying command retains control until settled. */
 async function withTimeout(work: Promise<LocalResult>, mark: Marker): Promise<LocalResult> {
@@ -247,6 +247,12 @@ async function withTimeout(work: Promise<LocalResult>, mark: Marker): Promise<Lo
     timer = setTimeout(() => resolve(late), C.MCP_CALL_TIMEOUT_MS).unref();
   });
   const result = await Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+  return marked(result, late, mark);
+}
+
+/** A command completing after the deadline never replaces the observed result. */
+function marked(result: LocalResult, late: LocalResult, mark: Marker) {
   if (result === late) mark('timeout');
+  else if (!result.ok && result.waitReason) mark('error', result.waitReason);
   return result;
 }

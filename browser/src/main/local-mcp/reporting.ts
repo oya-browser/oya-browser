@@ -1,6 +1,7 @@
 /** Default-on local MCP measurements. No tool arguments, results or page data enter this path. */
 import { randomUUID } from 'node:crypto';
 import type { AppServices } from '../app/services.ts';
+import { reportMcpIssue } from '../app/sentry.ts';
 import { JsonFile } from '../app/json-file.ts';
 import { DEFAULT_SERVER_URL } from '../app/constants.ts';
 import { desktopRuntime } from '../app/runtime.ts';
@@ -139,7 +140,8 @@ export class LocalReporting {
     const batch = { id: this.state.id, platform: process.platform, version, events };
     const signal = AbortSignal.any([this.close.signal, AbortSignal.timeout(C.REPORT_TIMEOUT_MS)]);
     const result = await this.client.activity(batch, signal, this.proof());
-    if (result.stopped === true) this.suppress();
+    if (result.stopped === true) return this.suppress();
+    if (result.stopped === false && epoch === this.epoch && this.activity) events.forEach(reportMcpIssue);
   }
 
   /** A concurrent acknowledgement cannot undo a staff decision. */
@@ -205,9 +207,11 @@ function notice({ stopped, id }: State) {
 /** The installation identifier is shown before any transmission. */
 function disclosure() {
   const when =
-    'Oya reports each local agent connection and tool call to PostHog, including the tool name, outcome, timing, platform and app version. We measure session length when we see a connection close. We also count daily active installations.';
+    'Oya reports each local agent connection and tool call to PostHog, including the tool name, outcome, failure category, timing, platform and app version. We measure session length when we see a connection close. We also count daily active installations.';
   const excluded =
-    'Reports use your verified account ID when available, otherwise your installation ID. They exclude tool inputs and outputs, raw errors, credentials, URLs and page content.';
+    'PostHog uses your verified account ID when available, otherwise your installation ID. Both services exclude tool inputs and outputs, raw errors, credentials, URLs and page content.';
+  const failures =
+    'When error reporting is enabled, Oya sends Sentry the operation, tool name, failure category and app version for unsuccessful calls. Sentry receives no account or installation ID.';
   const support = 'To turn reporting off, email ' + C.SUPPORT + ' with your installation ID.';
-  return [when, excluded, support].join('\n\n');
+  return [when, failures, excluded, support].join('\n\n');
 }

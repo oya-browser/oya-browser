@@ -34,12 +34,17 @@ export const MAX_DURATION_MS = 2_147_483_647;
 /** Only fixed outcomes may replace the RPC result. */
 const OUTCOMES = new Set(['ok', 'error', 'refused', 'timeout']);
 
+/** Fixed categories only. A reason is never extracted from an error message. */
+export type ToolReason =
+  'wait_expired' | 'invalid_input' | 'browser_error' | 'unknown' | 'command_timeout' | 'control_refused';
+
 /** A single measurement never carries a session handle or message payload. */
 export interface McpActivity {
   /** Initialization and observed closure are independent of tool calls. */ kind: 'initialize' | 'tool' | 'close';
   /** Elapsed monotonic time on this device. */ duration_ms: number;
   /** The caller-visible result reduced to a category. */ outcome: 'ok' | 'error' | 'refused' | 'timeout';
   /** Present only for tool measurements. */ tool?: string;
+  /** New clients can distinguish expected waits from other failed calls. */ reason?: ToolReason;
 }
 
 /** Shared device context for one batch. */
@@ -64,13 +69,28 @@ function exact(value: object, ...keys: string[]) {
   );
 }
 
+/** Old desktops omit the reason. An enriched report must agree with the tool and outcome. */
+function validReason({ reason, outcome, tool }: McpActivity) {
+  if (outcome === 'timeout') return reason === 'command_timeout';
+  if (outcome === 'refused') return reason === 'control_refused' && tool !== 'unknown';
+  if (outcome !== 'error') return false;
+  if (reason === 'wait_expired' || reason === 'invalid_input') return tool === 'wait_for';
+  return reason === 'browser_error' || reason === 'unknown';
+}
+
+/** Only the approved fields may cross the wire, even on a failed call. */
+function validTool(event: McpActivity) {
+  if (activityTool(event.tool) !== event.tool) return false;
+  if (!Object.hasOwn(event, 'reason')) return exact(event, 'kind', 'duration_ms', 'outcome', 'tool');
+  return exact(event, 'kind', 'duration_ms', 'outcome', 'tool', 'reason') && validReason(event);
+}
+
 /** Only tools carry a name. A close measures an observed orderly shutdown. */
 function validMeasurement(event: McpActivity) {
   if (!event || !OUTCOMES.has(event.outcome)) return false;
   const ms = event.duration_ms;
   if (!Number.isInteger(ms) || ms < 0 || ms > MAX_DURATION_MS) return false;
-  if (event.kind === 'tool')
-    return exact(event, 'kind', 'duration_ms', 'outcome', 'tool') && activityTool(event.tool) === event.tool;
+  if (event.kind === 'tool') return validTool(event);
   if (!exact(event, 'kind', 'duration_ms', 'outcome')) return false;
   return event.kind === 'initialize' || (event.kind === 'close' && event.outcome === 'ok');
 }

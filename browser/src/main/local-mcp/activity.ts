@@ -31,10 +31,10 @@ export class LocalActivity {
   /** Begin an initialization or tool call without keeping the request. */
   begin(session: string, tool?: string) {
     const [epoch, start] = [this.epoch, performance.now()];
-    return (outcome: McpActivity['outcome']) => {
+    return (outcome: McpActivity['outcome'], reason?: McpActivity['reason']) => {
       if (epoch !== this.epoch) return;
       const duration_ms = elapsed(start);
-      if (tool) return this.push({ kind: 'tool', tool, duration_ms, outcome });
+      if (tool) return this.push({ kind: 'tool', tool, duration_ms, outcome, ...(reason && { reason }) });
       if (outcome === 'ok') this.remember(session, start);
       this.push({ kind: 'initialize', duration_ms, outcome });
     };

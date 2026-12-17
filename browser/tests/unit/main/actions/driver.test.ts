@@ -32,6 +32,19 @@ describe('PageDriver', () => {
     assert.deepEqual(results(ctx), [['c1', false, 1, 'e']]);
   });
 
+  it('classifies only completed negative wait results and ignores their text', async () => {
+    for (const [params, reason] of [
+      [{}, 'invalid_input'],
+      [{ text: 'private' }, 'wait_expired'],
+      [{ selector: '#test' }, 'wait_expired'],
+    ] as const) {
+      const view = pageView();
+      const ctx = pageCtx(view, { world: { ok: false, error: 'private' } });
+      await driverFor(ctx).runPageAction('wait1', 'wait', params, view);
+      assert.deepEqual(results(ctx), [['wait1', false, undefined, 'private', reason]]);
+    }
+  });
+
   it('reads a page again when an analysis found no element at all', async () => {
     const view = pageView();
     const pages = [

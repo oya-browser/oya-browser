@@ -4,7 +4,7 @@
  */
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { reportError, reporting, sentryOptions, startSentry } from '../../../../src/main/app/sentry.ts';
+import { reportMcpIssue, reportError, reporting, sentryOptions, startSentry } from '../../../../src/main/app/sentry.ts';
 
 /** A stand-in SDK that records init() and captureException(), and names each integration it makes. */
 function fakeSdk(): any {
@@ -17,6 +17,8 @@ function fakeSdk(): any {
   for (const key of ['childProcess', 'mainProcessSession', 'preloadInjection', 'linkedErrors', 'dedupe'])
     sdk[`${key}Integration`] = named(key);
   for (const key of ['normalizePaths', 'functionToString']) sdk[`${key}Integration`] = named(key);
+  sdk.captureEvent = (event: unknown) => sdk.captured.push(event);
+  sdk.dedupeIntegration = () => ({ name: 'dedupe', processEvent: () => null });
   return sdk;
 }
 
@@ -79,5 +81,82 @@ describe('desktop error reporting', () => {
     const cause = Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
     reportError(cause, { area: 'import-library', part: 'History' });
     assert.deepEqual(sdk.captured, [{ error: cause, hint: { tags: { area: 'import-library', part: 'History' } } }]);
+  });
+});
+
+describe('handled local MCP outcomes', () => {
+  const call = {
+    kind: 'tool',
+    tool: 'browser_eval',
+    outcome: 'error',
+    reason: 'browser_error',
+    duration_ms: 155,
+  } as const;
+  it('retains consecutive identical MCP failures and keeps deduplication for other reports', () => {
+    const sdk = fakeSdk();
+    startSentry(sdk, SETUP);
+    reportMcpIssue(call);
+    reportMcpIssue(call);
+    const dedupe = sdk.inits[0].integrations.find((i) => i.name === 'dedupe');
+    assert.equal(sdk.captured.length, 2);
+    assert.notEqual(sdk.captured[0], sdk.captured[1]);
+    for (const event of sdk.captured) assert.equal(dedupe.processEvent(event), event);
+    assert.equal(dedupe.processEvent({ message: 'ordinary' }), null);
+  });
+
+  it('rebuilds the final event without attached data, credentials or raw errors', () => {
+    const sdk = fakeSdk();
+    startSentry(sdk, SETUP);
+    reportMcpIssue(call);
+    const item = sdk.captured[0];
+    const dirty = {
+      ...item,
+      user: { id: 'private' },
+      message: 'private',
+      extra: { secret: 'private' },
+      request: { url: 'private' },
+      breadcrumbs: [{ message: 'private' }],
+      contexts: { page: { title: 'private' } },
+      tags: { ...item.tags, account: 'private' },
+    };
+    const event = sdk.inits[0].beforeSend(dirty);
+    assert.ok(!JSON.stringify(event).includes('private'));
+    assert.deepEqual(event.fingerprint, ['local_mcp', 'tool', 'browser_eval', 'browser_error']);
+    assert.equal(event.message, 'Local MCP · browser_eval · Browser error');
+    assert.equal(event.release, SETUP.release);
+    assert.equal(event.environment, 'desktop');
+  });
+
+  it('separates expected failures and refused calls from operational failures', () => {
+    const sdk = fakeSdk();
+    startSentry(sdk, SETUP);
+    reportMcpIssue({ kind: 'initialize', outcome: 'error', duration_ms: 1 });
+    reportMcpIssue({ ...call, tool: 'wait_for', reason: 'wait_expired' });
+    reportMcpIssue({ ...call, tool: 'wait_for', reason: 'invalid_input' });
+    reportMcpIssue({ ...call, outcome: 'refused', reason: 'control_refused' });
+    reportMcpIssue({ ...call, outcome: 'timeout', reason: 'command_timeout' });
+    reportMcpIssue({ ...call, outcome: 'ok', reason: undefined });
+    assert.deepEqual(
+      sdk.captured.map((e) => e.level),
+      ['error', 'info', 'info', 'info', 'error'],
+    );
+    assert.equal(sdk.captured[0].tags.operation, 'initialize');
+  });
+
+  it('ignores disabled or governed reports and isolates SDK exceptions', () => {
+    const sdk = fakeSdk();
+    for (const setup of [
+      { ...SETUP, dsn: '' },
+      { ...SETUP, env: { OYA_GOVERNANCE: 'on' } },
+    ]) {
+      startSentry(sdk, setup);
+      reportMcpIssue(call);
+    }
+    assert.equal(sdk.captured.length, 0);
+    sdk.captureEvent = () => {
+      throw Error('unavailable');
+    };
+    startSentry(sdk, SETUP);
+    assert.doesNotThrow(() => reportMcpIssue(call));
   });
 });

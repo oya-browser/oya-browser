@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { reportingApi } from '../../src/reporting.ts';
-import { usageReporter } from '../../src/usage.ts';
+import { usageReporter, validActivity } from '../../src/usage.ts';
 
 test('independent app builds vendor the current reporting SDK', () => {
   const read = (name: string) => readFileSync(new URL('../../../../' + name, import.meta.url), 'utf8');
@@ -59,4 +59,24 @@ test('local activity rejects non-allowlisted fields and tool names before transp
   }
   await assert.rejects(api.activity({ ...report, events: Array(25).fill(action) }, signal));
   assert.equal(seen, 1);
+});
+
+test('only consistent fixed reasons are accepted beside a legacy tool result', () => {
+  const base = { id: '00000000-0000-4000-8000-000000000000', version: '1.0.385', platform: 'darwin' };
+  const event = { kind: 'tool', tool: 'wait_for', duration_ms: 0, outcome: 'error' } as const;
+  const valid = (fields: object) => validActivity({ ...base, events: [event, { ...event, ...fields }] });
+  for (const reason of ['wait_expired', 'invalid_input', 'unknown', 'browser_error']) assert.ok(valid({ reason }));
+  assert.ok(valid({ outcome: 'timeout', reason: 'command_timeout' }));
+  assert.ok(valid({ outcome: 'refused', reason: 'control_refused' }));
+  for (const fields of [
+    { reason: 'raw secret' },
+    { reason: 'wait_expired', tool: 'click' },
+    { reason: 'command_timeout' },
+    { reason: 'control_refused' },
+    { reason: 'unknown', outcome: 'ok' },
+    { reason: 'unknown', kind: 'initialize' },
+    { reason: 'unknown', extra: 'secret' },
+  ]) {
+    assert.equal(valid(fields), false);
+  }
 });

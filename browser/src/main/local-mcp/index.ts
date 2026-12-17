@@ -5,6 +5,7 @@ import { AGENTS, type Endpoint } from './agents.ts';
 import { agentInstallation, agentPlatform } from './agent-platform.ts';
 import type { LocalAgent } from '../../shared/ipc.ts';
 
+export { activityTool, type McpActivity, type ToolReason } from './usage.ts';
 export { LocalMcp } from './server.ts';
 export { AGENTS, installedAgents, type AgentStatus, type Endpoint } from './agents.ts';
 export { AgentLauncher } from './launcher.ts';

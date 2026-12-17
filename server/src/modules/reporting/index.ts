@@ -9,7 +9,7 @@ import { consume } from '../../platform/limits.ts';
 import { audit } from '../../platform/audit.ts';
 import { Reporting } from './service.ts';
 export { Reporting };
-export type { ActivityBatch } from './usage.ts';
+export type { ActivityBatch, ToolReason } from './usage.ts';
 export * as reportingRows from './repository.ts';
 export { startCheckins } from './sender.ts';
 

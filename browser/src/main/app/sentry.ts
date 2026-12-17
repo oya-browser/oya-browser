@@ -9,6 +9,8 @@
  */
 import type { Session } from 'electron';
 import type * as SentryMain from '@sentry/electron/main';
+import { cleanMcpIssue, isMcpIssue, mcpIssue } from './mcp-sentry.ts';
+import type { McpActivity } from '../local-mcp/index.ts';
 import { scrub } from './sentry-scrub.ts';
 import { REPORT_FLUSH_MS } from './constants.ts';
 
@@ -33,7 +35,7 @@ const INTEGRATIONS = [
 /** The SDK, passed in: loading it needs a running Electron, which unit tests do not have. */
 export type SentrySdk = Pick<
   typeof SentryMain,
-  'init' | 'captureException' | 'IPCMode' | (typeof INTEGRATIONS)[number]
+  'init' | 'captureEvent' | 'captureException' | 'IPCMode' | (typeof INTEGRATIONS)[number]
 >;
 
 /** The options init() takes. */
@@ -71,12 +73,20 @@ const PRIVACY: SentryOptions = {
     queues: false,
     stackFrameVariables: false,
   },
-  beforeSend: scrub,
   beforeBreadcrumb: () => null,
 };
 
 /** A fatal error waits briefly for its report, and the app's own uncaught-error handler stays in charge after it. */
 const FATAL: SentryOptions = { shutdownTimeout: REPORT_FLUSH_MS, onFatalError: () => {} };
+
+/** Preserve Sentry's deduplication outside MCP. Identical tool calls are independent attempts. */
+function integration(sdk: SentrySdk, name: (typeof INTEGRATIONS)[number]) {
+  const item = sdk[name]();
+  if (name !== 'dedupeIntegration' || !item.processEvent) return item;
+  const process = item.processEvent.bind(item);
+  item.processEvent = (event, hint, client) => (isMcpIssue(event) ? event : process(event, hint, client));
+  return item;
+}
 
 /**
  * How the SDK reaches the shell. Classic IPC registers no privileged scheme, so the shell's CSP stays as it is, and
@@ -86,7 +96,7 @@ const FATAL: SentryOptions = { shutdownTimeout: REPORT_FLUSH_MS, onFatalError: (
 function wiring(sdk: SentrySdk, setup: ReportingSetup): SentryOptions {
   return {
     defaultIntegrations: false,
-    integrations: INTEGRATIONS.map((name) => sdk[name]()),
+    integrations: INTEGRATIONS.map((name) => integration(sdk, name)),
     ipcMode: sdk.IPCMode.Classic,
     getSessions: () => [setup.shellSession()],
     getRendererName: (contents) => (contents.session === setup.shellSession() ? 'shell' : undefined),
@@ -96,7 +106,14 @@ function wiring(sdk: SentrySdk, setup: ReportingSetup): SentryOptions {
 
 /** The SDK's options: this build's DSN and release, the privacy rules, and the wiring. */
 export function sentryOptions(sdk: SentrySdk, setup: ReportingSetup): SentryOptions {
-  return { dsn: setup.dsn, release: setup.release, environment: 'desktop', ...PRIVACY, ...wiring(sdk, setup) };
+  return {
+    dsn: setup.dsn,
+    release: setup.release,
+    environment: 'desktop',
+    ...PRIVACY,
+    ...wiring(sdk, setup),
+    beforeSend: (event) => (isMcpIssue(event) ? cleanMcpIssue(event, setup.release) : scrub(event)),
+  };
 }
 
 /** Starts reporting when this build may; returns whether it did. Call before the app is ready. */
@@ -116,3 +133,14 @@ export function reportError(error: unknown, tags: Record<string, string>): void 
 
 /** Whether reporting is on: native crash dumps need Chromium's crash handler left enabled. */
 export const reporting = (): boolean => started !== null;
+
+/** The SDK must never affect the tool reply or prevent the next measurement from being reported. */
+export function reportMcpIssue(activity: McpActivity): void {
+  if (!started) return;
+  try {
+    const event = mcpIssue(activity);
+    if (event) started.captureEvent(event);
+  } catch {
+    // A failed transport cannot be reported through itself.
+  }
+}

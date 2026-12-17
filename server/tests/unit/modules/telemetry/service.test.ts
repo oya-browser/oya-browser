@@ -200,6 +200,25 @@ describe('track', () => {
     assert.ok(!JSON.stringify(rows.slice(3)).includes(batch.id));
   });
 
+  it('forwards a validated tool reason and leaves legacy measurements untouched', async () => {
+    allOn();
+    const calls = stubFetch(() => json({}));
+    const event = { kind: 'tool', tool: 'wait_for', outcome: 'error', duration_ms: 20 } as const;
+    track.localActivity('id', null, {
+      id: 'id',
+      platform: 'darwin',
+      version: '1.0.385',
+      events: [{ ...event, reason: 'wait_expired' }, event],
+    });
+    await drain();
+    const rows = JSON.parse(calls[0].init.body).batch;
+    assert.deepEqual(
+      rows.map((r) => r.properties.reason),
+      ['wait_expired', undefined],
+    );
+    assert.equal(Object.hasOwn(rows[1].properties, 'reason'), false);
+  });
+
   it('sends nothing anywhere when no destination is configured', async () => {
     const calls = stubFetch(() => json({}));
     track.accountSignedUp({ id: 'u-1', email: 'ana@example.com' }, 'email');

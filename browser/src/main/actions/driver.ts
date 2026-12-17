@@ -8,7 +8,7 @@ import type { NativePage as PageView } from '../native/index.ts';
 import type { Keyboard } from '../input/keyboard.ts';
 import type { Mouse } from '../input/mouse.ts';
 import { sleep } from '../input/timing.ts';
-import { findElementJs, actionScript } from './scripts.ts';
+import { findElementJs, actionScript, waitFailure } from './scripts.ts';
 import { renderedAnalysis, type FormatSettings } from './page-format.ts';
 import { TAB_READY_TIMEOUT_MS, LOAD_TIMEOUT_MS, EMPTY_ANALYSIS_RETRY_MS } from './constants.ts';
 import { PAGE_COMMANDS } from './page-commands.ts';
@@ -208,6 +208,13 @@ export class PageDriver {
     const raw = await this.analysed(action, params, view);
     if (action === 'analyze') this.deps.analysisFinished(view, raw);
     const result = action === 'analyze' ? await this.readable(view, raw, params) : raw;
+    this.answerScript(id, action, params, result);
+  }
+
+  /** Only a completed wait script can classify a negative condition. */
+  private answerScript(id: CommandId, action: string, params: CommandParams | undefined, result: ScriptResult | null) {
+    if (action === 'wait' && result?.ok === false)
+      return this.deps.sendResult(id, false, result.data, result.error, waitFailure(params));
     this.deps.sendResult(id, result?.ok ?? true, result?.data, result?.error);
   }
 

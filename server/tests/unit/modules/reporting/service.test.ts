@@ -190,6 +190,8 @@ test('activity checks suppression independently of daily counts and never accept
   await reporter.activity(batch, proof);
   await reporter.activity(batch, 'Bearer unverified');
   for (const bad of [
+    { ...batch, events: [{ ...event, outcome: 'error', reason: 'private' }] },
+    { ...batch, events: [{ ...event, outcome: 'error', reason: 'wait_expired' }] },
     { ...batch, url: 'private' },
     { ...batch, platform: 'host' },
     { ...batch, version: 'secret' },

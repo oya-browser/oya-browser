@@ -402,6 +402,22 @@ credentials, URLs, page content and protocol session IDs. Batches are bounded an
 Offline use, queue limits, a changed workspace or shutdown can drop measurements. An interrupted
 session may have no close event. Reporting never blocks browser commands.
 
+New desktops include an optional, fixed failure reason on local tool events. For the first rollout,
+use the production workflow’s server-only deployment and verify it succeeds **before tagging** the
+desktop release. Installers can become available before a tag's server deployment completes.
+Older receivers reject an entire batch containing the new field.
+Existing clients keep working with the updated receiver. In the 30-minute digest, each version’s failure
+rate divides errors and command timeouts by all local calls for that version. Confirmed expired waits
+and control refusals are reported separately. Missing error reasons appear as unclassified.
+
+When desktop error reporting is enabled, the app also attempts to report each unsuccessful authenticated
+local initialization or tool call to Sentry after the new usage notice and a successful response confirming
+that reporting is active. In Sentry, filter by `environment:desktop area:local_mcp`. Issues group by operation,
+tool and category. Expected wait expirations, invalid inputs and refusals are informational. Other failures
+are errors. No account, installation or session ID, tool input, result, URL, raw error or page content is
+included in these reports. Delivery is best effort. Offline or rejected batches do not trigger a Sentry
+report. Old versions do not backfill issues.
+
 Use **Help → Usage reporting** to copy the ID and email [sales@getoya.ai](mailto:sales@getoya.ai) to
 request a stop. Staff can stop collection by ID immediately. The desktop saves that decision on its
 next report. A failed report never prevents local use.

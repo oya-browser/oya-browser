@@ -36,7 +36,7 @@ test('records zero latency, explicit closure once and only safe tool metadata', 
   await settle();
   assert.deepEqual(events, [
     { kind: 'initialize', duration_ms: 0, outcome: 'ok' },
-    { kind: 'tool', tool: 'type', duration_ms: 0, outcome: 'error' },
+    { kind: 'tool', tool: 'type', duration_ms: 0, outcome: 'error', reason: 'unknown' },
     { kind: 'tool', tool: 'unknown', duration_ms: 0, outcome: 'refused' },
     { kind: 'close', duration_ms: 5, outcome: 'ok' },
   ]);

@@ -1,0 +1,47 @@
+/** Local MCP issues are counts of handled results. Never turn their text or payloads into Sentry exceptions. */
+import type { ErrorEvent } from '@sentry/electron/main';
+import { activityTool, type McpActivity, type ToolReason } from '../local-mcp/index.ts';
+
+/** Fixed labels keep both the issue title and fingerprint independent of the page. */
+const LABELS: Record<ToolReason | 'refused', string> = {
+  wait_expired: 'Wait expired',
+  invalid_input: 'Invalid input',
+  control_refused: 'Control refused',
+  refused: 'Refused',
+  command_timeout: 'Command timeout',
+  browser_error: 'Browser error',
+  unknown: 'Unknown cause',
+};
+
+/** Expected negative responses stay visible without being labelled as operational errors. */
+const EXPECTED = new Set(['wait_expired', 'invalid_input', 'control_refused', 'refused']);
+
+/** Only this event family can skip consecutive-duplicate suppression. */
+export const isMcpIssue = (event: Pick<ErrorEvent, 'tags'>) => event.tags?.area === 'local_mcp';
+
+/** Generate a closed set of titles and tags even when SDK context has been enriched. */
+function issue(operation: string, tool: unknown, reason: string): Omit<ErrorEvent, 'type'> {
+  const name = operation === 'initialize' ? 'Initialization' : activityTool(tool);
+  const key = Object.hasOwn(LABELS, reason) ? (reason as keyof typeof LABELS) : 'unknown';
+  return {
+    message: 'Local MCP · ' + name + ' · ' + LABELS[key],
+    fingerprint: ['local_mcp', operation, name, key],
+    level: EXPECTED.has(key) ? 'info' : 'error',
+    tags: { area: 'local_mcp', operation, tool: name, reason: key },
+  };
+}
+
+/** One fresh event for each unsuccessful operation, even for repeated identical results. */
+export function mcpIssue(event: McpActivity) {
+  if (event.kind === 'close' || event.outcome === 'ok') return;
+  const reason = event.outcome === 'refused' ? 'refused' : 'unknown';
+  return issue(event.kind, event.tool, event.reason ?? reason);
+}
+
+/** Retain the transport ID and time, but no scope, user, device, attachment metadata or breadcrumbs. */
+export function cleanMcpIssue(event: ErrorEvent, release: string): ErrorEvent {
+  const operation = event.tags?.operation === 'initialize' ? 'initialize' : 'tool';
+  const clean = issue(operation, event.tags?.tool, String(event.tags?.reason));
+  const { event_id, timestamp } = event;
+  return { type: undefined, ...clean, release, environment: 'desktop', event_id, timestamp };
+}

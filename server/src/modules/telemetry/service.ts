@@ -67,10 +67,11 @@ const LOCAL_EVENTS = {
 
 /** Only timing and approved metadata cross the analytics boundary. */
 function localActivity(id: string, user: string | null, { platform, version, events }: ActivityBatch) {
-  for (const { kind, tool, duration_ms, outcome } of events) {
+  for (const { kind, tool, duration_ms, outcome, reason } of events) {
     if (!Object.hasOwn(LOCAL_EVENTS, kind)) continue;
     const fields = { platform, version, duration_ms, outcome, signed_in: !!user, $process_person_profile: !!user };
-    analytics.capture(user || 'local-mcp-' + id, LOCAL_EVENTS[kind], kind === 'tool' ? { ...fields, tool } : fields);
+    const props = kind === 'tool' ? { ...fields, tool, ...(reason && { reason }) } : fields;
+    analytics.capture(user || 'local-mcp-' + id, LOCAL_EVENTS[kind], props);
   }
 }
 

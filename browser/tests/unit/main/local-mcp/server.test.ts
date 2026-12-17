@@ -188,6 +188,36 @@ describe('LocalMcp', () => {
     second.stop();
   });
 
+  it('reports only fixed reasons and leaves the caller-visible diagnostic intact', async (t) => {
+    const reasons: unknown[] = [];
+    const activity = {
+      begin:
+        () =>
+        (...args: unknown[]) =>
+          reasons.push(args),
+    };
+    const prior = deps.localReporting;
+    deps.localReporting = { activity };
+    t.mock.method(deps.commands, 'runLocal', async (_id, _lane, action) =>
+      action === 'browser_debug'
+        ? { ok: true, data: { browserReply: { ok: false, text: 'private', data: { reason: 'private' } } } }
+        : { ok: false, error: 'private', waitReason: 'wait_expired' },
+    );
+    try {
+      for (const name of ['browser_eval', 'wait_for']) {
+        const result = await (await post({ jsonrpc: '2.0', method: 'tools/call', id: 1, params: { name } })).json();
+        assert.equal(result.result.content[0].text, 'private');
+        assert.equal(result.result.isError, true);
+      }
+      assert.deepEqual(reasons, [
+        ['error', 'browser_error'],
+        ['error', 'wait_expired'],
+      ]);
+    } finally {
+      deps.localReporting = prior;
+    }
+  });
+
   it('keeps control held until a timed-out command really ends', async () => {
     let finished = 0;
     let end: (r: object) => void = () => {};

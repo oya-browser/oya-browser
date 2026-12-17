@@ -93,6 +93,8 @@ export interface LocalResult {
   data: unknown;
   /** Why it failed. */
   error: string | null;
+  /** Only a completed wait can supply this local classification. */
+  waitReason?: 'invalid_input' | 'wait_expired';
 }
 
 /** The code to send with a failed result: one of ours, or none. */
@@ -242,10 +244,11 @@ export class CommandRunner {
   }
 
   /** Hands a local command its answer; false when `id` is not a local command. */
-  private answerLocally(id: CommandId | undefined, result: LocalResult): boolean {
+  private answerLocally(id: CommandId | undefined, result: LocalResult, code?: string): boolean {
     const answer = id === undefined ? undefined : this.localAnswers.get(id);
     if (!answer) return false;
     this.localAnswers.delete(id!);
+    if (!result.ok && (code === 'invalid_input' || code === 'wait_expired')) result.waitReason = code;
     answer(result);
     return true;
   }
@@ -257,7 +260,7 @@ export class CommandRunner {
     // dialog that fired mid-action can be reported without editing 40 call sites.
     const dialog = this.deps.personalLogins?.protected ? null : this.deps.dialogs.takeNotes();
     if (dialog) data = { ...((data as object | null) || {}), dialog };
-    if (this.answerLocally(id, { ok, data: data ?? null, error: error || null })) return;
+    if (this.answerLocally(id, { ok, data: data ?? null, error: error || null }, code)) return;
     if (!this.deps.socket.isOpen()) return;
     this.deps.shell.devLog('out', ok ? 'result: ok' : 'result: error', resultSummary(id, ok, data, error));
     const coded = RESULT_CODES.has(code) ? { code } : {};

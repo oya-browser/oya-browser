@@ -93,6 +93,7 @@ export type EventProps = {
   /** A desktop tool finished with a caller-visible outcome. */
   local_mcp_tool_called: McpMetrics & {
     /** Only known tool names, or unknown. */ tool: string;
+    /** Fixed reason from a validated local tool event, absent on legacy clients. */ reason?: import('../reporting/index.ts').ToolReason;
     /** Whether proof was verified. */ signed_in: boolean;
   };
   /** An explicit DELETE closed a known session. */

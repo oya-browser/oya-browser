@@ -263,6 +263,10 @@ const nothingToWaitFor = (params: CommandParams | undefined): string | null =>
     ? "({ ok: false, error: 'Nothing to wait for. Give text or a selector.' })"
     : null;
 
+/** Only a completed negative wait script reaches this branch. Reuse its input decision without reading the page. */
+export const waitFailure = (params: CommandParams | undefined) =>
+  nothingToWaitFor(params) ? 'invalid_input' : 'wait_expired';
+
 /** The dev panel's wait: polls a plain CSS selector until it matches or times out. */
 export const devWaitJs = (params: CommandParams): string =>
   `(async () => { const maxWait = ${waitMs(params)}; const start = Date.now(); while (Date.now() - start < maxWait) { if (document.querySelector(${JSON.stringify(params.selector)})) return { ok: true, data: { found: true } }; await new Promise(r => setTimeout(r, 250)); } return { ok: false, error: 'Timeout' }; })()`;

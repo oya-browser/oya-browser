@@ -164,7 +164,7 @@ test('rerunning a moved release tag cannot reserve or announce stale notes', asy
 
 test('renews access once, sends one JSON request, persists its URL and skips a successful rerun', async () => {
   const f = fixture();
-  assert.match((await f.run()).message, /x.com\/i\/status\/12345/);
+  assert.equal((await f.run()).message, '[Posted ' + tag + ' on X.](https://x.com/i/status/12345)');
   assert.match((await f.run()).message, /Already announced/);
   assert.equal(f.calls.length, 1);
   assert.deepEqual(

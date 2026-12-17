@@ -72,6 +72,55 @@ describe('agentLoop', () => {
     browser = scriptedBrowser(BROWSER, KEY, (a, p) => answer(a, p));
   });
 
+  it('a read-only run is offered only reading tools, and a forbidden call never reaches the browser', async () => {
+    const llm = stubLlm([toolReply(['type', { element_id: 1, text: 'me@a.test' }]), textReply('DONE: read it')]);
+    await agentLoop(ctx({ readOnly: true }), start());
+    const offered = llm.requests[0].tools.map((tool) => tool.function.name);
+    assert.ok(offered.includes('click'));
+    for (const name of ['type', 'run_script', 'remember', 'request_human', 'more_tools'])
+      assert.equal(offered.includes(name), false, name);
+    const reply = llm.requests[1].messages.find((message) => message.role === 'tool');
+    assert.match(reply.content, /only reads public pages/);
+    assert.equal(
+      browser.calls.some((call) => call.action === 'type'),
+      false,
+    );
+  });
+
+  it('a read-only run redirected to a private address ends without the model seeing that page', async () => {
+    const at = (url) => ({ ok: true, data: { facts: { url }, markdown: 'internal-canary', elements: [] } });
+    answer = () => at('http://10.0.0.5/');
+    const llm = stubLlm([toolReply(['analyze_page', {}], ['go_back', {}]), textReply('DONE: internal-canary')]);
+    const result = await agentLoop(ctx({ readOnly: true }), start());
+    assert.equal(result.failed, true);
+    assert.doesNotMatch(result.text, /canary/);
+    assert.equal(llm.requests.length, 1);
+    assert.equal(
+      browser.calls.some((call) => call.action === 'go_back'),
+      false,
+    );
+  });
+
+  it('a read-only run is not shown the notes the project kept about a site', async () => {
+    const url = 'https://93.184.216.34/';
+    // A browser and project of its own: a kept note would show up in every later test's results.
+    const own = { browserId: 'b-notes', apiKey: 'notes-key' };
+    const page = { ok: true, data: { facts: { url }, elements: [] } };
+    const { disconnect } = scriptedBrowser(own.browserId, own.apiKey, () => page);
+    await recorder.startRun(own.browserId, { steps: [], elements: [] });
+    const note = { note: 'Reports are behind the admin menu' };
+    stubLlm([toolReply(['analyze_page', {}]), toolReply(['remember', note]), textReply('DONE')]);
+    await agentLoop(ctx(own), start());
+    const seen = async (extra) => {
+      const llm = stubLlm([toolReply(['analyze_page', {}]), textReply('DONE')]);
+      await agentLoop(ctx({ ...own, ...extra }), start());
+      return JSON.stringify(llm.requests[1].messages);
+    };
+    assert.match(await seen({}), /admin menu/);
+    assert.doesNotMatch(await seen({ readOnly: true }), /admin menu/);
+    disconnect();
+  });
+
   it('without that, a tool sent while the browser is away fails at once', async () => {
     browser.disconnect();
     const llm = stubLlm([toolReply(['click', { element_id: 1 }]), textReply('FAILED: browser went away')]);

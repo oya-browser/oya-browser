@@ -13,8 +13,9 @@ import { ownDataDir } from '../../support/data-dir.ts';
 ownDataDir();
 const { set } = await import('../../../../src/modules/config/service.ts');
 const { respond, readMedia } = await import('../../../../src/modules/assistants/model.ts');
-const { TOOL_ROUNDS, TURN_READS, MEDIA_MS, REPLY_MS, LEASE_MS, READ_HOPS, LOOKUP_MS, SYNTHESIS_MS } =
+const { TOOL_ROUNDS, TURN_READS, MEDIA_MS, REPLY_MS, LEASE_MS, READ_HOPS, LOOKUP_MS, SYNTHESIS_MS, CHECK_MS } =
   await import('../../../../src/modules/assistants/constants.ts');
+const { LIST_PLACES, NONE_CONFIRMED } = await import('../../../../src/modules/assistants/grounding.ts');
 const { PROGRAM_LIMIT } = await import('../../../../src/modules/assistants/program/constants.ts');
 /** One more call than a single batch may ever hold. */
 const TOO_MANY_READS = PROGRAM_LIMIT.calls + TURN_READS + 1;
@@ -26,7 +27,7 @@ const key = 'assistant-model-fixture';
 await set(key, { llm_provider: 'gemini', openai_api_key: 'fixture', chat_model: 'gemini-3.8-flash' });
 const pin = { provider: 'gemini', model: 'gemini-3.7-flash' };
 const job = { turn: { id: 'test' }, pin };
-function fake(answers) {
+function fake(answers, places = []) {
   const calls = [],
     charges = [],
     pages = [],
@@ -39,6 +40,11 @@ function fake(answers) {
   const services = {
     admitModel: async () => ({ llm }),
     chatCompletion: async (r) => {
+      // The check for invented places is its own question; `places` are the names it finds, reply by reply.
+      if (r.messages[0].content === LIST_PLACES) {
+        const names = places.shift() ?? [];
+        return { choices: [{ message: { content: JSON.stringify(names) } }] };
+      }
       calls.push(r.model);
       requests.push(r);
       return { choices: [{ message: answers.shift() }] };
@@ -70,7 +76,8 @@ it('uses the same pinned model for lookup and reading and includes the observed 
     /https:\/\/example\.test\/hours/,
   );
   assert.deepEqual(f.calls, [pin.model]);
-  assert.deepEqual(f.calls, f.charges);
+  // The reply and the check of the places it names.
+  assert.deepEqual(f.charges, [pin.model, pin.model]);
   assert.equal(f.pages.length, 1);
 });
 it('preserves a pin on a legacy instruction update and permits explicit inheritance', async () => {
@@ -529,8 +536,8 @@ it('ends the last call after tool results with an instruction to answer, so the 
   const f = fake([...Array(TOOL_ROUNDS)].map(round).concat({ content: 'Done.' }));
   await respond(key, 'Brief', [], 'Hi', { ...job, program: venueDirectory, browse: false }, f.services);
   const last = f.requests.at(-1).messages.at(-1);
-  assert.deepEqual([last.role, /Answer now/.test(last.content)], ['system', true]);
-  assert.doesNotMatch(JSON.stringify(f.requests.slice(0, -1).map((r) => r.messages)), /Answer now/);
+  assert.deepEqual([last.role, /Answer my message now/.test(last.content)], ['user', true]);
+  assert.doesNotMatch(JSON.stringify(f.requests.slice(0, -1).map((r) => r.messages)), /Answer my message now/);
 });
 it('gives the last call without tools its tool history as plain text, so it cannot answer with another call', async () => {
   const round = () => batch(['find', {}]);
@@ -551,13 +558,13 @@ it('asks once more, told to answer, when a reply after tool results comes back w
   plainPages(f);
   const reply = await respond(key, 'Brief', [], 'Yoga', { ...job, program: venueDirectory }, f.services);
   assert.equal(reply, 'Here are your options.');
-  assert.match(f.requests.at(-1).messages.at(-1).content, /Answer now/);
+  assert.match(f.requests.at(-1).messages.at(-1).content, /Answer my message now/);
 });
 it('asks once more when the very first answer has no text and no tool call, instead of failing the turn', async () => {
   const f = fake([{ content: '' }, { content: 'Hello! What are you after?' }]);
   const reply = await respond(key, 'Brief', [], 'Hi', { ...job, program: venueDirectory, browse: false }, f.services);
   assert.equal(reply, 'Hello! What are you after?');
-  assert.match(f.requests.at(-1).messages.at(-1).content, /Answer now/);
+  assert.match(f.requests.at(-1).messages.at(-1).content, /Answer my message now/);
 });
 it('shares the function call budget across rounds and drops a batch that would exceed it', async () => {
   const finds = Array(PROGRAM_LIMIT.calls).fill(['find', {}]);
@@ -743,4 +750,77 @@ it('fails a media read that comes back with no text, so the contact gets the fal
     readMedia(key, job, part, 'Describe.', AbortSignal.timeout(5000), f.services),
     /Empty assistant reply/,
   );
+});
+
+/** The model's request to look on the web. */
+const BROWSE_CALL = { tool_calls: [{ id: 'w', function: { name: 'read_public_web', arguments: '{}' } }] };
+/** A search that opened one gym's page. */
+const gymPage = async () => ({
+  url: 'https://fighterfit.test/',
+  text: 'FighterFit\nBoxing Gym, N1 6PE',
+  from: undefined,
+});
+const ASK_GYMS = 'Find boxing gyms in Shoreditch';
+
+it('sends back a reply naming a place nothing read mentions, and uses the corrected one', async () => {
+  const answers = [BROWSE_CALL, { content: 'boxing' }, { content: 'KO Gym' }, { content: 'FighterFit' }];
+  const f = fake(answers, [['KO Gym'], ['FighterFit']]);
+  f.services.lookup = async () => ({ ...(await gymPage()), from: { url: 'https://list.test/', text: 'Gyms' } });
+  const reply = await respond(key, 'Be brief', [], ASK_GYMS, job, f.services);
+  assert.equal(reply, 'FighterFit\nhttps://fighterfit.test/');
+  assert.match(f.requests.at(-1).messages.at(-1).content, /mentions KO Gym/);
+});
+it('says none were confirmed when the corrected reply still names places from memory', async () => {
+  const answers = [BROWSE_CALL, { content: 'boxing' }, { content: 'KO Gym' }, { content: 'Miguel’s' }];
+  const f = fake(answers, [['KO Gym'], ['Miguel’s']]);
+  f.services.lookup = async () => ({ ...(await gymPage()), from: { url: 'https://list.test/', text: 'Gyms' } });
+  assert.equal(await respond(key, 'Be brief', [], ASK_GYMS, job, f.services), NONE_CONFIRMED);
+});
+it('never names places from memory when the search itself failed', async () => {
+  const f = fake(
+    [BROWSE_CALL, { content: 'boxing' }, { content: 'KO Gym' }, { content: 'KO Gym' }],
+    [['KO Gym'], ['KO Gym']],
+  );
+  f.services.lookup = async () => Promise.reject(Error('unreachable'));
+  assert.equal(await respond(key, 'Be brief', [], ASK_GYMS, job, f.services), NONE_CONFIRMED);
+});
+it('sends a finished reply when the check for invented places hangs or fails', async (t) => {
+  const hang = () => new Promise(() => {});
+  for (const check of [hang, async () => Promise.reject(Error('503'))]) {
+    const f = fake([{ content: 'They open at 9am.' }]);
+    const { chatCompletion } = f.services;
+    f.services.chatCompletion = (r) => (r.messages[0].content === LIST_PLACES ? check() : chatCompletion(r));
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const reply = respond(key, 'Be brief', [], 'Read https://example.test/hours', job, f.services);
+    for (let i = 0; i < 50; i++) await Promise.resolve().then(() => new Promise(setImmediate));
+    t.mock.timers.tick(CHECK_MS);
+    assert.match(await reply, /They open at 9am/);
+    t.mock.timers.reset();
+  }
+});
+it('says none were confirmed when the correction itself fails', async () => {
+  const f = fake([{ content: 'KO Gym' }], [['KO Gym']]);
+  assert.equal(await respond(key, 'Be brief', [], 'Read https://example.test/hours', job, f.services), NONE_CONFIRMED);
+});
+it('gives the browser agent the current message only, and time to write the reply afterwards', async () => {
+  const f = fake([{ content: 'They open at 9am.' }]);
+  const asked = [];
+  const { lookup: read } = f.services;
+  f.services.lookup = (...args) => (asked.push(args[4]), read(...args));
+  const history = [{ role: 'user', content: 'memory-secret' }];
+  await respond(key, 'builder-secret', history, 'Read https://example.test/hours', job, f.services);
+  assert.equal(asked[0].ask, 'Read https://example.test/hours');
+  assert.ok(asked[0].until <= Date.now() + REPLY_MS - SYNTHESIS_MS);
+});
+it('reads several venues of one batch without the browser agent, so all of them fit the deadline', async () => {
+  const asked = [];
+  const f = fake([
+    batch(['read_public_web', { url: 'http://www.gbyogabath.co.uk/' }], ['read_public_web', {}]),
+    { content: 'yoga bath' },
+    { content: 'Two options.' },
+  ]);
+  const { lookup: read } = f.services;
+  f.services.lookup = (...args) => (asked.push(args[4]), read(...args));
+  await respond(key, 'Be brief', [], 'Compare them', { ...job, program: directory }, f.services);
+  assert.deepEqual(asked, [undefined, undefined]);
 });

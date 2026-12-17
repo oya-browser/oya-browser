@@ -52,8 +52,11 @@ export const SERVER_ACK = 2;
 export const ACTIVE_CONTACTS = 8;
 /** Refresh the chat-scoped composing signal while a lookup is running. */
 export const PRESENCE_MS = 6000;
-/** Grace period for active turns during a server shutdown. */
-export const REPLY_DRAIN_MS = 20_000;
+/**
+ * Grace period for active turns during a server shutdown: a whole reply, or a release lost the ones looking something
+ * up and the contact heard nothing. Runs beside the chat drain, inside the pod's 330-second grace.
+ */
+export const REPLY_DRAIN_MS = 300_000;
 /**
  * How long one page may take, its browser's start included. A search and the result it opens get one each: sharing
  * 55 seconds, they needed about 50, so any slow start lost the result.
@@ -81,7 +84,7 @@ export const PAGE_CHARS = 20_000;
 
 /** Model IDs the self-host operator explicitly permits on their shared provider credential. */
 export const localModels = () => (process.env.OYA_ASSISTANTS_LOCAL_MODELS || '').split(',').map((id) => id.trim());
-/** Room for a full search and then a second round of reads, and still inside LEASE_MS so a timed-out turn is recorded. */
+/** Room for one page and the browser agent's look around, or a search and a second round of plain reads, and still inside LEASE_MS so a timed-out turn is recorded. */
 export const REPLY_MS = 300_000;
 /** Bound the list a public search page may offer to the source selector. */
 export const SEARCH_LINKS = 12;
@@ -131,8 +134,25 @@ export const REPLY_TOKENS = 8_192;
 export const FAILURE_LOG_CHARS = 200;
 /** Distinct public pages one reply may read, enough for the two or three options a contact is offered. */
 export const TURN_READS = 6;
-/** Time kept back from the reply deadline for the model calls inside a read and the final tool-free answer. */
-export const SYNTHESIS_MS = 40_000;
+/** Time kept back from the reply deadline for the model calls inside a read, the final tool-free answer and its check. */
+export const SYNTHESIS_MS = 60_000;
+/** The longest the check for invented places may hold a finished reply; past it the reply is sent unchecked. */
+export const CHECK_MS = 12_000;
+/** With less than this left, a reply naming places it never read is replaced at once rather than written again. */
+export const REWRITE_MS = 25_000;
+/**
+ * The longest the browser agent looks around for one reply. Its timetable lookups took 43 to 172 seconds (17 Dec 2026),
+ * and with the first page and the answer this still fits REPLY_MS.
+ */
+export const EXPLORE_MS = 180_000;
+/** With less than this left, the agent is not started: a plain followed link is likelier to finish. */
+export const EXPLORE_MIN_MS = 60_000;
+/** Agents one server runs at once for assistants: half of ACTIVE_CONTACTS, so long lookups never hold every place. */
+export const EXPLORERS = 4;
+/** Agents one project's assistants run at once, so one busy project leaves room for the others. */
+export const PROJECT_EXPLORERS = 3;
+/** Time kept after the agent for reading the page it finished on. */
+export const EXPLORE_READ_MS = 15_000;
 /** Browser visits one read can make: the page itself and the one link followed from it. */
 export const READ_HOPS = 2;
 /** Search results tried before a search counts as failed; the second gets only the time the first two pages left over. */

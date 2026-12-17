@@ -8,8 +8,19 @@ import { validatePin } from './choices.ts';
 import { during, modelTools, invoke, PROGRAM_LIMIT, EMPTY_PROGRAM } from './program/index.ts';
 import { newsTool, latestStories } from './hackernews.ts';
 import { lookup } from './browser.ts';
-import { REPLY_MS, LOOKUP_MS, TOOL_ROUNDS, TURN_READS, SYNTHESIS_MS, READ_HOPS, REPLY_TOKENS } from './constants.ts';
+import {
+  REPLY_MS,
+  LOOKUP_MS,
+  TOOL_ROUNDS,
+  TURN_READS,
+  SYNTHESIS_MS,
+  CHECK_MS,
+  REWRITE_MS,
+  READ_HOPS,
+  REPLY_TOKENS,
+} from './constants.ts';
 import { builderUrls, allowedUrl } from './sources.ts';
+import { LIST_PLACES, NONE_CONFIRMED, placesIn, rewrite, unread } from './grounding.ts';
 
 /** Private model context may choose a destination only among builder-attached addresses; anything else is ignored. */
 const BROWSE = {
@@ -131,12 +142,12 @@ async function decided(ctx, messages) {
 /** After the first decision, private context is used again only for final synthesis with all tools disabled. */
 async function answer(ctx, messages, text, turn) {
   const direct = ctx.browse && !ctx.news && !ctx.program.tools.length && publicUrl(text);
-  if (direct) return fromWeb(ctx, messages, visit(ctx, turn, { url: direct }));
+  if (direct) return fromWeb(ctx, messages, publicEvidence(ctx, turn, text, undefined, true));
   ctx.tools = offeredTools(ctx);
   if (!ctx.browse) messages = [...messages, NO_BROWSING];
   const msg = await decided(ctx, messages);
   if (!msg?.tool_calls?.length) return said(ctx, messages, msg);
-  if (webOnly(ctx, msg)) return fromWeb(ctx, messages, publicEvidence(ctx, turn, text, msg.tool_calls[0]));
+  if (webOnly(ctx, msg)) return fromWeb(ctx, messages, publicEvidence(ctx, turn, text, msg.tool_calls[0], true));
   return toolReply(ctx, messages, msg, turn, text);
 }
 /** Builder functions, the news feed and the public web, as enabled for this assistant; undefined when none. */
@@ -159,7 +170,12 @@ async function toolReply(ctx, messages, msg, turn, text) {
     messages = [...messages, msg, ...(await toolResults(ctx, msg, run))];
     msg = await completion(ctx, messages, round < TOOL_ROUNDS ? ctx.tools : undefined);
   }
-  return said(ctx, messages, msg?.tool_calls?.length ? await completion(ctx, messages) : msg);
+  return afterTools(ctx, messages, msg, run);
+}
+/** The reply once no more tools run; one that read pages is checked for places it never read. */
+async function afterTools(ctx, messages, msg, run) {
+  const reply = await said(ctx, messages, msg?.tool_calls?.length ? await completion(ctx, messages) : msg);
+  return run.read ? grounded(ctx, messages, reply) : reply;
 }
 /**
  * The text of a reply that goes to the contact. One with no text is asked for once more, told plainly
@@ -191,7 +207,7 @@ async function fewerCalls(ctx, messages, msg) {
 /** Per-reply state: pages read, calls used, and the shared news and page-read caches. */
 function newRun(ctx, turn, text) {
   const feeds = { news: newsLookup(ctx.signal), read: readCache(ctx, turn, text) };
-  return { urls: new Set<string>(), used: 0, feeds };
+  return { urls: new Set<string>(), used: 0, alone: false, read: false, feeds };
 }
 /** Calls to the builder's own functions. Page reads are not counted here: they have their own cap and deadline, and counting them left no room to try more venues after a first batch found nothing. */
 const builderCalls = (ctx, msg) => msg.tool_calls.filter((call) => !isRead(ctx, call)).length;
@@ -201,9 +217,16 @@ const oversized = (ctx, msg) =>
 /** Another round runs while the model asks for tools, the batch is a sane size and its function calls fit the program's budget. */
 const fitsBudget = (ctx, run, msg) =>
   !!msg?.tool_calls?.length && !oversized(ctx, msg) && run.used + builderCalls(ctx, msg) <= PROGRAM_LIMIT.calls;
+/** Starts a batch's page reads. One page gets the browser agent's full look; several at once would not all finish before the reply is due. */
+function startReads(ctx, msg, run) {
+  const asked = msg.tool_calls.filter((c) => isRead(ctx, c));
+  run.alone = asked.length === 1;
+  run.read ||= asked.length > 0;
+  return new Map(asked.map((c) => [c, toolValue(ctx, c, run)]));
+}
 /** Page reads in a batch run together so three venues fit the deadline; builder functions keep their order. */
 async function toolResults(ctx, msg, run) {
-  const reads = new Map(msg.tool_calls.filter((c) => isRead(ctx, c)).map((c) => [c, toolValue(ctx, c, run)]));
+  const reads = startReads(ctx, msg, run);
   const results = [];
   for (const call of msg.tool_calls) {
     ctx.signal.throwIfAborted();
@@ -225,22 +248,23 @@ function newsLookup(signal) {
  */
 function readCache(ctx, turn, text) {
   const reads = new Map<string, Promise<unknown>>();
-  return (call) => {
+  return (call, alone: boolean) => {
     const where = publicUrl(text) || allowedUrl(ctx.allowed, requestedUrl(call)) || 'search';
     if (!reads.has(where) && (reads.size >= TURN_READS || !readFits(ctx))) return Promise.resolve(null);
-    if (!reads.has(where)) reads.set(where, safeEvidence(ctx, turn, text, call));
+    if (!reads.has(where)) reads.set(where, safeEvidence(ctx, turn, text, call, alone));
     return reads.get(where);
   };
 }
 /** A failed read is an absent page, so the model answers from what it has. */
-const safeEvidence = (ctx, turn, text, call) => publicEvidence(ctx, turn, text, call).catch(() => null);
+const safeEvidence = (ctx, turn, text, call, alone: boolean) =>
+  publicEvidence(ctx, turn, text, call, alone).catch(() => null);
 /** A read and its one followed link share a browser and take up to LOOKUP_MS each; start only if both and the answer still fit. */
 const readFits = (ctx) => ctx.deadline - Date.now() >= READ_HOPS * LOOKUP_MS + SYNTHESIS_MS;
 /** Preserve the same public planner isolation when a model asks for both browser and local tools. */
-async function toolValue(ctx, call, { feeds: { read, news }, urls }) {
+async function toolValue(ctx, call, { feeds: { read, news }, urls, alone }) {
   const name = call.function?.name;
   if (isRead(ctx, call)) {
-    return readResult(await read(call), urls);
+    return readResult(await read(call, alone), urls);
   }
   if (ctx.news && name === newsTool.function.name) return news();
   return runTool(ctx, call);
@@ -281,9 +305,33 @@ const publicUrl = (text) => text.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/
 async function fromWeb(ctx, messages, reading) {
   const page = await reading.catch(() => null);
   ctx.signal.throwIfAborted();
-  if (!page) return finalReply(ctx, [...messages, READ_FAILED]);
-  const reply = await finalReply(ctx, [...messages, evidence(pagesOf(page))]);
-  return reply.includes(page.url) ? reply : reply + '\n' + page.url;
+  const read = [...messages, ...(page ? [evidence(pagesOf(page)), FINISH_NOW] : [READ_FAILED])];
+  const reply = await grounded(ctx, read, await finalReply(ctx, read));
+  return !page || reply.includes(page.url) || reply === NONE_CONFIRMED ? reply : reply + '\n' + page.url;
+}
+/** A reply after a page read names only places this turn was given: sent back once, then replaced. */
+async function grounded(ctx, messages, reply: string) {
+  const invented = await inventedIn(ctx, messages, reply);
+  if (!invented.length) return reply;
+  if (ctx.deadline - Date.now() < REWRITE_MS) return NONE_CONFIRMED;
+  const redo = [...messages, { role: 'assistant', content: reply }, rewrite(invented)];
+  const again = await finalReply(ctx, redo).catch(() => NONE_CONFIRMED);
+  return (await inventedIn(ctx, messages, again)).length ? NONE_CONFIRMED : again;
+}
+/** The places a reply names that nothing in this turn mentions. A check that fails or hangs lets the reply through, as before it existed. */
+async function inventedIn(ctx, messages, reply: string) {
+  const asked = [
+    { role: 'system', content: LIST_PLACES },
+    { role: 'user', content: reply },
+  ];
+  const answer = await within(CHECK_MS, completion(ctx, asked));
+  return unread(placesIn(answer?.content), messages);
+}
+/** What some work answers, or undefined when it fails or takes longer than `ms`. */
+function within<T>(ms: number, work: Promise<T>): Promise<T | undefined> {
+  let timer;
+  const late = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, ms)));
+  return Promise.race([work.catch(() => undefined), late]).finally(() => clearTimeout(timer));
 }
 /** Mark the rendered page as untrusted input for final synthesis. */
 function evidence(pages) {
@@ -322,10 +370,14 @@ function plain(m) {
   const calls = m.tool_calls.map((c) => `[called ${c.function?.name} ${c.function?.arguments}]`);
   return { role: 'assistant', content: [m.content, ...calls].filter(Boolean).join('\n') };
 }
-/** Tells the model this is the last call of the reply, so it writes the answer instead of asking for more. */
+/**
+ * Tells the model this is the last call of the reply, so it writes the answer instead of asking for more. A user turn:
+ * Gemini moves system messages out of the conversation, and "no more lookups are possible" read as "I cannot look".
+ */
 const FINISH_NOW = {
-  role: 'system',
-  content: 'No more lookups are possible for this reply. Answer now in plain text from what you already have.',
+  role: 'user',
+  content:
+    'The lookups for this reply are finished and their results are above. Answer my message now in plain text from those results, following your instructions. Never say you cannot look things up, and name only places found in the results.',
 };
 /** Track the provider call after admission succeeds. */
 function callProvider(ctx, request) {
@@ -346,16 +398,16 @@ function providerRequest(ctx, llm) {
 }
 /**
  * A link in the current message wins, then a builder-listed page the model chose, then a search planned from the
- * current message alone. Private history never reaches the planner and can only pick among builder addresses.
+ * current message alone. Private history never reaches the planner and can only pick among builder addresses. A read
+ * made `alone` is given to the browser agent, which can change the day on a timetable or find the prices page.
  */
-async function publicEvidence(ctx, turn, text, call?) {
-  const url = publicUrl(text);
-  if (url) return visit(ctx, turn, { url });
-  const listed = allowedUrl(ctx.allowed, requestedUrl(call));
-  if (listed) return visit(ctx, turn, { url: listed }, picker(ctx, `${PICK_PAGE}\n${text}`));
+async function publicEvidence(ctx, turn, text, call, alone: boolean) {
+  const explore = alone ? { ask: text, until: ctx.deadline - SYNTHESIS_MS } : undefined;
+  const url = publicUrl(text) || allowedUrl(ctx.allowed, requestedUrl(call));
+  if (url) return visit(ctx, turn, { url }, picker(ctx, `${PICK_PAGE}\n${text}`), explore);
   const query = await searchQuery(ctx, text);
   // The first page of a search is only its list of results, so just the page followed from it is evidence.
-  const { from: results, ...page } = await visit(ctx, turn, { query }, picker(ctx, text));
+  const { from: results, ...page } = await visit(ctx, turn, { query }, picker(ctx, text), explore);
   // No result opened: the list itself is no evidence, and its address is not a source to send anyone.
   if (!results) throw Error('No search result could be opened');
   return page;
@@ -397,11 +449,11 @@ function destination(ctx, input) {
   return signedIn ? { ...input, signedIn } : input;
 }
 /** Fence every allocation, including late continuations after provider cancellation. */
-function visit(ctx, turn, input, next?) {
+function visit(ctx, turn, input, next, explore) {
   ctx.signal.throwIfAborted();
   const mode = input.url ? 'url' : 'query';
   return during(ctx.program, 'browser', { mode }, ctx.trace, ctx.signal, () =>
-    ctx.providers.lookup(ctx.key, turn, destination(ctx, input), next),
+    ctx.providers.lookup(ctx.key, turn, destination(ctx, input), next, explore),
   );
 }
 /** Empty provider output is never a successful delivery. */

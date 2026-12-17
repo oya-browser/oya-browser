@@ -131,6 +131,16 @@ export async function assertSafeTarget(raw, { protocols = ['ws:', 'wss:'], label
   return { href: url.href, hostname: host, addresses };
 }
 
+/**
+ * A public web page on a standard port, with no credentials in its address. Stricter than assertSafeTarget, which a
+ * self-host may open to its own network: what a contact's words or a page's links can steer never reaches one.
+ */
+export async function assertPublicPage(raw: string): Promise<void> {
+  const { href, addresses } = await assertSafeTarget(raw, { protocols: ['https:', 'http:'], label: 'Page' });
+  if (new URL(href).port || !addresses.length || addresses.some(isPrivateAddress))
+    throw new HttpError(Status.BAD_REQUEST, 'Page must be a public web address');
+}
+
 /** Rejects a failed check with the reason. */
 type Fail = (why: string) => never;
 

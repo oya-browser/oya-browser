@@ -39,6 +39,7 @@ import {
 } from './constants.ts';
 import { llmCost } from '../billing/index.ts';
 import { requestShape, traceCall, usageTraced } from './usage-trace.ts';
+import { LEFT_PUBLIC, leftPublic, readTools, refusedRead } from './read-only.ts';
 import { LOCKED, MORE_TOOLS, isExtra, unlocked } from './extra-tools.ts';
 
 /** Tools after which the page may have changed, so the caller's checkpoint runs. */
@@ -107,6 +108,8 @@ export type LoopContext = {
   stop?: string;
   /** Throws when the key's token budget or plan allowance is spent; checked before every model call. */
   budget?: () => void | Promise<void>;
+  /** Whether the run may only read public pages (read-only.ts): no forms, bookings, logins or notes. */
+  readOnly?: boolean;
   /** The walls the agent may clear itself (CAPTCHA, sign-in, MFA); none offered when absent. */
   challenges?: Challenges;
   /** The agent's plan, as update_plan last wrote it. */
@@ -231,6 +234,7 @@ const runLocal = (ctx: LoopContext, name, args) =>
 /** The tools offered this run: the ones this browser does, the plan, a person, and the challenges when the run has them. */
 const toolsFor = (ctx: LoopContext) => {
   const { core, extras } = browserTools(ctx);
+  if (ctx.readOnly) return readTools(core);
   // The browser's own come last, so a run that never asks for them sends the same list, and the same cached start, on every call.
   return [...core, ...runTools(ctx), ...extras];
 };
@@ -283,12 +287,14 @@ const NO_SCRIPTS =
 async function inBrowser(ctx: LoopContext, name, args) {
   if (ctx.awaitReconnect && !(await whenConnected(ctx.browserId, ctx.apiKey, RECONNECT_WAIT_MS, ctx.signal)))
     throw new Error(`Browser ${ctx.browserId} not connected`);
-  return executeTool(ctx.browserId, name, filled(args, ctx.values), ctx.files);
+  const result = await executeTool(ctx.browserId, name, filled(args, ctx.values), ctx.files);
+  return ctx.readOnly ? publicOnly(ctx, result) : result;
 }
 
-/** Why a call is not run at all, when it is not: the run was stopped, the tool is not offered yet, or a script could read a secret. */
-function refusedCall(ctx: LoopContext, name): string | undefined {
+/** Why a call is not run at all, when it is not: the run was stopped or only reads, the tool is not offered yet, or a script could read a secret. */
+async function refusedCall(ctx: LoopContext, name, args): Promise<string | undefined> {
   if (stopRequested(ctx)) return `Error: tool not run. ${ctx.stop}`;
+  if (ctx.readOnly) return refusedRead(ctx.browserId, name, args);
   if (locked(ctx, name)) return LOCKED;
   return name === 'run_script' && Object.keys(ctx.secrets || {}).length ? NO_SCRIPTS : undefined;
 }
@@ -296,13 +302,20 @@ function refusedCall(ctx: LoopContext, name): string | undefined {
 /** Runs a call: a local tool here, anything else in the browser. */
 async function invoke(ctx: LoopContext, name, args) {
   try {
-    const refused = refusedCall(ctx, name);
+    const refused = await refusedCall(ctx, name, args);
     if (refused) return refused;
     if (isLocal(ctx, name)) return await runLocal(ctx, name, args);
     return await inBrowser(ctx, name, args);
   } catch (err) {
     return `Error: ${err.message}`;
   }
+}
+
+/** A read-only run's result, unless a redirect or a script left it on a private address: then the model never sees it and the run ends. */
+async function publicOnly(ctx: LoopContext, result) {
+  if (!(await leftPublic(ctx.browserId))) return result;
+  ctx.stop = LEFT_PUBLIC;
+  return `Error: ${LEFT_PUBLIC}`;
 }
 
 /** Records a call that worked, from the element as it was before it acted, and checkpoints when it may have changed the page. */
@@ -359,8 +372,9 @@ function told(ctx: LoopContext, name, args, seen: string) {
 function guarded(ctx: LoopContext, name, args, result: string) {
   const { note, stop } = afterCall(ctx.guard, name, args, result);
   if (stop) ctx.stop = stop;
+  // A read-only run answers a stranger, so the notes the project's own runs kept about a site stay out of it.
   // ponytail: whole secret values are redacted; a filtered piece of one (its digits, a first name) read back from the page is not.
-  return redact(result, ctx.secrets) + note + notesHere(ctx);
+  return redact(result, ctx.secrets) + note + (ctx.readOnly ? '' : notesHere(ctx));
 }
 
 /** A tool call's arguments as kept beside its result: redacted and short. */

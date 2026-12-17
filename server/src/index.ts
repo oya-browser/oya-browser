@@ -334,8 +334,10 @@ const closeStorage = async () => {
 /** Keep browser sockets and control storage available while assistant turns finish. */
 async function drainWorkers() {
   stopCheckins();
-  await Promise.all([stopPool(), stopAssistants()]);
-  await Promise.all([stopWorkers(), drainChats(), stopCloudRoutines(), stopOwnerChanges()]);
+  stopCloudRoutines();
+  // Together, so both fit the pod's grace period: an assistant's reply waits on its own browser agent's chat.
+  await Promise.all([stopPool(), stopAssistants(), drainChats()]);
+  await Promise.all([stopWorkers(), stopOwnerChanges()]);
 }
 
 for (const signal of ['SIGTERM', 'SIGINT']) {

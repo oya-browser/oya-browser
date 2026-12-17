@@ -23,7 +23,8 @@ const { create } = await import('../../../../src/modules/assistants/records.ts')
 const { lookup, recoverLookups } = await import('../../../../src/modules/assistants/browser.ts');
 const { publicPersonaId } = await import('../../../../src/modules/personas/index.ts');
 const { container } = await import('../../../../src/app/container.ts');
-const { LOOKUP_MS, SLOT_WAIT_MS } = await import('../../../../src/modules/assistants/constants.ts');
+const { LOOKUP_MS, SLOT_WAIT_MS, REPLY_MS, EXPLORE_MIN_MS } =
+  await import('../../../../src/modules/assistants/constants.ts');
 
 let key: string;
 let project: string;
@@ -439,3 +440,80 @@ for (const landed of ['https://other.test/', 'https://shop.venue.test/', 'https:
     });
     await assert.rejects(lookup(key, await turn(), { url: 'https://venue.test/' }), /timed out/);
   });
+
+/** A site whose agent run answers `chat`; `asked` collects what the agent was sent. */
+function withAgent(site, chat, asked = []) {
+  let at = '';
+  mock.method(globalThis, 'fetch', async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (String(url).endsWith('/chat')) {
+      asked.push({ body, headers: init.headers });
+      const { finish, ...answer } = await chat();
+      at = finish ?? at;
+      return { ok: true, json: async () => answer };
+    }
+    if (body.action === 'navigate') at = body.params.url;
+    const data = body.action === 'analyze' ? { url: at, ...site[at], markdown: site[at].markdown + BODY } : {};
+    return { ok: true, json: async () => ({ ok: true, data }) };
+  });
+  return asked;
+}
+/** A lookup for the agent with the whole reply still ahead of it. */
+const explore = () => ({ ask: 'Classes on Monday evening?', until: Date.now() + REPLY_MS });
+const DAY = 'https://93.184.216.34/timetable?day=mon';
+/** The timetable as it opens, and after the agent chose Monday. */
+const TIMETABLE = {
+  [PAGE]: { markdown: 'Thursday 18:30' },
+  [DAY]: {
+    markdown: 'Flexx 20:00',
+    elements: [
+      { id: 1, tag: 'button', ariaLabel: 'Monday 21', state: 'selected' },
+      { id: 2, tag: 'button', ariaLabel: 'Tuesday 22' },
+    ],
+  },
+};
+
+it('lets the read-only agent change the page, and reads where it finished with its notes', async () => {
+  const asked = withAgent(TIMETABLE, async () => ({ text: 'DONE: Flexx at 20:00', finish: DAY }));
+  const page = await lookup(key, await turn(), { url: PAGE }, undefined, explore());
+  assert.equal(asked[0].body.readOnly, true);
+  assert.ok(asked[0].headers['x-oya-agent']);
+  assert.equal(page.url, DAY);
+  assert.match(page.text, /NOTES[\s\S]*Flexx at 20:00[\s\S]*PAGE[\s\S]*showing Monday 21\./);
+  assert.equal(page.from.url, PAGE);
+});
+it('keeps the first page when the agent fails, reports an error or cannot be reached', async () => {
+  const outcomes = [
+    async () => ({ text: 'FAILED: no', failed: true }),
+    async () => ({ error: 'no model' }),
+    async () => Promise.reject(Error('timed out')),
+  ];
+  for (const outcome of outcomes) {
+    withAgent(TIMETABLE, outcome);
+    const page = await lookup(key, await turn(), { url: PAGE }, undefined, explore());
+    assert.equal(page.url, PAGE);
+    assert.doesNotMatch(page.text, /NOTES/);
+    mock.restoreAll();
+    mock.method(control(), 'session', async () => ({ state: 'ready' }));
+    mock.method(container.billing.entitlements, 'admitCloud', async () => {});
+  }
+});
+it('never gives the agent a page opened on the signed-in profile', async () => {
+  const asked = withAgent(TIMETABLE, async () => ({ text: 'DONE', finish: DAY }));
+  const page = await lookup(key, await profiledTurn(), { url: PAGE, signedIn: true }, undefined, explore());
+  assert.deepEqual(asked, []);
+  assert.equal(page.url, PAGE);
+});
+it('does not start the agent without time for it to finish', async () => {
+  const asked = withAgent(TIMETABLE, async () => ({ text: 'DONE', finish: DAY }));
+  await lookup(key, await turn(), { url: PAGE }, undefined, { ask: 'Monday?', until: Date.now() + EXPLORE_MIN_MS });
+  assert.deepEqual(asked, []);
+});
+it('drops the agent’s notes as well as the page when it finishes on a private address', async () => {
+  const inside = 'http://10.0.0.5/';
+  const site = { ...TIMETABLE, [inside]: { markdown: 'internal' } };
+  withAgent(site, async () => ({ text: 'DONE: internal password', finish: inside }));
+  const page = await lookup(key, await turn(), { url: PAGE }, undefined, explore());
+  assert.equal(page.url, PAGE);
+  assert.doesNotMatch(page.text, /internal/);
+});

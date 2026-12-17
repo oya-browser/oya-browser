@@ -118,7 +118,8 @@ export async function chat(req, res) {
   if (!withLlm(req, res)) return;
   const { messages, schema } = req.body;
   const [data, secrets] = [req.body.data ?? {}, req.body.secrets ?? {}];
-  await answerChat(req, res, messages, { data, secrets, schema, remember: remembered(req.body) });
+  const readOnly = req.body.readOnly === true;
+  await answerChat(req, res, messages, { data, secrets, schema, readOnly, remember: remembered(req.body) });
 }
 
 /** Answers a chat: one that named a lane and a resume token outlives this request, any other stops when its caller hangs up. */
@@ -257,9 +258,9 @@ async function converse(req, messages, task) {
   const toolCalls = [];
   const live = new LiveRun(req.params.browserId, task.secrets);
   const key = getKey(req);
-  const result = await announced(key, req.params.browserId, live, () =>
-    runLive(req.params.browserId, messages, chatOptions(req, task, toolCalls, live), live),
-  );
+  const run = () => runLive(req.params.browserId, messages, chatOptions(req, task, toolCalls, live), live);
+  // A read-only run is one step of a hosted assistant's reply, which tells its own story: no run events for it.
+  const result = await (task.readOnly ? run() : announced(key, req.params.browserId, live, run));
   return chatAnswer(result, toolCalls, replayableRun(req));
 }
 
@@ -289,6 +290,7 @@ function chatOptions(req, task, toolCalls: any[], live: LiveRun) {
     apiKey: key,
     ...task,
     ...listeners(toolCalls, live),
-    ...walls(key, req.params.browserId),
+    // Clearing a wall types, signs in or answers for a person, none of which a run that only reads may do.
+    ...(task.readOnly ? {} : walls(key, req.params.browserId)),
   };
 }

@@ -6,6 +6,17 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Hosted assistants now use Oya's browser agent to look something up, so they can choose the right day on a timetable or find the prices page instead of reading only what a site shows first. The agent can only read: it cannot type, sign in, book or pay. Each of its steps counts as an agent step on your plan.
+
+### Fixed
+
+- Assistants no longer name venues from memory after a web search. A reply may only name places found in what was read; otherwise it says none could be confirmed.
+- Assistants no longer give one day's class times as another day's when a timetable shows one day at a time.
+- A server update no longer cuts off an assistant that is still looking something up. It now has up to five minutes to finish its reply.
+- A second agent working in the same browser no longer gets a blank, zero-sized tab.
+
 ## [1.0.387](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.387) · 2026-12-17
 
 ### Fixed

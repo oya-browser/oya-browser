@@ -399,6 +399,26 @@ describe('chat', () => {
     return { text: JSON.parse(res.ended).text, calls: fetch.mock.callCount() };
   }
 
+  it('a read-only chat records no run events and is given nothing that clears a wall', async () => {
+    const { emit } = stubControl();
+    const requests = [];
+    mock.method(globalThis, 'fetch', async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'DONE: read' } }] }));
+    });
+    process.env.OPENAI_API_KEY = 'sk-test';
+    const messages = [{ role: 'user', content: 'go' }];
+    const offered = () => requests.at(-1).tools.map((tool) => tool.function.name);
+    await talk({ messages });
+    assert.ok(emit.mock.callCount() > 0);
+    assert.ok(offered().includes('sign_in') || offered().includes('solve_captcha'));
+    emit.mock.resetCalls();
+    const res = await talk({ messages, readOnly: true }).finally(() => delete process.env.OPENAI_API_KEY);
+    assert.equal(JSON.parse(res.ended).text.includes('read'), true);
+    assert.equal(emit.mock.callCount(), 0);
+    assert.equal(offered().includes('sign_in') || offered().includes('solve_captcha'), false);
+  });
+
   it('a lane without a resume token still stops when the caller hangs up, as desktops already installed expect', async () => {
     const { text, calls } = await hungUpChat({ lane: 'tab-1' });
     assert.equal(text, STOPPED_TEXT);

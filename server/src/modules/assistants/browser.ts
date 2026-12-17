@@ -10,7 +10,7 @@ import { bookProvision } from '../browsers/lifecycle/provision.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { container } from '../../app/container.ts';
-import { assertSafeTarget, isPrivateAddress } from '../../platform/net-guard.ts';
+import { assertPublicPage } from '../../platform/net-guard.ts';
 import { QUOTAS } from '../../platform/limits.ts';
 import { Status } from '../../platform/http-status.ts';
 import { control, terminal } from '../control/service.ts';
@@ -19,7 +19,8 @@ import { isUnclaimedAgentKey } from '../auth/service.ts';
 import { analysisText } from '../agent/element-index.ts';
 import { ROUTINE_SELF_URL } from '../routines/constants.ts';
 import { LOOKUP_MS, PAGE_CHARS, READ_HOPS, READY_POLL_MS, SLOT_POLL_MS, SLOT_WAIT_MS } from './constants.ts';
-import { SEARCH_LINKS, SEARCH_TRIES } from './constants.ts';
+import { SEARCH_LINKS, SEARCH_TRIES, EXPLORE_MS, EXPLORE_MIN_MS, EXPLORE_READ_MS } from './constants.ts';
+import { dayNote, exploreTask, withExplorer, withNotes, type Explore } from './explore.ts';
 import { SETTLE_MAX_MS, SETTLE_POLL_MS, SETTLE_QUIET_MS, THIN_PAGE_CHARS } from './constants.ts';
 import { admitLookup } from './lookup-admission.ts';
 import { SharedBrowsers } from './shared-browser.ts';
@@ -28,9 +29,8 @@ import { SharedBrowsers } from './shared-browser.ts';
 export async function destination(input) {
   const url = input.url ? new URL(input.url) : new URL('https://search.yahoo.com/search');
   if (!input.url) url.searchParams.set('p', String(input.query || '').slice(0, PAGE_CHARS));
-  if (url.username || url.password || url.port || (!input.url && !input.query)) throw Error('Invalid public address');
-  const { addresses } = await assertSafeTarget(url.href, { protocols: ['https:', 'http:'], label: 'Assistant lookup' });
-  if (!addresses.length || addresses.some(isPrivateAddress)) throw Error('Private address');
+  if (!input.url && !input.query) throw Error('Invalid public address');
+  await assertPublicPage(url.href);
   return url;
 }
 /**
@@ -54,10 +54,11 @@ const lookupRow = (turn, id, persona) => ({
   assistant: turn.assistant,
   until: Date.now() + READ_HOPS * LOOKUP_MS,
 });
-/** Keep ownership durable before reserving a browser. */
+/** Keep ownership durable before reserving a browser. The saved deadline leaves room for the agent, or recovery would stop its browser under it. */
 async function remember(turn, id, persona, settings) {
   const row = { ...lookupRow(turn, id, persona), settings };
-  await control().store.transact((tx) => tx.put('assistant_lookup', id, row));
+  const saved = { ...row, until: row.until + EXPLORE_MS };
+  await control().store.transact((tx) => tx.put('assistant_lookup', id, saved));
   return row;
 }
 /** Admit under the project's own browser quotas, exactly as a start through the API is, then launch the sandbox. */
@@ -123,15 +124,18 @@ async function command(key, row, action, params) {
   if (!res.ok || !result.ok) throw Error('Oya could not read the page');
   return result.data;
 }
+/** One command, within the read's deadline. */
+const invoke = (key, row, action, params) =>
+  post(key, row, 'command', { action, params }, Math.max(1, row.until - Date.now()));
 /** Dispatch only to the API server configured by the deployer. */
-function invoke(key, row, action, params) {
-  return fetch(ROUTINE_SELF_URL + '/api/browsers/' + row.id + '/command', {
+function post(key, row, route: 'command' | 'chat', body, ms: number) {
+  return fetch(ROUTINE_SELF_URL + '/api/browsers/' + row.id + '/' + route, {
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.timeout(Math.max(1, row.until - Date.now())),
+    signal: AbortSignal.timeout(ms),
     // The lane is what gives each read its own tab, so reads side by side never navigate each other's page.
     headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'x-oya-agent': row.lane },
-    body: JSON.stringify({ action, params }),
+    body: JSON.stringify(body),
   });
 }
 /** A browser that enrolled as anything but the reserved identity, such as the key's default profile, is never read from. */
@@ -213,7 +217,11 @@ async function rendered(key, row, url) {
   }
 }
 /** What a read returns: bounded text, the observed address and the links offered for one follow. */
-const pageOf = (data) => ({ url: data.url, text: analysisText(data).slice(0, PAGE_CHARS), links: sourceLinks(data) });
+const pageOf = (data) => ({
+  url: data.url,
+  text: dayNote(data.elements) + analysisText(data).slice(0, PAGE_CHARS),
+  links: sourceLinks(data),
+});
 /** Settled is unchanged text of a real page's length; a thin or ever-changing page is taken after the longest wait, or just before its time is up. */
 function settled(seen, size, until, now = Date.now()) {
   seen.first ||= now;
@@ -248,12 +256,12 @@ const stillLive = (row) =>
     () => false,
   );
 /** No browser starts unless the assistant actually requests a lookup. */
-export async function lookup(key, turn, input, next?) {
-  const url = await destination(input);
+export async function lookup(key, turn, input, next?, explore?: Explore) {
+  const [url, how] = [await destination(input), { next, tries: input.url ? 1 : SEARCH_TRIES, explore }];
   const signedIn = !!(input.signedIn && turn.browserProfileId);
   const page = await browsers.using(sharedBy(turn, input, signedIn), {
     start: () => start(key, turn, input),
-    use: (row) => visit(key, { ...row, lane: randomUUID() }, url, { next, tries: input.url ? 1 : SEARCH_TRIES }),
+    use: (row) => visit(key, { ...row, lane: randomUUID() }, url, how),
     stop: (row) => retire(key, row).catch(() => {}),
   });
   return signedIn ? withoutTokenLinks(page) : page;
@@ -277,9 +285,46 @@ async function start(key, turn, input) {
 }
 /** A page read signed in offers no link carrying a query or fragment, where a site puts one-time export and share tokens. */
 const withoutTokenLinks = (page) => ({ ...page, links: page.links.filter((link) => !/[?#]/.test(link.url)) });
-/** Read the address in this read's own tab, then the one link the caller picks. */
-const visit = async (key, row, url, { next, tries }) =>
-  followed(key, row, await read(key, firstPage(row), url), next, tries);
+/**
+ * Read the address in this read's own tab, then let the browser agent look around from there. A search opens its best
+ * result first. Without the agent, or when it finds nothing, the read is the page and the one link the caller picks.
+ */
+async function visit(key, row, url, { next, tries, explore }) {
+  const search = tries > 1;
+  const first = await read(key, firstPage(row), url);
+  const page = search ? await followed(key, row, first, next, tries) : first;
+  const found =
+    explore && isPublicPersona(row.persona) && (!search || page.from) && (await explored(key, row, page, explore));
+  if (found) return { ...found, from: search ? page.from : page };
+  return search || (explore && !timeFor(explore, LOOKUP_MS)) ? page : followed(key, row, first, next, tries);
+}
+/** Whether a lookup still has this long before its answer is needed. */
+const timeFor = (explore: Explore, ms: number) => explore.until - Date.now() >= ms;
+/** The page the agent finished on with its notes, or undefined when it had no time or found nothing. */
+async function explored(key, row, page, explore: Explore) {
+  const ms = Math.min(EXPLORE_MS, explore.until - Date.now() - EXPLORE_READ_MS);
+  if (ms < EXPLORE_MIN_MS) return undefined;
+  const ask = () => askAgent(key, row, exploreTask(explore.ask, page.url), ms);
+  const notes = await withExplorer(row.project, ask).catch(() => undefined);
+  if (!notes) return undefined;
+  // A page that may not be a source takes the agent's notes with it: they can quote what a redirect to a private address showed.
+  const last = await finishedOn(key, { ...row, until: Date.now() + EXPLORE_READ_MS }).catch(() => undefined);
+  return last && { ...last, text: withNotes(notes, last.text) };
+}
+/** Run the browser agent in this read's tab, held to reading; undefined when it reports it could not. */
+async function askAgent(key, row, task: string, ms: number): Promise<string | undefined> {
+  // The lane goes in the body too: a request forwarded to the replica holding the browser keeps no headers.
+  const body = { readOnly: true, lane: row.lane, remember: false, messages: [{ role: 'user', content: task }] };
+  const res = await post(key, row, 'chat', body, ms);
+  const answer = await res.json();
+  return res.ok && !answer.error && !answer.failed ? answer.text : undefined;
+}
+/** Read the page the agent left open. A search page or a private address is not a source, so it throws. */
+async function finishedOn(key, row) {
+  const { url } = await command(key, row, 'analyze', { format: 'markdown' });
+  if (new URL(url).hostname.endsWith('.yahoo.com')) throw Error('Finished on a search page');
+  return rendered(key, row, await destination({ url }));
+}
 
 /** Offer only URLs that were actually present in the public search document. */
 function sourceLinks(data) {

@@ -5,7 +5,7 @@ import { useKeel } from './use-keel';
 import { KeelMetrics } from './keel-metrics';
 import { KeelCharts } from './keel-charts';
 import { KeelInstallations, KeelLicenses, reportTime } from './keel-tables';
-import { measurementNote } from './keel-model';
+import { keelTotal, measurementNote } from './keel-model';
 import type { KeelSnapshot } from './keel-types';
 
 /** Refresh preserves focus and exposes its current purpose to assistive technology. */
@@ -124,8 +124,7 @@ function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
       <Desktop data={data.desktop} />
       <details className="border-t border-border">
         <summary className="cursor-pointer py-4 text-sm font-medium text-text">
-          Legacy reports · {data.legacy.installs.total}{' '}
-          {data.legacy.installs.total === 1 ? 'installation' : 'installations'}
+          Legacy reports · {keelTotal(data.legacy.installs.total, 'installation')}
         </summary>
         <div className="flex flex-col gap-6">
           <p className="max-w-prose text-base text-text-muted">

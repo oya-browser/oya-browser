@@ -46,6 +46,8 @@ describe('Keel tab', () => {
     expect(screen.getByText('No reports received in the last 7 days.')).toBeTruthy();
     expect(screen.getByText('earlier-id')).toBeTruthy();
     expect(screen.getByText('Legacy reports · 1 installation')).toBeTruthy();
+    expect(screen.getByText('1 installation seen in total.')).toBeTruthy();
+    expect(screen.getAllByText('Showing 1 of 1 installation')).toHaveLength(2);
     expect(screen.getAllByText('—').length).toBeGreaterThan(3);
   });
 

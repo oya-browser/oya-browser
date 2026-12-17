@@ -1,6 +1,6 @@
 /** Bounded installation and reported-ID tables avoid claiming key issuance or license validity. */
 import { Section, Table } from './parts';
-import { coverageText, keelCount, runtimeText } from './keel-model';
+import { coverageText, keelCount, keelTotal, runtimeText } from './keel-model';
 import type { KeelSnapshot } from './keel-types';
 import { KEEL_INSTALL_NUMERIC } from './constants';
 import { utcTime } from './model';
@@ -47,7 +47,7 @@ export function KeelInstallations({
   return (
     <Section
       title="Installations"
-      hint={`Showing ${data.installs.list.length} of ${keelCount(data.installs.total)} installations`}
+      hint={`Showing ${data.installs.list.length} of ${keelTotal(data.installs.total, 'installation')}`}
     >
       <Table
         head={[
@@ -76,7 +76,7 @@ export function KeelLicenses({ data }: { /** Snapshot. */ data: KeelSnapshot }) 
   return (
     <Section
       title="Reported license IDs"
-      hint={`Showing ${rows.length} of ${keelCount(data.licenses.total)} reported IDs`}
+      hint={`Showing ${rows.length} of ${keelTotal(data.licenses.total, 'reported ID')}`}
     >
       {rows.length ? (
         <Table

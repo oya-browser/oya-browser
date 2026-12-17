@@ -5,6 +5,11 @@ import type { KeelUsage } from './keel-types';
 /** Counts use a stable locale for compact, readable administrative tables. */
 export const keelCount = (count: number) => count.toLocaleString('en-US');
 
+/** Keep the headline, disclosure and table counts in agreement for one reporting installation. */
+export function keelTotal(count: number, unit: 'installation' | 'reported ID') {
+  return `${keelCount(count)} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 /** Very small positive runtimes stay visibly different from measured zero. */
 export function runtimeText(milliseconds: number | null): string {
   if (milliseconds === null) return '—';

@@ -1,9 +1,15 @@
 /** Measured zero, tiny positive values and unavailable metrics must remain distinguishable. */
 import { describe, expect, it } from 'vitest';
-import { coverageText, measurementNote, runtimeText } from '@/components/admin/keel-model';
+import { coverageText, keelTotal, measurementNote, runtimeText } from '@/components/admin/keel-model';
 import { KEEL_SNAPSHOT } from './keel-fixture';
 
 describe('Keel measurement display', () => {
+  it('labels one reported ID and keeps the plural for zero and larger totals', () => {
+    expect(keelTotal(1, 'reported ID')).toBe('1 reported ID');
+    expect(keelTotal(0, 'installation')).toBe('0 installations');
+    expect(keelTotal(1000, 'installation')).toBe('1,000 installations');
+  });
+
   it('does not replace missing runtime with measured zero', () => {
     expect(runtimeText(null)).toBe('—');
     expect(runtimeText(0)).toBe('0.0 h');

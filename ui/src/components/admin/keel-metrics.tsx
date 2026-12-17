@@ -1,6 +1,6 @@
 /** Keel's four headline measurements keep reporting coverage beside every measured total. */
 import { Kpi } from './parts';
-import { coverageText, keelCount, measuredLabel, runtimeText } from './keel-model';
+import { coverageText, keelCount, keelTotal, measuredLabel, runtimeText } from './keel-model';
 import type { KeelSnapshot } from './keel-types';
 
 /** Accessible missing values remain distinct from a measured zero. */
@@ -31,7 +31,7 @@ export function KeelMetrics({
         sub={
           desktop
             ? `All-time participation · ${keelCount(data.installs.total)}`
-            : `${keelCount(data.installs.total)} installations seen in total.`
+            : `${keelTotal(data.installs.total, 'installation')} seen in total.`
         }
       />
       <ActivityMetric data={data} desktop={desktop} />

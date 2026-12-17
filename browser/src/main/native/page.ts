@@ -94,12 +94,15 @@ async function compositorFrame(contents: WebContents, viewport?: CaptureViewport
   }
 }
 
+/** Distinguish a measured viewport mismatch from browser failures without parsing text. */
+export class ViewportMismatchError extends Error {}
+
 /** A native compositor can clip requests to its window; never pass that off as a full viewport. */
 function verifyCaptureSize(image: NativeImage, viewport?: CaptureViewport): void {
   if (!viewport) return;
   const size = image.getSize();
   if (size.width !== viewport.width || size.height !== viewport.height)
-    throw Error(
+    throw new ViewportMismatchError(
       'The viewport does not fit Oya’s native capture surface. Enlarge the Oya window or choose a smaller viewport, then retry the screenshot.',
     );
 }

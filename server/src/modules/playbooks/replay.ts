@@ -2,9 +2,10 @@
  * Replay without the LLM: each recorded step is matched to the live page by its
  * stable handles and sent to the browser as a command. Works on every provider.
  */
+import timers from 'node:timers/promises';
 import * as workflow from '../../../../browser/src/workflow/index.ts';
 
-import { sendCommand } from '../browsers/socket.ts';
+import { sendCommand, verifyConnection, withBrowserConnection, WORKFLOW_SIGNAL } from '../browsers/socket.ts';
 import { currentLane, inOwnLane } from '../browsers/connection/lane.ts';
 import { DIALOG_BLOCKED } from '../../drivers/dialogs.ts';
 import { fill, replayPageReady, selectOptionIn, uploadFileIn, isFileValue } from '../agent/chat.ts';
@@ -466,6 +467,12 @@ function replayClickCoordinates(browserId, step) {
   return command(browserId, 'click_coordinates', { x: step.x, y: step.y });
 }
 
+/** Wait outside the browser command queue and discard handles that may have moved during the animation. */
+async function replayPause(_browserId, step, _values, _defaults, task) {
+  await timers.setTimeout(workflow.pauseMilliseconds(step.ms), undefined, { signal: task.signal });
+  pageChanged();
+}
+
 /** Action → how it replays. */
 const REPLAYERS: Record<string, Replayer> = {
   navigate: (browserId, step, values) =>
@@ -475,6 +482,7 @@ const REPLAYERS: Record<string, Replayer> = {
   scroll_at: (browserId, { x, y, delta_x, delta_y }) => command(browserId, 'scroll_at', { x, y, delta_x, delta_y }),
   press_key: (browserId, step) => command(browserId, 'press_key', { key: step.key }),
   scroll: (browserId, step) => command(browserId, 'scroll', { direction: step.direction, amount: step.amount }),
+  pause: replayPause,
   wait: (browserId, step) => command(browserId, 'wait', { selector: step.selector, timeout: step.timeout }),
   click: replayClick,
   type: replayType,
@@ -513,7 +521,9 @@ async function runStep(browserId, step, values, defaults = {}, task = {}) {
  */
 export async function play(apiKey, browserId, pb, vars = {}, options: any = {}) {
   const run = () => playScoped(apiKey, browserId, pb, vars, replayOptions(options));
-  return scopedReplay(pb, options, tabGuard(browserId), run);
+  const execute = () => scopedReplay(pb, options, tabGuard(browserId), run);
+  if (!pb.steps.some((step) => step.action === 'pause')) return execute();
+  return withBrowserConnection(browserId, execute, options.signal);
 }
 
 /** How a guarded run reads the tabs and borrows the caller's own. */
@@ -572,7 +582,7 @@ async function privateReplay(browserId, tab_id, url_hash, work) {
 
 /** A replay owns its handles until completion or a failed step. */
 async function playScoped(apiKey, browserId, pb, vars, replay) {
-  if (pb.schemaVersion === WORKFLOW_SCHEMA) return playWorkflow(browserId, pb, vars, replay.autoHeal);
+  if (pb.schemaVersion === WORKFLOW_SCHEMA) return playWorkflow(browserId, pb, vars, replay);
   try {
     return await replaySteps(apiKey, browserId, pb, { ...pb.defaults, ...vars }, replay);
   } finally {
@@ -581,7 +591,8 @@ async function playScoped(apiKey, browserId, pb, vars, replay) {
 }
 
 /** What a replay is run with: healing on unless turned off, the checkpoint, the person, and the step reporter. */
-const replayOptions = ({ autoHeal = true, checkpoint, requestHuman, onStep }: any) => ({
+const replayOptions = ({ autoHeal = true, checkpoint, requestHuman, onStep, signal }: any) => ({
+  signal,
   autoHeal,
   checkpoint,
   requestHuman,
@@ -590,9 +601,9 @@ const replayOptions = ({ autoHeal = true, checkpoint, requestHuman, onStep }: an
 
 /** Replays the steps in order, running the checkpoint after page-changing ones; a failure heals or throws. */
 async function replaySteps(apiKey, browserId, pb, values, options) {
-  const run = { task: { apiKey, prompt: pb.prompt }, options, signedIn: false };
+  const run = { task: { apiKey, prompt: pb.prompt, signal: options.signal }, options, signedIn: false };
   for (let i = 0; i < pb.steps.length; i++) {
-    await openStep(browserId, pb, i);
+    await openStep(browserId, pb, i, options.signal);
     const failed = await phase('actionMs', () => reported(browserId, pb, i, values, run));
     if (failed) return recover(apiKey, browserId, pb, i, failed.err, values, options);
     await afterStep(browserId, pb, i, run);
@@ -617,7 +628,9 @@ async function startReady(browserId, first) {
 }
 
 /** Opens step `i`'s measurements, so the first step's wait for its page is timed as that step's readiness. */
-async function openStep(browserId, pb, i) {
+async function openStep(browserId, pb, i, signal) {
+  verifyConnection(browserId);
+  signal?.throwIfAborted();
   beginStep(i);
   if (!i) await phase('readinessMs', () => startReady(browserId, pb.steps[0]));
 }
@@ -641,6 +654,7 @@ function shouldSettle(action) {
  * read the way a person would before the next action, and run the checkpoint.
  */
 async function afterStep(browserId, pb, i, run) {
+  if (pb.steps[i].action === 'pause') return;
   if (!shouldSettle(pb.steps[i].action)) {
     if (!replayScope()?.fast) await phase('readinessMs', () => pauseWithin(REPLAY_PAUSE_MS));
     return;
@@ -721,6 +735,7 @@ async function directOrigin(browserId, pb, i) {
 /** Remember a document change before the control cache is discarded. */
 async function observeStep(browserId, pb, i, values, task) {
   task.origin = replayScope()?.fast ? undefined : await directOrigin(browserId, pb, i);
+  task.signal?.throwIfAborted();
   const result = await runStep(browserId, pb.steps[i], values, pb.defaults || {}, task);
   const before = task.origin ?? replayScope()?.analysis?.url;
   task.dialog = !!result?.dialog;
@@ -734,12 +749,19 @@ async function tryStep(browserId, pb, i, values, task) {
   try {
     task.navigated = task.dialog = task.sameDocument = false;
     await observeStep(browserId, pb, i, values, task);
+    verifyConnection(browserId);
     return null;
   } catch (err) {
-    if (replayScope()?.fast && err instanceof HttpError && err.status === Status.CONFLICT) throw err;
-    // A popup the recording closed that this run never showed: nothing to close.
-    return pb.steps[i].optional ? null : { err };
+    return stepFailure(browserId, pb.steps[i], err, task.signal);
   }
+}
+
+/** Cancellation and lost control must never be mistaken for a skipped step or start healing. */
+function stepFailure(browserId, step, err, signal) {
+  verifyConnection(browserId);
+  signal?.throwIfAborted();
+  if (replayScope()?.fast && err instanceof HttpError && err.status === Status.CONFLICT) throw err;
+  return step.optional ? null : { err };
 }
 
 /** After step `i` failed: throw without autoHeal, otherwise heal. */
@@ -754,24 +776,21 @@ function recover(apiKey, browserId, pb, i, err, values, { autoHeal, checkpoint, 
   return heal(apiKey, browserId, pb, i, err, values, { checkpoint, requestHuman });
 }
 
-/** A version-2 workflow runs whole in the browser, which validates it with Playwright. */
-async function playWorkflow(browserId, pb, vars, autoHeal) {
+/** A version-2 workflow runs as one native session, including any timed pauses. */
+async function playWorkflow(browserId, pb, vars, { autoHeal, signal }) {
   const draft = validateWorkflow(pb);
   if (draft.steps.some((step) => step.enabled && step.action === 'checkpoint'))
     throw new HttpError(Status.CONFLICT, 'Open this workflow in Oya Browser for interactive human checkpoints.');
-  const result = await command(browserId, 'workflow', { draft, variables: vars, autoHeal }, WORKFLOW_TIMEOUT_MS);
-  if (result.status !== 'succeeded')
-    throw new HttpError(Status.UNPROCESSABLE, result.error || `Playwright validation ${result.status}`);
+  const params = { draft, variables: vars, autoHeal, ...(signal && { [WORKFLOW_SIGNAL]: signal }) };
+  const result = await command(browserId, 'workflow', params, WORKFLOW_TIMEOUT_MS);
+  signal?.throwIfAborted();
   return workflowResult(draft, result);
 }
 
 /** What a workflow play answers. */
 function workflowResult(draft, result) {
-  return {
-    steps: draft.steps.filter((step) => step.enabled).length,
-    total: draft.steps.length,
-    fellBack: false,
-    assertions: result.assertions,
-    runId: result.id,
-  };
+  if (result.status !== 'succeeded')
+    throw new HttpError(Status.UNPROCESSABLE, result.error || `Playwright validation ${result.status}`);
+  const steps = draft.steps.filter((step) => step.enabled).length;
+  return { steps, total: draft.steps.length, fellBack: false, assertions: result.assertions, runId: result.id };
 }

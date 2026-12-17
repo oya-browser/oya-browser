@@ -68,6 +68,7 @@ export const STEP_FIELDS = {
   key: 'Key',
   direction: 'Direction',
   amount: 'Amount',
+  ms: 'Duration (ms)',
   expected: 'Expected',
 } as const;
 

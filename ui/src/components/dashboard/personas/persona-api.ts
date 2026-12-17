@@ -2,11 +2,14 @@
  * The profile and proxy endpoints the profile screens call, one function per
  * request, so the hooks read as steps rather than URLs.
  */
-import { api } from '@/lib/api-client';
+import { Oya } from '@oya-ai/browser';
+import { apiOrigin } from '@/lib/api';
+import { api, ApiError } from '@/lib/api-client';
 import type { Persona } from '../types';
 import { mfaBody, mfaReady, type MfaDraft } from './mfa';
 import {
   capValue,
+  fieldsOf,
   type CheckAnswer,
   type CredentialDraft,
   type DrawerFields,
@@ -35,17 +38,49 @@ export async function createPersona(key: string, draft: PersonaDraft, prefs: Rec
   return p;
 }
 
-/** The drawer's fields as the update route takes them; the language only when it changed. */
-const updateBody = (p: Persona, f: DrawerFields) => ({
-  name: f.name,
-  maxConcurrent: capValue(f.cap),
-  proxy: f.geo ? { ...(p.proxy || {}), geo: f.geo } : null,
-  ...(f.locale !== p.fingerprint.locale ? { locale: f.locale } : {}),
-});
+/** Give the SDK the original HTTP refusal so it can distinguish it from a lost connection. */
+function sdkRefusal(error: unknown): Response {
+  if (error instanceof ApiError) return Response.json(error.body, { status: error.status });
+  throw error;
+}
 
-/** Saves the drawer's name, cap, geo hint and, when it changed, language. */
-export const updatePersona = (key: string, p: Persona, f: DrawerFields) =>
-  api(`/personas/${p.id}`, { key, method: 'PUT', body: updateBody(p, f) });
+/** Route the SDK through the console's API base, acting identity and credential recovery. */
+function profileApi(key: string) {
+  const transport: typeof fetch = async (url, init) => {
+    const path = new URL(String(url)).pathname.slice('/api'.length);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const request = api(path, { key, method: init?.method, body, signal: init?.signal ?? undefined });
+    return request.then((value) => Response.json(value), sdkRefusal);
+  };
+  return new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: transport }).personas;
+}
+
+/** An older server omitting the field cannot confirm whether a profile has guidance. */
+export async function fetchInstructions(key: string, id: string) {
+  const profile = await profileApi(key).get(id);
+  if (profile.id !== id || !('agentInstructions' in profile) || typeof profile.agentInstructions !== 'string')
+    throw new Error('Agent instructions are unavailable.');
+  return profile.agentInstructions;
+}
+
+/** Leave unchanged fields off the wire so a guidance edit cannot reset another setting. */
+function updateBody(p: Persona, f: DrawerFields, agentInstructions?: string) {
+  const initial = fieldsOf(p);
+  return {
+    ...(f.name !== initial.name && { name: f.name }),
+    ...(f.cap !== initial.cap && { maxConcurrent: capValue(f.cap) }),
+    ...(f.geo !== initial.geo && { proxy: f.geo ? { ...(p.proxy || {}), geo: f.geo } : null }),
+    ...(f.locale !== initial.locale && { locale: f.locale }),
+    ...(agentInstructions !== undefined && { agentInstructions }),
+  };
+}
+
+/** Require an explicit confirmation before discarding the edited instructions. */
+export async function updatePersona(key: string, p: Persona, f: DrawerFields, text?: string) {
+  const saved = await profileApi(key).update(p.id, updateBody(p, f, text));
+  if (text !== undefined && (saved.id !== p.id || !('agentInstructions' in saved) || saved.agentInstructions !== text))
+    throw new Error('Oya could not confirm the instructions were saved. Try Save again.');
+}
 
 /** Pins the persona to a proxy, or unpins it with a blank id. */
 export const pinProxy = (key: string, id: string, proxyId: string) =>

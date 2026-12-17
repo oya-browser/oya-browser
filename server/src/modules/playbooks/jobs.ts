@@ -45,13 +45,18 @@ export interface StepEvent {
 export async function runJob(job: Job, requestHuman) {
   // Each run is its own lane, or its caller's: on an Oya desktop it drives a tab of its own, beside other agents.
   return inCallerOrOwnLane(job.browserId, () => {
-    if (job.showcaseOrigin)
-      return runPrompt(job, { checkpoint: showcaseCheckpoint(job.browserId, job.showcaseOrigin, !!job.data.start) });
+    if (job.showcaseOrigin) return runShowcase(job, job.showcaseOrigin);
     const checkpoint = checkpointFor(job.key, job.browserId, requestHuman, { ownLogin: bringsLogin(job) });
     return job.pb
       ? replayJob(job, checkpoint, requestHuman)
       : runPrompt(job, { checkpoint, requestHuman, challenges: challengesFor(job.key, job.browserId) });
   });
+}
+
+/** A public showcase never uses private profile instructions. */
+function runShowcase(job: Job, origin: string) {
+  const checkpoint = showcaseCheckpoint(job.browserId, origin, !!job.data.start);
+  return runPrompt(job, { showcase: true, checkpoint });
 }
 
 /**

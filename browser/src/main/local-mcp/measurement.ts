@@ -13,18 +13,38 @@ interface Request {
 
 /** The result shape exposes no reply text or data. */
 interface Reply {
-  /** Only the protocol error flag matters. */ result?: { /** Tool failure. */ isError?: boolean };
+  /** Only the protocol error flag and a browser diagnostic's fixed outcome are read. */
+  result?: {
+    /** Tool failure. */ isError?: boolean;
+    /** Only the browser diagnostic adapter can set this envelope. */
+    structuredContent?: { /** Top-level native result, never the nested page data. */ outcome?: unknown };
+  };
 }
 
-/** Fixed classification of a completed negative wait result. */
-type Wait = LocalResult['waitReason'];
+/** Only classifications from the native command runner are accepted. */
+export type LocalReason = LocalResult['waitReason'] | LocalResult['captureReason'] | LocalResult['tabReason'];
+
+/** Partial input can have side effects. An absent or unrecognized diagnostic remains an error. */
+function nativeClickFailure(reply: Reply | null) {
+  const outcome = reply?.result?.structuredContent?.outcome;
+  return outcome === 'native_input_unavailable' || outcome === 'partial_input' ? outcome : 'browser_error';
+}
 
 /** Only diagnostic replies can carry structured content. Never inspect its text or page data. */
-function reasonFor(tool: string, outcome: McpActivity['outcome'], reply: Reply | null, wait?: Wait) {
+function reasonFor(tool: string, outcome: McpActivity['outcome'], reply: Reply | null, reason?: LocalReason) {
   if (outcome === 'timeout') return 'command_timeout';
   if (outcome === 'refused') return tool === 'unknown' ? undefined : 'control_refused';
   if (outcome !== 'error') return;
-  if (tool === 'wait_for' && wait) return wait;
+  return failureReason(tool, reply, reason);
+}
+
+/** Accept only the fixed categories that the failing operation can produce. */
+function failureReason(tool: string, reply: Reply | null, reason?: LocalReason) {
+  if (tool === 'browser_native_click') return nativeClickFailure(reply);
+  if (tool === 'switch_tab')
+    return reason === 'tab_not_found' || reason === 'tab_access_refused' ? reason : 'browser_error';
+  if (tool === 'screenshot') return reason === 'viewport_mismatch' ? reason : 'browser_error';
+  if (tool === 'wait_for' && (reason === 'invalid_input' || reason === 'wait_expired')) return reason;
   if (reply?.result && Object.hasOwn(reply.result, 'structuredContent')) return 'browser_error';
   return 'unknown';
 }
@@ -41,9 +61,9 @@ function begin(activity: LocalActivity, session: string, req: Request) {
   if (req.method !== 'initialize' && req.method !== 'tools/call') return;
   const tool = req.method === 'tools/call' ? activityTool(req.params?.name) : undefined;
   const finish = activity.begin(session, tool);
-  return (reply: Reply | null, mark?: McpActivity['outcome'], wait?: LocalResult['waitReason']) => {
+  return (reply: Reply | null, mark?: McpActivity['outcome'], reason?: LocalReason) => {
     const outcome = tool === 'unknown' ? 'refused' : (mark ?? status(reply));
-    finish(outcome, tool ? reasonFor(tool, outcome, reply, wait) : undefined);
+    finish(outcome, tool ? reasonFor(tool, outcome, reply, reason) : undefined);
   };
 }
 

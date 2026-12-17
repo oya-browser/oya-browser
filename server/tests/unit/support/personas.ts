@@ -20,6 +20,8 @@ import { shape } from '../../../src/modules/personas/model.ts';
 export class MemoryPersonaRepository implements PersonaRepository {
   /** Stored JSON by persona id. */
   rows = new Map<string, string>();
+  /** Kept separate from rows just like production autosaves. */
+  guidance = new Map<string, string>();
   /** How many times saveAll ran. */
   saves = 0;
   /** When set, every call rejects with it. */
@@ -42,10 +44,25 @@ export class MemoryPersonaRepository implements PersonaRepository {
       );
   }
 
+  /** Only the owner can read the current text. */
+  async instructions(owner: string, id: string) {
+    return JSON.parse(this.rows.get(id) || '{}').owner === owner ? this.guidance.get(id) || '' : '';
+  }
+  /** Simulate a single successful write before exposing either change. */
+  async saveSettings(p: Persona, patch: Partial<Persona>, text: string) {
+    if (!this.rows.has(p.id)) return false;
+    await this.saveAll([{ ...p, ...patch }]);
+    this.guidance.set(p.id, text);
+    return true;
+  }
+
   /** Deletes the given ids. */
   async remove(ids: string[]) {
     if (this.failWith) throw this.failWith;
-    for (const id of ids) this.rows.delete(id);
+    for (const id of ids) {
+      this.rows.delete(id);
+      this.guidance.delete(id);
+    }
   }
 }
 

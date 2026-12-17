@@ -40,7 +40,7 @@ function tSummary(tab: ListedTab, active: number | null) {
 
 /** Loads the server's draft into the workspace as the one to play. */
 function loadWorkflowDraft(deps: CommandDeps, params: RemoteParams | undefined): void {
-  const workspace = deps.workspace!; // assertCanPlay saw it
+  const workspace = deps.workspace!; // availableWorkspace saw it
   workspace.persist();
   workspace.draft = normalizeDraft({ ...params!.draft, id: crypto.randomUUID(), phase: 'paused' });
   Object.assign(workspace, { history: [], future: [] });
@@ -48,23 +48,38 @@ function loadWorkflowDraft(deps: CommandDeps, params: RemoteParams | undefined):
   deps.recorder.adopt(structuredClone(workspace.draft.steps), workspace.draft.secrets);
 }
 
+/** Bind the server's command ID to one run object, including the interval while its runner starts. */
+const remoteIds = new WeakMap<object, CommandId>();
+
+/** A stale disconnect or an unknown command must never stop a later validation. */
+export function stopWorkflow(runner: CommandRunner, id?: string) {
+  const workspace = runner.deps.workspace;
+  if (id && workspace?.run && remoteIds.get(workspace.run) === id) stopRemoteRun(workspace);
+}
+
+/** A dropped socket must stop its run before offline local input becomes available. Studio runs have no remote ID. */
+export function stopRemoteRun(workspace: CommandDeps['workspace']) {
+  if (workspace?.run && remoteIds.has(workspace.run) && workspace.busy()) workspace.control('stop');
+}
+
 /** Waits for the run, and interrupts one that lost its connection or ran too long. */
-async function waitForWorkflow(deps: CommandDeps): Promise<void> {
-  const workspace = deps.workspace!; // assertCanPlay saw it
+async function waitForWorkflow(deps: CommandDeps, run: object): Promise<void> {
+  const workspace = deps.workspace!; // availableWorkspace saw it
   const started = Date.now();
-  while (workspace.busy() && Date.now() - started < WORKFLOW_LIMIT_MS && deps.socket.ready)
-    await sleep(WORKFLOW_POLL_MS);
-  if (!workspace.busy()) return;
+  const active = () => workspace.run === run && workspace.busy();
+  while (active() && Date.now() - started < WORKFLOW_LIMIT_MS && deps.socket.ready) await sleep(WORKFLOW_POLL_MS);
+  if (!active()) return;
   workspace.session?.dispose();
   const error = 'Remote validation disconnected or exceeded its time limit. Check the website before retrying.';
   workspace.receive({ type: 'finished', status: 'interrupted', error });
 }
 
 /** Only one recording or validation at a time. */
-function assertCanPlay(deps: CommandDeps): void {
+function availableWorkspace(deps: CommandDeps) {
   if (!deps.workspace || deps.workspace.busy() || deps.recorder.recording) {
     throw new Error('Finish the active recording or validation before playing a workflow');
   }
+  return deps.workspace;
 }
 
 /**
@@ -74,13 +89,25 @@ function assertCanPlay(deps: CommandDeps): void {
  */
 async function playWorkflow(runner: CommandRunner, id: CommandId | undefined, params?: RemoteParams): Promise<void> {
   const { deps } = runner;
-  assertCanPlay(deps);
+  const workspace = availableWorkspace(deps);
   loadWorkflowDraft(deps, params);
-  const workspace = deps.workspace!; // assertCanPlay saw it
-  await workspace.start({ vars: params!.variables || {}, autoHeal: params!.autoHeal !== false });
-  await waitForWorkflow(deps);
-  const run = workspace.run!; // start() began one
+  const socket = deps.socket.ws;
+  const run = await remoteRun(workspace, id, params!);
+  await waitForWorkflow(deps, run);
+  if (socket !== deps.socket.ws) return;
   runner.sendResult(id, true, { id: run.id, status: run.status, assertions: run.assertions || 0, error: run.error });
+}
+
+/** The workspace checked before a remote play begins. */
+type ActiveWorkspace = NonNullable<CommandDeps['workspace']>;
+
+/** start() publishes the run synchronously and queues control messages while its session is created. */
+async function remoteRun(workspace: ActiveWorkspace, id: CommandId | undefined, params: RemoteParams) {
+  const starting = workspace.start({ vars: params.variables || {}, autoHeal: params.autoHeal !== false });
+  const run = workspace.run!;
+  if (id !== undefined && run) remoteIds.set(run, id);
+  await starting;
+  return run;
 }
 
 /** Records the lane's starting tab and opens a new tab in its lane without stealing human focus. */
@@ -102,12 +129,16 @@ async function openTab(runner: CommandRunner, id: CommandId | undefined, params?
   runner.sendResult(id, true, { tab_id: tabId, url });
 }
 
+/** Keep the human explanation separate from the fixed reporting category. */
+const deniedTab = (message: string) => ({ message, code: 'tab_access_refused' as const });
+
 /** Why the agent may not take tab `tabId`: it does not exist, or the person is using it beside the agent's. */
-function tabRefusal(deps: CommandRunner['deps'], tabId: number | undefined): string | null {
-  if (!deps.tabs.find(tabId)) return `Tab ${tabId} not found`;
-  if (deps.agentTab.othersDrive(tabId)) return 'Another agent is using that tab. Use another tab, or open_tab.';
+function tabRefusal(deps: CommandRunner['deps'], tabId: number | undefined) {
+  if (!deps.tabs.find(tabId)) return { message: `Tab ${tabId} not found`, code: 'tab_not_found' as const };
+  if (deps.agentTab.othersDrive(tabId))
+    return deniedTab('Another agent is using that tab. Use another tab, or open_tab.');
   const theirs = !deps.agentTab.following() && tabId === deps.tabs.activeTabId;
-  return theirs ? 'The person is using that tab. Use another tab, or open_tab.' : null;
+  return theirs ? deniedTab('The person is using that tab. Use another tab, or open_tab.') : null;
 }
 
 /**
@@ -121,9 +152,11 @@ function agentMay(deps: CommandRunner['deps'], tabId: number): boolean {
 }
 
 /** An agent works in its own tab (its first one, or one it opened); the person's other tabs and other agents' are not its to take. */
-function switchRefusal(deps: CommandRunner['deps'], tabId: number): string | null {
+function switchRefusal(deps: CommandRunner['deps'], tabId: number) {
   if (agentMay(deps, tabId)) return null;
-  return 'Not switched: that tab belongs to the person or another agent. Work in your own tab; use open_tab to open what you need.';
+  return deniedTab(
+    'Not switched: that tab belongs to the person or another agent. Work in your own tab; use open_tab to open what you need.',
+  );
 }
 
 /** Closing is the one tab action that cannot be undone, so an agent closes only the tabs it opened itself. */
@@ -188,7 +221,7 @@ export const TAB_COMMANDS: Record<string, TabHandler> = {
   open_tab: openTab,
   switch_tab: (runner, id, params) => {
     const refused = tabRefusal(runner.deps, params?.tab_id) ?? switchRefusal(runner.deps, params!.tab_id!);
-    if (refused) return runner.sendResult(id, false, null, refused);
+    if (refused) return runner.sendResult(id, false, null, refused.message, refused.code);
     const { tabs, agentTab, layout } = runner.deps;
     if (layout.open) layout.openFor(params!.tab_id!); // the panel the person had open follows the agent
     if (agentTab.following()) tabs.activateTab(params!.tab_id!); // found by tabRefusal
@@ -197,7 +230,7 @@ export const TAB_COMMANDS: Record<string, TabHandler> = {
   },
   close_tab: (runner, id, params) => {
     const target = params?.tab_id || runner.deps.agentTab.tabId()!;
-    const refused = tabRefusal(runner.deps, target) ?? closeRefusal(runner.deps, target);
+    const refused = tabRefusal(runner.deps, target)?.message ?? closeRefusal(runner.deps, target);
     if (refused) return runner.sendResult(id, false, null, refused);
     runner.deps.tabs.closeTab(target);
     runner.sendResult(id, true, { closed: true });

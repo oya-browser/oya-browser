@@ -110,3 +110,6 @@ export const MemoryGb = { FOUR: 4, EIGHT: 8, SIXTEEN: 16 } as const;
 
 /** The largest concurrency cap a persona may be given; past it the number is a typo, not a plan. */
 export const PERSONA_CAP_MAX = 1000;
+
+/** Bound the amount of profile guidance added to every agent request. */
+export const MAX_INSTRUCTION_CHARS = 4_000;

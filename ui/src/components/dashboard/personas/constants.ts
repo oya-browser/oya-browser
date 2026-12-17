@@ -22,3 +22,8 @@ export const DEFAULT_MAX_PROFILES = '1';
 
 /** Spaces a saved cookie file is indented by, so a person can read it. */
 export const JSON_INDENT = 2;
+
+/** Same limit as the server so pasted text fits one profile edit. */
+export const INSTRUCTION_MAX_LENGTH = 4_000;
+/** A few lines stay readable while the rest of the drawer remains in view. */
+export const INSTRUCTION_ROWS = 4;

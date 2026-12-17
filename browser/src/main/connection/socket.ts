@@ -10,12 +10,19 @@ import type { AppServices } from '../app/services.ts';
 import { OYA_ACTIONS } from '../actions/vocabulary.ts';
 import { ServerMessages, type ServerMessage, type ServerMessageDeps } from './server-messages.ts';
 import * as constants from './constants.ts';
+import { stopRemoteRun } from './tab-commands.ts';
 import { ConnectionMessages } from './message-queue.ts';
 
 const { CloseCode } = constants;
 
 /** What the socket uses: the message map's services, the window for its version, and the CDP port it offers. */
-type Deps = ServerMessageDeps & Pick<AppServices, 'electron' | 'cdpPort' | 'nativeBrowsing'>;
+type Deps = ServerMessageDeps & Pick<AppServices, 'electron' | 'cdpPort' | 'nativeBrowsing' | 'workspace'>;
+
+/** Stop delayed remote input before releasing server control, including during validation startup. */
+function disconnectControl(deps: Deps) {
+  stopRemoteRun(deps.workspace);
+  deps.control.disconnect();
+}
 
 /** The calls made on a socket: the `ws` client's, or a test's stand-in. */
 export interface SocketLike {
@@ -265,7 +272,7 @@ export class ControlSocket {
   /** The socket closed: go offline, and reconnect unless the server said not to. */
   private closed(code: number): void {
     endConnection(this, code);
-    this.deps.control.disconnect();
+    disconnectControl(this.deps);
     this.deps.relay.closeCdpRelays();
     clearInterval(this.pingInterval);
     this.sendStatus();
@@ -282,7 +289,7 @@ export class ControlSocket {
     this.resetTimers();
     this.dropSocket();
     this.ready = false;
-    this.deps.control.disconnect();
+    disconnectControl(this.deps);
     this.sendStatus();
   }
 

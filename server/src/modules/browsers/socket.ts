@@ -7,8 +7,8 @@ import { BrowserConnection } from './connection/browser-connection.ts';
 import './live-view.ts';
 import { registry } from './registry.ts';
 
-export { sendCommand, takeDialogNote } from './connection/commands.ts';
-export { QUIET } from './connection/reporter.ts';
+export { sendCommand, takeDialogNote, verifyConnection, withBrowserConnection } from './connection/commands.ts';
+export { QUIET, WORKFLOW_SIGNAL } from './connection/reporter.ts';
 export { releaseBrowser } from './connection/release.ts';
 
 /** The actions a connected browser does, or null when it is not connected here. */

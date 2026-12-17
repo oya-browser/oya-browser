@@ -69,6 +69,63 @@ describe('play', () => {
     delete process.env.CHAT_MAX_ITERATIONS;
   });
 
+  for (const pacing of ['human', 'performance']) {
+    it(`holds a ${pacing} replay for the requested time without a browser command or checkpoint`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const events: string[] = [];
+      const steps = [
+        { action: 'pause', ms: 500 },
+        { action: 'wait', selector: '#option' },
+      ];
+      const run = play(KEY, BROWSER, pb(steps), {}, { pacing, autoHeal: false, onStep: (e) => events.push(e.action) });
+      await advance(499);
+      assert.deepEqual(events, []);
+      assert.ok(!commands().some((c) => c.action === 'wait'));
+      await advance(1);
+      assert.deepEqual(events, ['pause', 'wait']);
+      assert.equal((await settled(run)).steps, 2);
+      assert.equal(commands().filter((c) => c.action === 'wait').length, 1);
+    });
+  }
+  it('never skips, heals or retries a cancelled pause', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const stop = new AbortController();
+    const checkpoint = mock.fn();
+    const steps = [
+      { action: 'pause', ms: 500, optional: true },
+      { action: 'click', el: { text: 'Go' } },
+    ];
+    const run = play(KEY, BROWSER, pb(steps), {}, { signal: stop.signal, checkpoint });
+    await advance(250);
+    stop.abort();
+    await assert.rejects(run, { name: 'AbortError' });
+    await advance(500);
+    assert.equal(checkpoint.mock.callCount(), 0);
+    assert.deepEqual(browser.calls, []);
+  });
+
+  for (const replace of [false, true]) {
+    it(`never follows a timed replay onto a ${replace ? 'replacement' : 'disconnected'} browser`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const checkpoint = mock.fn();
+      const steps = [
+        { action: 'pause', ms: 500, optional: true },
+        { action: 'press_key', key: 'Enter' },
+      ];
+      answer = () => ({ ok: true, data: { tabs: [{ active: true, id: 100 }] } });
+      const run = play(KEY, BROWSER, pb(steps), {}, { expectedTabId: 100, checkpoint });
+      await advance(250);
+      assert.deepEqual(browser.actions(), ['list_tabs']);
+      browser.disconnect();
+      if (replace) browser = scriptedBrowser(BROWSER, KEY, page);
+      const rejected = assert.rejects(run, { status: 409, message: /browser connection changed/ });
+      await advance(250);
+      await rejected;
+      assert.equal(checkpoint.mock.callCount(), 0);
+      if (replace) assert.deepEqual(browser.calls, []);
+    });
+  }
+
   it('replays every step type as its browser command, filling values', async () => {
     const steps = [
       { action: 'navigate', url: 'https://a.test/{{path}}' },

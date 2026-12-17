@@ -139,6 +139,8 @@ export interface PersonaCreate {
 
 /** What may change on a persona. Never the device. */
 export interface PersonaUpdate {
+  /** Standing guidance for Oya agent runs, up to 4,000 characters. Send an empty string to clear. */
+  agentInstructions?: string;
   /** Its display name. */
   name?: string;
   /** How many browsers may run as it at once; null for no cap. */

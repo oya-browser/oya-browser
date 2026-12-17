@@ -35,7 +35,7 @@ function page(url, port) {
   <input id=upload type=file>
   <button id=blocked onclick="window.blocked=true">Covered action</button><div id=cover>Cover</div>
   <iframe id=first src="http://localhost:${port}/outer"></iframe><iframe id=second src="http://localhost:${port}/outer"></iframe>
-  <script>window.events=[];for(const name of ['keydown','input','change'])document.addEventListener(name,e=>events.push({type:name,target:e.target.id,trusted:e.isTrusted,key:e.key,ctrl:e.ctrlKey,meta:e.metaKey,shift:e.shiftKey}));</script>`;
+  <script>window.addEventListener('load',()=>document.body.dataset.frames='ready');window.events=[];for(const name of ['keydown','input','change'])document.addEventListener(name,e=>events.push({type:name,target:e.target.id,trusted:e.isTrusted,key:e.key,ctrl:e.ctrlKey,meta:e.metaKey,shift:e.shiftKey}));</script>`;
 }
 /** Report the complete failed workspace event sequence so a native discrepancy is immediately actionable. */
 async function successful(start, steps) {
@@ -91,6 +91,8 @@ async function check({ start, step, css, url, tabs, profile, pointerTrace }) {
   );
   await successful(start, [
     navigate(),
+    // A frame's initial blank document can be replaced after its owner becomes visible.
+    step('frames-ready', 'assert_visible', { candidates: css('body[data-frames="ready"]') }),
     step('frame', 'type', {
       frames: ['#second', '#inner'],
       candidates: candidate('label', 'Frame field'),

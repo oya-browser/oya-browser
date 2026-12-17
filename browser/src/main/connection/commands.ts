@@ -8,6 +8,7 @@ import { DIALOG_SAFE_ACTIONS, DIALOG_HELD, describeDialog } from '../dialogs/ind
 import type { AppServices } from '../app/services.ts';
 import type { CommandId, CommandParams } from '../actions/types.ts';
 import type { PageView } from '../cdp/cdp.ts';
+import { ViewportMismatchError } from '../native/index.ts';
 import { captureSpecifiedTab } from './native-screenshot.ts';
 import { resultSummary } from './result-summary.ts';
 import { TAB_COMMANDS } from './tab-commands.ts';
@@ -93,12 +94,17 @@ export interface LocalResult {
   data: unknown;
   /** Why it failed. */
   error: string | null;
+  /** Only the local tab lookup and ownership checks may categorize a rejected switch. */
+  tabReason?: 'tab_not_found' | 'tab_access_refused';
+  /** Only a measured native size mismatch can supply this local classification. */
+  captureReason?: 'viewport_mismatch';
   /** Only a completed wait can supply this local classification. */
   waitReason?: 'invalid_input' | 'wait_expired';
 }
 
 /** The code to send with a failed result: one of ours, or none. */
 const codeOf = (err: unknown): string | undefined => {
+  if (err instanceof ViewportMismatchError) return 'viewport_mismatch';
   const code = (err as Partial<NodeJS.ErrnoException> | null | undefined)?.code;
   return RESULT_CODES.has(code) ? code : undefined;
 };
@@ -249,6 +255,8 @@ export class CommandRunner {
     if (!answer) return false;
     this.localAnswers.delete(id!);
     if (!result.ok && (code === 'invalid_input' || code === 'wait_expired')) result.waitReason = code;
+    if (!result.ok && code === 'viewport_mismatch') result.captureReason = code;
+    if (!result.ok && (code === 'tab_not_found' || code === 'tab_access_refused')) result.tabReason = code;
     answer(result);
     return true;
   }

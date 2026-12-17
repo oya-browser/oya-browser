@@ -5,6 +5,7 @@
  * Opening a card or switching to JSON never writes, so the text stays as it was.
  */
 import { useEffect, useRef, useState } from 'react';
+import { MAX_PAUSE_MS } from '../constants';
 import { stepsOf, toText, withStep, withoutStep, type Step } from './definition';
 import { STEP_FIELDS, type StepField } from './editor-text';
 import type { Definition } from './editor-api';
@@ -13,7 +14,7 @@ import type { Definition } from './editor-api';
 export type Draft = Partial<Record<StepField, string>>;
 
 /** Fields replay reads as numbers, so a typed value is written back as one. */
-const NUMERIC: ReadonlySet<StepField> = new Set(['amount']);
+const NUMERIC: ReadonlySet<StepField> = new Set(['amount', 'ms']);
 
 /** The id of step `i`'s card, so focus can go back to it. */
 export const cardId = (i: number) => `step-card-${i}`;
@@ -22,10 +23,11 @@ export const cardId = (i: number) => `step-card-${i}`;
 export const END_ID = 'step-end';
 
 /** The editable fields a step has, as text for the inputs. */
-export const draftOf = (step: Step): Draft =>
-  Object.fromEntries(
-    (Object.keys(STEP_FIELDS) as StepField[]).filter((k) => step[k] !== undefined).map((k) => [k, String(step[k])]),
-  );
+export function draftOf(step: Step): Draft {
+  if (step.action === 'pause') return { ms: String(step.ms ?? '') };
+  const keys = (Object.keys(STEP_FIELDS) as StepField[]).filter((k) => k !== 'ms' && step[k] !== undefined);
+  return Object.fromEntries(keys.map((k) => [k, String(step[k])]));
+}
 
 /** The draft as step fields, numbers as numbers. */
 const editsOf = (draft: Draft) =>
@@ -37,6 +39,8 @@ const editsOf = (draft: Draft) =>
  * change the playbook.
  */
 export const canConfirm = (draft: Draft) =>
+  (draft.ms === undefined ||
+    (Number.isInteger(Number(draft.ms)) && Number(draft.ms) >= 1 && Number(draft.ms) <= MAX_PAUSE_MS)) &&
   (draft.url === undefined || draft.url.trim() !== '') &&
   (draft.amount === undefined || (draft.amount.trim() !== '' && Number.isFinite(Number(draft.amount))));
 

@@ -76,6 +76,12 @@ CASES = [
         ANY,
         ANY,
     ),
+    (
+        lambda o: o.personas.update("p1", agent_instructions="Use totals"),
+        ("PUT", "/api/personas/p1", {"agentInstructions": "Use totals"}),
+        ANY,
+        ANY,
+    ),
     (lambda o: o.personas.update("p1", name="n"), ("PUT", "/api/personas/p1", {"name": "n"}), ANY, ANY),
     (lambda o: o.personas.clone("p1", name="c"), ("POST", "/api/personas/p1/clone", {"name": "c"}), ANY, ANY),
     (

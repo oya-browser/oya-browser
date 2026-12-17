@@ -5,6 +5,8 @@
  */
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { ViewportMismatchError } from '../../../../src/main/native/index.ts';
+import { ServerMessages } from '../../../../src/main/connection/server-messages.ts';
 import { CommandRunner } from '../../../../src/main/connection/commands.ts';
 import { resultSummary } from '../../../../src/main/connection/result-summary.ts';
 import { TabManager } from '../../../../src/main/tabs/tabs.ts';
@@ -35,6 +37,24 @@ describe('CommandRunner', () => {
 
   /** The cmd_result for command `id`. */
   const resultOf = (id) => ctx.socket.ofType('cmd_result').filter((m) => m.id === id);
+
+  it('only carries a typed native viewport refusal to a local caller', async () => {
+    ctx.tabs.createTab('https://a.test/');
+    const message = 'The viewport does not fit';
+    ctx.actions.runPageAction = async () => {
+      throw new ViewportMismatchError(message);
+    };
+    const local = await ctx.commands.runLocal('local', 'lane', 'screenshot');
+    assert.equal(local.captureReason, 'viewport_mismatch');
+    assert.equal(local.error, message);
+    await ctx.commands.handleCommand({ id: 'remote', action: 'screenshot' });
+    assert.deepEqual(resultOf('remote'), [{ type: 'cmd_result', id: 'remote', ok: false, data: null, error: message }]);
+    ctx.actions.runPageAction = async () => {
+      throw Object.assign(Error(message), { code: 'viewport_mismatch' });
+    };
+    const spoof = await ctx.commands.runLocal('other', 'lane', 'screenshot');
+    assert.equal(spoof.captureReason, undefined);
+  });
 
   it('keeps the completed wait code on the local path only', async () => {
     ctx.tabs.createTab('https://a.test/');
@@ -168,6 +188,26 @@ describe('CommandRunner', () => {
       .data.tabs.filter((t) => t.yours)
       .map((t) => t.id);
     assert.equal(yours.includes(mine), false);
+  });
+
+  it('classifies only local switch failures without changing tab access, close replies or remote results', async () => {
+    const personal = ctx.tabs.createTab('https://mine.test/', false);
+    const local = (id, action, tab_id) => ctx.commands.runLocal(id, 'mcp-work', action, { tab_id });
+    const opened = await ctx.commands.runLocal('open', 'mcp-work', 'open_tab', { url: 'https://a.test/' });
+    const missing = await local('missing', 'switch_tab', 999);
+    assert.equal(missing.tabReason, 'tab_not_found');
+    assert.equal(missing.error, 'Tab 999 not found');
+    const denied = await local('denied', 'switch_tab', personal);
+    assert.equal(denied.tabReason, 'tab_access_refused');
+    assert.match(denied.error, /belongs to the person/);
+    const owned = await local('owned', 'switch_tab', opened.data.tab_id);
+    assert.deepEqual(owned, { ok: true, data: { tab_id: opened.data.tab_id }, error: null });
+    const closed = await local('close', 'close_tab', 999);
+    assert.deepEqual(closed, { ok: false, data: null, error: missing.error });
+    await ctx.commands.handleCommand({ id: 'server', action: 'switch_tab', params: { tab_id: 999 } });
+    assert.deepEqual(resultOf('server'), [
+      { type: 'cmd_result', id: 'server', ok: false, data: null, error: missing.error },
+    ]);
   });
 
   it('never closes a tab the person opened', async () => {
@@ -328,6 +368,43 @@ describe('CommandRunner', () => {
     assert.deepEqual(resultOf('w')[0].data, { id: 'run', status: 'succeeded', assertions: 2, error: undefined });
     assert.deepEqual(workspace.options, { vars: { a: 1 }, autoHeal: true });
     assert.equal(workspace.persisted, 2);
+  });
+
+  it('routes a remote stop to the matching workflow even during startup and ignores stale stops', async () => {
+    const start = Promise.withResolvers<void>();
+    const controls: string[] = [];
+    let busy = false;
+    const workspace = {
+      run: { id: 'first', status: 'starting' },
+      busy: () => busy,
+      persist() {},
+      start() {
+        busy = true;
+        return start.promise;
+      },
+      control(command) {
+        controls.push(command);
+        busy = false;
+        this.run.status = 'stopped';
+      },
+    };
+    ctx.workspace = workspace;
+    ctx.recorder = { recording: false, adopt() {} };
+    const messages = new ServerMessages(ctx);
+    const stop = (id) => messages.handle({ type: 'workflow_stop', id });
+    const draft = { steps: [{ action: 'pause', ms: 500 }] };
+    const running = ctx.commands.handleCommand({ id: 'original', action: 'workflow', params: { draft } });
+    await flush();
+    await stop('other');
+    assert.deepEqual(controls, []);
+    await stop('original');
+    start.resolve();
+    await running;
+    assert.equal(resultOf('original')[0].data.status, 'stopped');
+    workspace.run = { id: 'later', status: 'running' };
+    busy = true;
+    await stop('original');
+    assert.deepEqual(controls, ['stop']);
   });
 
   it('refuses a workflow while recording', async () => {

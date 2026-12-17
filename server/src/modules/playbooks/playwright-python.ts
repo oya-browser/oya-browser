@@ -180,6 +180,7 @@ export const python: Dialect = {
   select: (locator, option) => onFirst(locator, `select_option(label=${option})`),
   upload: (file) => [`await page.locator('input[type="file"]').first.set_input_files(${file})`],
   press: (key) => [`await page.keyboard.press(${py(key)})`],
+  pause: (ms) => [`await page.wait_for_timeout(${ms})`],
   waitFor: (selector, timeout) => [
     `await page.wait_for_selector(${py(selector)}${timeout ? `, timeout=${num(timeout)}` : ''})`,
   ],

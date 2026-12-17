@@ -20,6 +20,22 @@ import { personaService, personaDeps, MemoryPersonaRepository } from '../../supp
 beforeEach(() => mock.method(console, 'log', () => {}));
 afterEach(() => mock.restoreAll());
 
+it('keeps both settings intact after a failed instruction write and allows a retry', async () => {
+  const repository = new MemoryPersonaRepository();
+  const { service } = personaService({ repository });
+  const p = service.create('key', { name: 'Before' });
+  const save = (text: string) => service.edit('key', p.id, { name: text, agentInstructions: text });
+  await save('First');
+  repository.failWith = new Error('offline');
+  await assert.rejects(save('Second'), /offline/);
+  assert.equal(p.name, 'First');
+  assert.equal(await service.instructions('key', p.id), 'First');
+  repository.failWith = null;
+  await save('Second');
+  assert.equal(p.name, 'Second');
+  assert.equal(await service.instructions('key', p.id), 'Second');
+});
+
 describe('PersonaService default persona', () => {
   it("creates a key's default persona on first use, with the seed of its pre-persona fingerprint", () => {
     const { service } = personaService();

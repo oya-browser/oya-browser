@@ -53,6 +53,7 @@ export function checkedPage(expected: string | undefined, params: string | undef
 const DETAILS: Readonly<Record<string, (step: Step, variables: Variables) => string | undefined>> = {
   type: (step, variables) => typed(step.text, variables),
   select_option: (step) => (step.option ? `“${step.option}”` : undefined),
+  pause: (step) => `${step.ms} ms`,
   scroll: (step) => `${step.direction || 'down'} ${step.amount || ''}`.trim(),
   go_back: () => 'to the previous page',
   go_forward: () => 'to the next page',

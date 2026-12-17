@@ -3,13 +3,14 @@
  * the browser, runs it inside the control plane's command slot, and turns a
  * lost answer into a clear outcome.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { control } from '../../control/service.ts';
 import { registry } from '../registry.ts';
 import { HttpError } from '../../../platform/errors.ts';
 import { CdpConnectionError } from '../../../drivers/cdp.ts';
 import { Status } from '../../../platform/http-status.ts';
 import { canonical, supportedOn, VOCABULARY } from '../../../drivers/vocabulary.ts';
-import { describeCall } from './reporter.ts';
+import { describeCall, workflowSignal } from './reporter.ts';
 import { noteDialog } from './dialog-notes.ts';
 import { COMMAND_TIMEOUT_MS, NAVIGATE_TIMEOUT_MS } from './constants.ts';
 import { pendingCommands } from './transports/pending-commands.ts';
@@ -17,6 +18,40 @@ import type { CommandResult } from './transports/transport.ts';
 
 export type { CommandResult } from './transports/transport.ts';
 export { takeDialogNote } from './dialog-notes.ts';
+
+/** Work carrying private instructions or delayed input must stay on the connection where it began. */
+const connection = new AsyncLocalStorage<(id: string) => void>();
+
+/** Pin the registration, owner and profile across awaits, including command admission and target lookup. */
+export function withBrowserConnection<T>(browserId: string, work: () => T, signal?: AbortSignal): T {
+  return connection.run(checkTarget(browserId, connected(browserId), signal), work);
+}
+
+/** The same browser id can reconnect under a new registration or change its profile. */
+function checkTarget(browserId: string, original, signal?: AbortSignal) {
+  const [apiKey, profile] = [original.apiKey, original.persona?.id];
+  return (id: string) => {
+    if (id !== browserId) return;
+    signal?.throwIfAborted();
+    if (registry.get(id) !== original || original.apiKey !== apiKey || original.persona?.id !== profile)
+      throw changedConnection();
+  };
+}
+
+/** A replacement can be a different person's browser, so recovery needs fresh confirmation. */
+const changedConnection = () =>
+  new HttpError(Status.CONFLICT, 'The browser connection changed. Check the profile and tab before retrying.');
+
+/** Check again before exposing profile guidance, resuming a step or handing control to a recovery path. */
+export const verifyConnection = (browserId: string) => connection.getStore()?.(browserId);
+
+/** Resolve the connection only after checking any binding inherited from the caller. */
+function connected(browserId: string) {
+  verifyConnection(browserId);
+  const browser = registry.get(browserId);
+  if (!browser) throw new HttpError(Status.NOT_FOUND, `Browser ${browserId} not connected`, { code: 'not_found' });
+  return browser;
+}
 
 /** Errors after which nobody knows whether the command ran. */
 const OUTCOME_UNKNOWN = /timed out|timeout|disconnect|reconnect/i;
@@ -46,12 +81,11 @@ function asOutcomeUnknown(e: Error) {
 
 /** Runs the command through the browser's transport, once the vocabulary says this browser can do it. */
 function dispatch(browserId: string, action: string, params: object, timeoutMs?: number): Promise<CommandResult> {
-  const browser = registry.get(browserId);
-  if (!browser)
-    return Promise.reject(new HttpError(Status.NOT_FOUND, `Browser ${browserId} not connected`, { code: 'not_found' }));
+  const browser = connected(browserId);
   const refused = refusalFor(browser, action);
   if (refused) return Promise.reject(refused);
   const call = describeCall(browserId, action, params, timeoutMs || defaultTimeout(action));
+  workflowSignal(call)?.throwIfAborted();
   if (call.visible) registry.commandStarted(browserId);
   return browser.driver.send(call);
 }

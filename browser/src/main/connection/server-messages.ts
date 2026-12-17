@@ -3,6 +3,7 @@
  * socket looks the type up here; an unknown type is ignored.
  */
 import { answerModelRequest } from '../chatgpt/relay.ts';
+import { stopWorkflow } from './tab-commands.ts';
 import { tabOfLane } from './chat.ts';
 import { inLane } from '../control/agent-tab.ts';
 import { captureProfile } from './profile-capture.ts';
@@ -145,6 +146,7 @@ const SERVER_MESSAGES: Record<string, Handler> = {
   // A run the server gave its own lane has finished: its tab is the person's again, and the next run takes the shown tab.
   lane_end: ({ deps }, msg) => serverLane(msg.lane) && inLane(msg.lane, () => deps.agentTab.release()),
   cmd: ({ deps }, msg) => void deps.commands.handleCommand(msg),
+  workflow_stop: ({ deps }, msg) => stopWorkflow(deps.commands, msg.id),
   llm_request: ({ deps }, msg) => void answerModelRequest(deps, msg as Parameters<typeof answerModelRequest>[1]),
   cdp_open: ({ deps }, msg) => void deps.relay.openCdpRelay(msg.sid),
   cdp: ({ deps }, msg) => deps.relay.cdpRelays.get(msg.sid)?.send(String(msg.data)),

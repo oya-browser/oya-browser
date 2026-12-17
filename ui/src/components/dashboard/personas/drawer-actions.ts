@@ -8,9 +8,17 @@ import { newMfa } from './mfa';
 import * as personas from './persona-api';
 import type { DrawerCtx } from './use-persona-drawer';
 
-/** Saves the name, cap and geo hint. */
+/** Keep the draft through a failed write and clear its dirty state on acknowledgement. */
 export const save = ({ d, p, props }: DrawerCtx) =>
-  d.act('save', () => personas.updatePersona(props.apiKey, p, d.fields), 'Saved');
+  d.act(
+    'save',
+    async () => {
+      const { edit, confirm } = d.instructions;
+      await personas.updatePersona(props.apiKey, p, d.fields, edit);
+      if (edit !== undefined) confirm(edit);
+    },
+    'Saved',
+  );
 
 /** Pins the persona to the chosen proxy, or back to auto. */
 export const savePin = ({ d, p, props }: DrawerCtx) =>

@@ -3,6 +3,8 @@
  * target, and which variable names are allowed.
  */
 
+export { pauseMilliseconds } from './timing.ts';
+
 /** Every action a step may take. */
 export const ACTIONS: ReadonlySet<string> = new Set([
   'navigate',
@@ -17,6 +19,7 @@ export const ACTIONS: ReadonlySet<string> = new Set([
   'press_key',
   'scroll',
   'wait',
+  'pause',
   'assert_visible',
   'assert_text',
   'assert_value',

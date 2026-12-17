@@ -37,6 +37,19 @@ describe('oya.personas cookies', () => {
 });
 
 describe('oya.personas', () => {
+  it('reads, replaces and clears the guidance for a single profile', async () => {
+    const agentInstructions = 'Summarize in English.\nInclude dates.';
+    const { oya, calls } = any({ agentInstructions });
+    assert.equal((await oya.profiles.get('p1')).agentInstructions, agentInstructions);
+    await oya.personas.update('p1', { agentInstructions });
+    await oya.profiles.update('p1', { agentInstructions: '' });
+    assert.deepEqual(summary(calls), [
+      ['GET', '/api/personas/p1', undefined],
+      ['PUT', '/api/personas/p1', { agentInstructions }],
+      ['PUT', '/api/personas/p1', { agentInstructions: '' }],
+    ]);
+  });
+
   it('unwraps the listing, the preview and a persona', async () => {
     const { oya } = any({ personas: [{ id: 'p1' }], fingerprint: { platform: 'Win32' } });
     assert.deepEqual(await oya.personas.list(), [{ id: 'p1' }]);

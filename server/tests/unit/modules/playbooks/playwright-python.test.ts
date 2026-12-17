@@ -26,6 +26,7 @@ const linesFor = (step, language: string) =>
 
 /** Each step type with the JavaScript and the Python it must become. */
 const GOLDEN: Array<[string, any, string[], string[]]> = [
+  ['pause', { action: 'pause', ms: 500 }, ['await page.waitForTimeout(500);'], ['await page.wait_for_timeout(500)']],
   [
     'navigate',
     { action: 'navigate', url: 'https://a.test/' },

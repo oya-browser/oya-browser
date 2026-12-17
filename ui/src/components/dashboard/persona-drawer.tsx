@@ -25,7 +25,7 @@ function Footer(ctx: DrawerCtx) {
   const { d, p, props } = ctx;
   const running = runningAs(props.browsers, p.id);
   return (
-    <>
+    <div className="flex w-full flex-wrap items-center justify-end gap-2 max-sm:[&>button]:min-h-11">
       {!p.isDefault && (
         <button
           className="btn-ghost mr-auto text-red hover:text-red"
@@ -42,11 +42,12 @@ function Footer(ctx: DrawerCtx) {
       <button
         className="btn-primary"
         onClick={() => askOrSave(ctx)}
-        disabled={!isDirty(d.fields, p) || d.busy === 'save'}
+        disabled={(!isDirty(d.fields, p) && d.instructions.edit === undefined) || d.busy === 'save'}
       >
-        {d.busy === 'save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save
+        {d.busy === 'save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {d.busy === 'save' ? 'Saving…' : 'Save'}
       </button>
-    </>
+    </div>
   );
 }
 

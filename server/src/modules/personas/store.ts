@@ -7,6 +7,9 @@ import type { Persona } from './model.ts';
 import type { PersonaRepository } from './repository.ts';
 import { AUTOSAVE_MS } from './constants.ts';
 
+/** Let the next queued write run even after a rejected edit. The caller still gets the original result. */
+const discard = () => undefined;
+
 /** Personas by id, saved to a repository when they change. */
 export class PersonaStore {
   /** Where personas are loaded from and saved to. */
@@ -84,6 +87,16 @@ export class PersonaStore {
     this.writing = next.catch(() => {});
     return next;
   }
+  /** Queue the edit behind creation and ahead of subsequent autosaves. */
+  saveSettings(p: Persona, patch: Partial<Persona>, text: string) {
+    const edit = this.persist().then(async () => {
+      if (this.get(p.id) !== p || !(await this.repository.saveSettings(p, patch, text))) return null;
+      return Object.assign(p, patch);
+    });
+    this.writing = edit.then(discard, discard);
+    return edit;
+  }
+
   /** Only save modified IDs; unchanged startup records may have since been deleted elsewhere. */
   private async write() {
     if (!this.dirty) return;

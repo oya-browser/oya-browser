@@ -52,6 +52,7 @@ export const TABLES: Record<string, Table> = {
   personas: {
     key: ['id'],
     columns: {
+      agent_instructions: 'text',
       ...{ id: 'text', owner: 'text', name: 'text', seed: 'int', prefs: 'json', proxy: 'json', device: 'json' },
       ...{ max_concurrent: 'int', is_default: 'bool', created_at: 'time', last_used_at: 'time', updated_at: 'time' },
     },

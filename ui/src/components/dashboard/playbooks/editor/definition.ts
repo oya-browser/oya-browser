@@ -133,6 +133,7 @@ const elementName = (el: Step['el']) => String(EL_NAMES.map((k) => el?.[k]).find
 /** One line saying what a step does, for its card: its url, text, key, assertion or element. */
 export function stepSummary(step: Step): string {
   const action = String(step.action ?? '');
+  if (action === 'pause') return step.ms === undefined ? 'Set duration' : `${String(step.ms)} ms`;
   if (action === 'scroll') return [step.direction, step.amount].filter((v) => v !== undefined).join(' ');
   if (typeof step.expected === 'string') return step.expected;
   const field = Object.hasOwn(SUMMARY_FIELD, action) ? SUMMARY_FIELD[action] : '';

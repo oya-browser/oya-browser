@@ -7,6 +7,11 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { WORKER_HANDSHAKE_TIMEOUT_MS } from '../../../../src/main/connection/constants.ts';
+import { DesktopControl } from '../../../../src/main/control/control-state.ts';
+import { CommandRunner } from '../../../../src/main/connection/commands.ts';
+import { Workspace } from '../../../../src/main/workflow/workspace.ts';
+import { validateNative } from '../../../../src/main/workflow/native-validation.ts';
+import { normalizeDraft } from '../../../../src/workflow/index.ts';
 import { ServerApi } from '../../../../src/main/connection/server-api.ts';
 import { OYA_ACTIONS } from '../../../../src/main/actions/vocabulary.ts';
 import { ControlSocket, reconnectDelay, randomId, authMessage } from '../../../../src/main/connection/socket.ts';
@@ -389,6 +394,106 @@ describe('ControlSocket', () => {
     assert.equal(reconnectDelay(1), 750 + 500);
     assert.equal(reconnectDelay(50), 10000 + 500);
     assert.match(randomId(), /^oya-[0-9a-f]{16}$/);
+  });
+
+  /** The real validation loop against one disposable tab and a keyboard that records every dispatch. */
+  function pausedWorkflow() {
+    ctx.socket.connect();
+    ctx.socket.ready = true;
+    ctx.control = new DesktopControl({
+      changed() {},
+      send: (msg) => {
+        queueMicrotask(() => ctx.control.result({ id: msg.id, token: 'slot' }));
+        return true;
+      },
+    });
+    ctx.control.connect({ mode: 'agent', revision: 1 });
+    const press = mock.fn(async () => {});
+    const webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+    const tab = { id: 1, view: { webContents }, ready: Promise.resolve() };
+    const store: any = { list: () => [], save() {} };
+    ctx.workspace = new Workspace({
+      store,
+      runStore: store,
+      notify() {},
+      runner: (draft, options, event) =>
+        validateNative({
+          draft,
+          options,
+          event,
+          control: ctx.control,
+          driver: { keyboard: { press } } as any,
+          tabs: () => [tab as any],
+          createTab: () => 1,
+          closeTab() {},
+        }),
+    });
+    ctx.recorder = { recording: false, adopt() {} };
+    ctx.commands = new CommandRunner(ctx);
+    const steps = [
+      { action: 'pause', ms: 500 },
+      { action: 'press_key', key: 'Enter' },
+    ];
+    return { press, draft: normalizeDraft({ steps }) };
+  }
+
+  /** Start the native timer and advance past two live 200 ms socket checks. */
+  async function justBeforeInput() {
+    await flush();
+    await flush();
+    for (const ms of [200, 200, 50]) {
+      mock.timers.tick(ms);
+      await flush();
+    }
+    assert.equal(ctx.workspace.run.status, 'running');
+  }
+
+  for (const drop of ['close', 'disconnect']) {
+    it(`stops remote input on ${drop} at 450 ms, before the next connection poll`, async () => {
+      const { draft, press } = pausedWorkflow();
+      const running = ctx.commands.handleCommand({ id: 'remote', action: 'workflow', params: { draft } });
+      await justBeforeInput();
+      if (drop === 'close') FakeWs.made[0].emit('close', 1006);
+      else ctx.socket.disconnect();
+      mock.timers.tick(50);
+      await flush();
+      assert.equal(press.mock.callCount(), 0);
+      mock.timers.tick(100);
+      await running;
+      assert.equal(ctx.workspace.run.status, 'stopped');
+    });
+  }
+
+  it('queues a stop during remote startup and sends no old run result to the replacement socket', async () => {
+    const { draft, press } = pausedWorkflow();
+    const running = ctx.commands.handleCommand({ id: 'remote', action: 'workflow', params: { draft } });
+    assert.equal(ctx.workspace.run.status, 'starting');
+    ctx.socket.disconnect();
+    ctx.socket.connect();
+    ctx.socket.ready = true;
+    await flush();
+    await flush();
+    mock.timers.tick(500);
+    await flush();
+    mock.timers.tick(200);
+    await running;
+    assert.equal(ctx.workspace.run.status, 'stopped');
+    assert.equal(press.mock.callCount(), 0);
+    assert.deepEqual(FakeWs.made[1].sent, []);
+  });
+
+  it('leaves a locally started Studio validation running when the server disconnects', async () => {
+    const { draft, press } = pausedWorkflow();
+    ctx.workspace.draft = draft;
+    await ctx.workspace.start({});
+    await justBeforeInput();
+    ctx.socket.disconnect();
+    mock.timers.tick(50);
+    await flush();
+    assert.equal(press.mock.callCount(), 1);
+    mock.timers.tick(1000);
+    await flush();
+    assert.equal(ctx.workspace.run.status, 'succeeded');
   });
 
   it('disconnects without hearing its own close, and stops the session', () => {

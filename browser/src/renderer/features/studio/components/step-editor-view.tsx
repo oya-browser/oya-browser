@@ -5,6 +5,8 @@
  * .editor-body, which scrolls apart from the heading so the More menu is never
  * clipped). Every control is off while the draft is locked. Hidden while recording.
  */
+import { useEffect, useState } from 'react';
+import { MAX_PAUSE_MS, pauseError } from '../../../../workflow/timing.ts';
 import { Button, Icon, IconButton } from '../../../ui/index.ts';
 import { STRATEGIES, TARGETED_ACTIONS, VALUE_FIELDS } from '../model/constants.ts';
 import { studioMode } from '../model/studio-model.ts';
@@ -45,7 +47,9 @@ export function StepEditorView({ vm, state }: StudioPartProps) {
             <ValueField key={'value:' + step.id} vm={vm} step={step} locked={mode.locked} />
             {step.captureIssue && <p className="studio-issue">{step.captureIssue}</p>}
             {issue && <p className="studio-issue">{issue.message}</p>}
-            <EditorAdvanced key={'advanced:' + step.id} vm={vm} step={step} locked={mode.locked} />
+            {step.action !== 'pause' && (
+              <EditorAdvanced key={'advanced:' + step.id} vm={vm} step={step} locked={mode.locked} />
+            )}
           </div>
         </>
       )}
@@ -154,6 +158,7 @@ export function EditorTarget({ vm, step, locked }: EditorPartProps) {
 
 /** The action's value field (URL, text, key, expected result), if it has one. */
 export function ValueField({ vm, step, locked }: EditorPartProps) {
+  if (step.action === 'pause') return <DurationField vm={vm} step={step} locked={locked} />;
   if (!Object.hasOwn(VALUE_FIELDS, step.action)) return null;
   const [key, label] = VALUE_FIELDS[step.action];
   return (
@@ -163,6 +168,50 @@ export function ValueField({ vm, step, locked }: EditorPartProps) {
       disabled={locked}
       onCommit={(value) => void vm.editor.patch(step.id, { [key]: value })}
     />
+  );
+}
+
+/** Show the pending duration until it is valid, so an empty or fractional value cannot replace a saved pause. */
+function DurationField({ vm, step, locked }: EditorPartProps) {
+  const [draft, setDraft] = useState<string>();
+  useEffect(() => () => vm.editor.checkDuration(step.id), [vm, step.id]);
+  const change = (value?: string) => {
+    vm.editor.checkDuration(step.id, value);
+    setDraft(value);
+  };
+  const text = draft ?? String(step.ms);
+  const ms = Number(text);
+  const index = vm.workspace?.draft.steps.findIndex((s) => s.id === step.id);
+  const error = pauseError(ms, index);
+  const save = () => {
+    if (error || locked) return;
+    if (ms !== step.ms) void vm.editor.patch(step.id, { ms });
+    setDraft(undefined);
+  };
+  return (
+    <label className="studio-field">
+      <span>Duration (ms)</span>
+      <input
+        autoFocus
+        type="number"
+        min={1}
+        max={MAX_PAUSE_MS}
+        value={text}
+        disabled={locked}
+        aria-invalid={!!error}
+        onChange={(event) => change(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') save();
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            change();
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('.studio-step.selected')?.focus());
+          }
+        }}
+      />
+      {error && <span role="alert">{error}</span>}
+    </label>
   );
 }
 

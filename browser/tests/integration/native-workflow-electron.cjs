@@ -99,6 +99,8 @@ const driver = new PageDriver({
 });
 /** Retain fixture-only pointer diagnostics for cross-process input failures. */
 const pointerTrace = [];
+/** Keep the real guarded motion for the animated dialog scenario. */
+const movePointer = driver.mouse.move.bind(driver.mouse);
 driver.mouse.move = async (view, x, y, guard) => {
   guard?.();
   pointerTrace.push({ x, y, url: view.webContents.getURL() });
@@ -133,6 +135,16 @@ async function start(steps, event = () => {}) {
 async function run() {
   await app.whenReady();
   const server = http.createServer((req, res) => {
+    if (req.url === '/dialog') {
+      res.setHeader('Content-Type', 'text/html');
+      return res.end(`<!doctype html><style>
+        @keyframes slide { from {transform:translateY(160px)} to {transform:translateY(0)} }
+        #dialog {animation:slide .5s linear}
+      </style>
+      <button id=add onclick="document.getElementById('dialog').hidden=false">Add period</button>
+      <div id=dialog hidden><button id=option onclick="if(event.isTrusted) this.textContent=++window.clicks">Option</button></div>
+      <script>window.clicks=0</script>`);
+    }
     if (req.url.startsWith('/parity') || req.url.startsWith('/outer') || req.url.startsWith('/child')) {
       res.setHeader('Content-Type', 'text/html');
       return res.end(require('./native-workflow-parity.cjs').page(req.url, server.address().port));
@@ -183,6 +195,19 @@ async function run() {
     assert.equal(clients, 0);
     assert.equal(inFlight, 0);
     human = false;
+    const exactMove = driver.mouse.move;
+    driver.mouse.move = movePointer;
+    const dialog = await start([
+      step('navigate', 'navigate', { url: url + 'dialog' }),
+      step('open', 'click', { candidates: css('#add') }),
+      step('appeared', 'assert_visible', { candidates: css('#option') }),
+      step('settle', 'pause', { ms: 500 }),
+      step('select', 'click', { candidates: css('#option') }),
+      step('selected', 'assert_text', { candidates: css('#option'), expected: '1' }),
+    ]);
+    assert.equal((await dialog.done).status, 'succeeded', JSON.stringify(dialog.messages));
+    assert.equal(await tabs.at(-1).view.webContents.executeJavaScript('window.clicks'), 1);
+    driver.mouse.move = exactMove;
     await require('./native-workflow-parity.cjs').check({
       start,
       step,
@@ -193,7 +218,7 @@ async function run() {
       pointerTrace,
     });
     console.log(
-      'PASS native workflow: real protected navigation, trusted Unicode field replacement/click, value assertions, unsupported preflight without side effects, human takeover and balanced control; debugger forbidden',
+      'PASS native workflow: timed pause and single trusted selection, real protected navigation, trusted Unicode field replacement/click, value assertions, unsupported preflight without side effects, human takeover and balanced control; debugger forbidden',
     );
   } finally {
     for (const win of windows) if (!win.isDestroyed()) win.destroy();

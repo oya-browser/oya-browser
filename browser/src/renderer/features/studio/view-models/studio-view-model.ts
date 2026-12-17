@@ -37,7 +37,10 @@ export type CommandSource = WorkspaceCommand | (() => WorkspaceCommand);
 
 /** The fields of the state collaborators may change directly. */
 export type StudioFlags = Partial<
-  Pick<StudioState, 'busy' | 'saving' | 'justFinished' | 'revealFinish' | 'selected' | 'runInputs' | 'runSpeed'>
+  Pick<
+    StudioState,
+    'busy' | 'saving' | 'justFinished' | 'revealFinish' | 'selected' | 'invalidPause' | 'runInputs' | 'runSpeed'
+  >
 >;
 
 /** A workspace answer as a snapshot, or undefined when it carries no draft. */

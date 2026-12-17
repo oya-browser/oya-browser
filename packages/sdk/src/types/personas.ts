@@ -77,6 +77,8 @@ export interface ProxyCreate {
 
 /** A persona: one device, its cookie jar and its proxy. */
 export interface PersonaInfo {
+  /** Profile guidance for administrators on a single profile read or instruction update. Omitted from listings. */
+  agentInstructions?: string;
   /** The persona's id. */
   id: string;
   /** Its display name. */

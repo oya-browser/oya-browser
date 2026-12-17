@@ -1,4 +1,5 @@
 /** Native workflow validation: run-owned tabs, admitted commands, no worker or debugging protocol. */
+import timers from 'node:timers/promises';
 import type { Draft, Step } from '../../workflow/index.ts';
 import { redact, normalizeDraft } from '../../workflow/index.ts';
 import type { DriverTab, PageDriver } from '../actions/driver.ts';
@@ -37,7 +38,8 @@ class NativeValidation {
   /** Fully resolved variables. */ private readonly vars: Record<string, unknown>;
   /** Exact tab objects by recorded name. */ private readonly tabs = new Map<string, DriverTab>();
   /** Paused between native operations. */ private paused = false;
-  /** Stop dispatch after any admitted action finishes. */ private stopped = false;
+  /** Stop interrupts a pending pause without retaining a timer or command slot. */
+  private readonly stop = new AbortController();
   /** Step mode pauses after each step. */ private single = false;
   /** Balanced client ownership. */ private finished = false;
   /** Current step may have changed the site. */ private inputIssued = false;
@@ -60,13 +62,13 @@ class NativeValidation {
   /** Resume never reclaims human control automatically. */
   private command(command: string): void {
     if (this.finished) return;
-    if (command === 'stop') this.stopped = true;
+    if (command === 'stop') this.stop.abort();
     if (command === 'pause') this.paused = true;
     if (command === 'resume' || command === 'step') {
       this.paused = false;
       this.single = command === 'step';
     }
-    if (!this.paused || this.stopped) this.wake?.();
+    if (!this.paused || this.stop.signal.aborted) this.wake?.();
   }
   /** Redact every event using all string variable values. */
   private emit(message: WorkerMessage): void {
@@ -84,19 +86,19 @@ class NativeValidation {
   }
   /** Paused runs consume no command slot. */
   private async held(): Promise<void> {
-    if (this.paused && !this.stopped)
+    if (this.paused && !this.stop.signal.aborted)
       await new Promise<void>((resolve) => {
         this.wake = resolve;
       });
     this.wake = undefined;
-    if (this.stopped) throw new Error('Run stopped');
+    if (this.stop.signal.aborted) throw new Error('Run stopped');
   }
   /** Recheck control before every native operation and balance admission on failures. */
   private async admitted<T>(operation: () => Promise<T>): Promise<T> {
     await this.held();
     const finish = await this.deps.control.beginLocalCommand();
     try {
-      if (this.stopped) throw new Error('Run stopped');
+      if (this.stop.signal.aborted) throw new Error('Run stopped');
       return await operation();
     } finally {
       finish();
@@ -114,13 +116,12 @@ class NativeValidation {
     await this.admitted(async () => {
       for (const id of this.deps.leftOpen || []) this.deps.closeTab(id);
       this.deps.leftOpen?.clear();
-      for (const name of new Set(this.deps.draft.steps.filter((s) => s.enabled).map((s) => s.tab)))
-        await this.open(name);
+      for (const name of tabNames(this.deps.draft)) await this.open(name);
     });
   }
   /** Never drive a partially initialized tab; plain about:blank (stock Electron rejects `about:blank#name`). */
   private async open(name: string): Promise<void> {
-    if (this.stopped) throw new Error('Run stopped');
+    if (this.stop.signal.aborted) throw new Error('Run stopped');
     const id = this.deps.createTab('about:blank');
     const tab = this.deps.tabs().find((t) => t.id === id);
     if (!tab) throw new Error('Validation tab is unavailable');
@@ -170,13 +171,13 @@ class NativeValidation {
   }
   /** Unknown input outcomes are distinct from inspection failures. */
   private fail(error: unknown): WorkerMessage {
-    const status = this.inputIssued ? 'outcome-unknown' : this.stopped ? 'stopped' : 'failed';
+    const status = this.inputIssued ? 'outcome-unknown' : this.stop.signal.aborted ? 'stopped' : 'failed';
     this.progress(status);
     return {
       type: 'finished',
       status,
       stepId: this.current?.id,
-      error: failureMessage(error),
+      error: status === 'stopped' ? 'Run stopped' : failureMessage(error),
     };
   }
   /** Checkpoints release the gate for the human. */
@@ -186,8 +187,8 @@ class NativeValidation {
       this.progress('paused');
       return this.held();
     }
-    const slowMo = Math.min(Math.max(Number(this.deps.options.slowMo) || 0, 0), VALIDATION.MAX_SLOW_MO_MS);
-    if (slowMo) await delay(slowMo);
+    await pace(this.deps.options.slowMo, this.stop.signal);
+    if (step.action === 'pause') return timers.setTimeout(step.ms, undefined, { signal: this.stop.signal });
     await this.poll(step);
   }
   /** Retry only read-only checks, never input. */
@@ -197,7 +198,7 @@ class NativeValidation {
       if (await this.admitted(() => this.attempt(step))) return;
       if (Date.now() >= deadline) throw new Error('Native workflow target or assertion did not match before timeout');
       await delay(NATIVE_VALIDATION.POLL_MS);
-    } while (!this.stopped);
+    } while (!this.stop.signal.aborted);
     throw new Error('Run stopped');
   }
   /** Read and dispatch within one admission. */
@@ -206,7 +207,7 @@ class NativeValidation {
     const selected = await this.targets.select(step, tab);
     if (step.candidates.length && !selected) return false;
     if (step.action.startsWith('assert_') || step.action === 'wait') return this.assertion(step, selected?.read);
-    if (this.stopped) throw new Error('Run stopped');
+    if (this.stop.signal.aborted) throw new Error('Run stopped');
     this.tab(step);
     await this.input(step, selected);
     return true;
@@ -220,12 +221,22 @@ class NativeValidation {
     this.inputIssued = true;
     const tab = this.tab(step);
     const guard = (): void => {
-      if (this.stopped) throw new Error('Run stopped');
+      if (this.stop.signal.aborted) throw new Error('Run stopped');
       this.tab(step);
     };
     await executeNative({ driver: this.deps.driver, tab, step, vars: this.vars, selected, files: this.files, guard });
   }
 }
+/** Slow playback and explicit pauses both release promptly when the run stops. */
+async function pace(value: unknown, signal: AbortSignal) {
+  const slowMo = Math.min(Math.max(Number(value) || 0, 0), VALIDATION.MAX_SLOW_MO_MS);
+  if (slowMo) await timers.setTimeout(slowMo, undefined, { signal });
+}
+
+/** Timed pauses never need a tab of their own. */
+const tabNames = (draft: Draft) =>
+  new Set(draft.steps.filter((step) => step.enabled && step.action !== 'pause').map((step) => step.tab));
+
 /** Unsupported drafts are refused before any browser side effect. */
 export async function validateNative(input: NativeValidationDeps): Promise<ValidationSession> {
   const deps = snapshot(input);

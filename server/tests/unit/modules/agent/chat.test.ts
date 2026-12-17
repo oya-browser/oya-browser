@@ -13,6 +13,8 @@ const keyConfig = await import('../../../../src/modules/config/service.ts');
 const usage = await import('../../../../src/platform/usage.ts');
 const { QUOTAS } = await import('../../../../src/platform/limits.ts');
 const { scriptedBrowser, stubLlm, toolReply, textReply } = await import('../../support/agent.ts');
+const { registry } = await import('../../../../src/modules/browsers/registry.ts');
+const { container } = await import('../../../../src/app/container.ts');
 const { inLane } = await import('../../../../src/modules/browsers/connection/lane.ts');
 
 const BROWSER = 'b-chat';
@@ -31,6 +33,65 @@ describe('runChat', () => {
     browser.disconnect();
     mock.restoreAll();
     keyConfig.reset();
+  });
+
+  it('uses the live owned profile once per prompt, including edits and clearing, outside the recorded task', async () => {
+    const apiKey = 'chat-key';
+    const p = container.personas.create(apiKey);
+    registry.get(BROWSER).persona = p;
+    const llm = stubLlm([textReply('DONE'), textReply('DONE'), textReply('DONE')]);
+    const messages = [{ role: 'user', content: 'Total' }];
+    const ask = () => runChat(BROWSER, messages, { apiKey, verify: false, secrets: { code: 'secret-value' } });
+    await container.personas.edit(apiKey, p.id, { agentInstructions: 'Show daily totals secret-value' });
+    await ask();
+    assert.match(llm.requests[0].messages[0].content, /Show daily totals \{\{code\}\}/);
+    assert.doesNotMatch(JSON.stringify(llm.requests[0]), /secret-value/);
+    assert.doesNotMatch(JSON.stringify(lastRun(BROWSER)), /daily totals/);
+    messages.push({ role: 'assistant', content: 'Done' }, { role: 'user', content: 'Again' });
+    await container.personas.edit(apiKey, p.id, { agentInstructions: 'Use weekly totals' });
+    await ask();
+    assert.equal(JSON.stringify(llm.requests[1]).match(/weekly totals/g)?.length, 1);
+    assert.doesNotMatch(JSON.stringify(llm.requests[1]), /daily totals/);
+    await container.personas.edit(apiKey, p.id, { agentInstructions: '' });
+    await ask();
+    assert.doesNotMatch(JSON.stringify(llm.requests[2]), /weekly totals|daily totals/);
+  });
+
+  for (const replace of [false, true]) {
+    it(`stops before recording or prompting when a ${replace ? 'connection' : 'profile'} changes during the read`, async () => {
+      const apiKey = 'chat-key';
+      const llm = stubLlm([textReply('DONE')]);
+      const read = Promise.withResolvers<void>();
+      const result = Promise.withResolvers<string>();
+      mock.method(container.personas, 'instructions', () => {
+        read.resolve();
+        return result.promise;
+      });
+      const pending = runChat(BROWSER, [{ role: 'user', content: 'Total' }], { apiKey, verify: false });
+      await read.promise;
+      if (replace) browser = scriptedBrowser(BROWSER, apiKey);
+      else registry.get(BROWSER).persona = container.personas.create(apiKey);
+      result.resolve('Only for the original profile');
+      await assert.rejects(pending, { status: 409, message: /browser connection changed/ });
+      assert.deepEqual(browser.calls, []);
+      assert.deepEqual(llm.requests, []);
+    });
+  }
+
+  it('omits private guidance from public, read-only, different-profile and foreign requests', async () => {
+    const apiKey = 'chat-key';
+    const p = container.personas.create(apiKey);
+    registry.get(BROWSER).persona = p;
+    await container.personas.edit(apiKey, p.id, { agentInstructions: 'Private quarterly totals' });
+    const llm = stubLlm(Array.from({ length: 4 }, () => textReply('DONE')));
+    const ask = (opts = {}) =>
+      runChat(BROWSER, [{ role: 'user', content: 'Total' }], { apiKey, verify: false, ...opts });
+    await ask({ readOnly: true });
+    await ask({ showcase: true });
+    await ask({ apiKey: 'another-key' });
+    registry.get(BROWSER).persona = container.personas.create(apiKey);
+    await ask();
+    assert.doesNotMatch(JSON.stringify(llm.requests), /Private quarterly totals/);
   });
 
   it('keeps the supplied start URL variable when the server agent starts and restarts recording', async () => {

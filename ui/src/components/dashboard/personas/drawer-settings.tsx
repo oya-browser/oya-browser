@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { GEO_MAX_LENGTH } from './constants';
+import { GEO_MAX_LENGTH, INSTRUCTION_MAX_LENGTH, INSTRUCTION_ROWS } from './constants';
 import { savePin } from './drawer-actions';
 import { DEFAULT_LOCALE } from './constants';
 import { isEnglish, languageName, LanguageSelect } from './language';
@@ -71,6 +71,35 @@ function LanguagePicker({ d, p }: DrawerCtx) {
   );
 }
 
+/** The profile's private task guidance is editable only after an owned read. */
+function AgentInstructions({ d }: DrawerCtx) {
+  const { text, change, loading, failed } = d.instructions;
+  return (
+    <div>
+      <label className="label" htmlFor="pd-instructions">
+        Agent instructions (optional)
+      </label>
+      <textarea
+        id="pd-instructions"
+        className="field resize-y text-base leading-normal sm:text-sm"
+        rows={INSTRUCTION_ROWS}
+        maxLength={INSTRUCTION_MAX_LENGTH}
+        aria-describedby="pd-instructions-help"
+        value={text}
+        onChange={(e) => change(e.target.value)}
+        disabled={loading || failed || d.busy === 'save'}
+      />
+      <p id="pd-instructions-help" role="status" className="mt-1 max-w-[65ch] text-sm leading-normal text-text-muted">
+        {failed
+          ? 'Agent instructions are unavailable. If you’re an administrator, reopen this profile to try again.'
+          : loading
+            ? 'Loading instructions…'
+            : 'Oya includes these instructions in every agent prompt for this profile. Keep passwords and other secrets out.'}
+      </p>
+    </div>
+  );
+}
+
 /** Name, cap and geo hint (saved from the footer), then the language and the exit picker. */
 export default function SettingsSection(ctx: DrawerCtx) {
   const { d } = ctx;
@@ -82,6 +111,7 @@ export default function SettingsSection(ctx: DrawerCtx) {
         </label>
         <input id="pd-name" className="field" value={d.fields.name} onChange={(e) => d.set({ name: e.target.value })} />
       </div>
+      <AgentInstructions {...ctx} />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="pd-cap">

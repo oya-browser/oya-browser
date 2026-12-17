@@ -32,6 +32,24 @@ describe('playbook transfer', () => {
     await keyConfig.savePlaybook(FROM, 'signup', structuredClone(PB));
   });
 
+  for (const extra of [{}, { schemaVersion: 2 }]) {
+    const kind = extra.schemaVersion ? 'workflow' : 'classic';
+    it(`round-trips a timed pause in a ${kind} export`, async () => {
+      const steps = [PB.steps[0], { action: 'pause', ms: 500 }];
+      const doc = { format: 'oya-playbook', version: 1, playbook: { ...extra, name: 'dialog', steps } };
+      await transfer.importPlaybook(TO, doc);
+      assert.deepEqual(transfer.exportPlaybook(TO, 'dialog').playbook.steps, steps);
+    });
+    it(`refuses unsafe or missing ${kind} durations before saving`, async () => {
+      for (const ms of [undefined, null, 0, -1, 1.5, '500', true, 10001, '1);x()']) {
+        const steps = [PB.steps[0], { action: 'pause', ms }];
+        const doc = { format: 'oya-playbook', version: 1, playbook: { ...extra, name: 'dialog', steps } };
+        await assert.rejects(transfer.importPlaybook(TO, doc), { status: 400, message: /Step 2 needs a whole number/ });
+      }
+      assert.throws(() => transfer.exportPlaybook(TO, 'dialog'), { status: 404 });
+    });
+  }
+
   it('exports the playbook itself, without its history here', () => {
     const doc = transfer.exportPlaybook(FROM, 'signup');
     assert.equal(doc.format, 'oya-playbook');

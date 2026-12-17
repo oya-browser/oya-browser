@@ -36,6 +36,8 @@ export interface Step {
   tab: string;
   /** Frame selectors from the page down to the step's frame. */
   frames: string[];
+  /** How long an explicit pause lasts, independent of a locator’s timeout. */
+  ms?: number;
   /** The step's timeout in milliseconds. */
   timeout: number;
   /** The element as recorded, for repairs. */

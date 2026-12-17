@@ -8,6 +8,7 @@ import { useToast } from '../toast';
 import { newMfa, type MfaDraft } from './mfa';
 import { fieldsOf, type CredentialDraft, type DrawerFields, type ProxyChoice } from './model';
 import { fetchOptions, fetchProxyChoices } from './persona-api';
+import { useInstructions } from './use-instructions';
 import { useBusy } from './use-busy';
 
 /** What the drawer needs from the tab that opens it. */
@@ -18,6 +19,8 @@ export interface DrawerProps {
   onClose: () => void;
   /** Key the persona belongs to. */
   apiKey: string;
+  /** A stable editing scope across short-lived credential renewals. */
+  projectId?: string | null;
   /** Every connected browser, to show the ones running as this persona. */
   browsers: BrowserRow[];
   /** Asks the tab to reload after a change. */
@@ -92,16 +95,21 @@ function useAct(onChanged: () => void) {
   return { busy, act, toast };
 }
 
-/** Everything the drawer shows and changes. The sign-in draft outlives the drawer closing, as it always has. */
-export function usePersonaDrawer({ persona, apiKey, onChanged }: DrawerProps) {
-  const form = useDrawerForm(persona, apiKey);
-  const proxies = useProxyChoices(persona, apiKey);
+/** Confirmation dialogs and the current sign-in draft. */
+function useDialogs() {
   const [cred, setCred] = useState<CredentialDraft>(BLANK_CREDENTIAL);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmLanguage, setConfirmLanguage] = useState(false);
+  return { cred, setCred, confirmDelete, setConfirmDelete, confirmLanguage, setConfirmLanguage };
+}
+
+/** Keep open drafts across a renewal of the same project credential. */
+export function usePersonaDrawer({ persona, apiKey, projectId, onChanged }: DrawerProps) {
+  const form = useDrawerForm(persona, projectId ?? apiKey);
+  const instructions = useInstructions(apiKey, persona?.id, projectId);
+  const proxies = useProxyChoices(persona, apiKey);
   const locales = useLanguageChoices(apiKey);
-  const confirms = { confirmDelete, setConfirmDelete, confirmLanguage, setConfirmLanguage };
-  return { ...form, proxies, locales, cred, setCred, ...confirms, ...useAct(onChanged) };
+  return { ...form, instructions, proxies, locales, ...useDialogs(), ...useAct(onChanged) };
 }
 
 /** The drawer's state, as its sections receive it. */

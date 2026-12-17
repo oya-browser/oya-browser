@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../auth/service.ts';
 import { fingerprint } from '../../platform/audit.ts';
 import { enforce } from '../../platform/limits.ts';
+import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { RECOVER_ERROR_MAX } from './constants.ts';
 import * as playbooks from './service.ts';
@@ -127,16 +128,28 @@ function replayRequest(versioned: boolean) {
     const variables = req.body?.variables ?? {};
     const { pb, status, error } = playable(key, req.params.name, variables);
     if (error) return res.status(status).json({ error });
-    const options = requestOptions(req.body ?? {}, versioned, quietCheckpointFor(key, req.params.browserId));
-    await sendPlay(req, res, () => playbooks.play(key, req.params.browserId, pb, variables, options));
+    return playDefinition(req, res, key, pb, variables, versioned);
   };
 }
 
+/** Disconnects cancel timed playbooks, preserving the prior behavior of ordinary replays. */
+function playDefinition(req, res, key, pb, variables, versioned) {
+  const { browserId } = req.params;
+  const opts = requestOptions(req.body ?? {}, versioned, quietCheckpointFor(key, browserId));
+  const run = (signal) => playbooks.play(key, browserId, pb, variables, { ...opts, signal });
+  const timed = pb.steps.some((step) => step.action === 'pause');
+  return sendPlay(req, res, run, timed);
+}
+
 /** A replay can outlast the normal HTTP idle deadline. */
-async function sendPlay(req, res, work) {
+async function sendPlay(req, res, work, cancellable = false) {
   req.setTimeout(0);
   res.setTimeout(0);
-  await longJson(res, work);
+  if (!cancellable) return longJson(res, work);
+  const stop = new AbortController();
+  const cancel = () => stop.abort(new HttpError(Status.CONFLICT, 'Replay cancelled after disconnect.'));
+  res.once('close', cancel);
+  return longJson(res, () => work(stop.signal)).finally(() => res.off('close', cancel));
 }
 
 /** Only forward supported API fields. User input cannot replace a checkpoint callback. */

@@ -26,6 +26,20 @@ async function load(code) {
 const step = (id, fields) => ({ id, ...fields });
 
 describe('generate', () => {
+  it('pauses on the current page without opening a new tab and skips a disabled delay', async () => {
+    const steps = [
+      { action: 'pause', ms: 500, tab: 'unused' },
+      { action: 'pause', ms: 10000, enabled: false },
+    ];
+    const run = await load(generate({ steps }).code);
+    const delays: number[] = [];
+    await run({ waitForTimeout: (ms: number) => delays.push(ms) }, {}, { expect: () => ({}) });
+    assert.deepEqual(delays, [500]);
+  });
+  it('rejects a malformed pause even when disabled', () => {
+    assert.throws(() => generate({ steps: [{ action: 'pause', ms: '500', enabled: false }] }), /Step 1 needs/);
+  });
+
   it('writes a module that runs each enabled step with its values filled', async () => {
     const { code } = generate({
       variables: { who: { default: 'ann' } },

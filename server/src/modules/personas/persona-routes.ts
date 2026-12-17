@@ -80,15 +80,14 @@ const announceCreated = (req: Request, created: Persona, extra: Record<string, u
   announce(getKey(req), 'persona.created', null, { personaId: created.id, name: created.name, ...extra });
 
 /** Changes name, cap, proxy or language; a body touching the rest of the device is refused. */
-const updatePersona = (personas: PersonaService) => (req: Request, res: Response) => {
+const updatePersona = (personas: PersonaService) => async (req: Request, res: Response) => {
   const body = req.body || {};
   if (refusedFrozen(body, res)) return;
-  const { name, maxConcurrent, proxy, locale } = body;
-  const updated = personas.update(getKey(req), req.params.id as string, { name, maxConcurrent, proxy, locale });
+  const { persona: updated, ...privateFields } = await personas.edit(getKey(req), req.params.id as string, body);
   if (!updated) return notFound(res);
   auditPersona(req, 'persona.update', updated.id, { meta: { fields: Object.keys(body) } });
   announce(getKey(req), 'persona.updated', null, { personaId: updated.id, fields: Object.keys(body) });
-  res.json(personas.describe(updated));
+  res.json({ ...personas.describe(updated), ...privateFields });
 };
 
 /** Answers 400 when the body tries to change the device or identity; true if it did. */
@@ -130,10 +129,13 @@ function pin(req: Request, personaId: string, proxyId: unknown) {
   return true;
 }
 
-/** Describes one persona. */
-const getPersona = (personas: PersonaService) => (req: Request, res: Response) => {
+/** Only settings administrators can read private guidance. Other roles get the same inventory as a list. */
+const getPersona = (personas: PersonaService) => async (req: Request, res: Response) => {
   const p = ownedPersona(personas, req, res);
-  if (p) res.json(personas.describe(p));
+  if (!p) return;
+  const profile = personas.describe(p);
+  if (req.principal?.role !== 'administrator') return res.json(profile);
+  res.json({ ...profile, agentInstructions: await personas.instructions(getKey(req), p.id) });
 };
 
 /** Deletes a persona with everything stored for it. */

@@ -43,6 +43,8 @@ export interface Step {
   el?: RecordedElement;
   /** The frame selectors from the page down to its frame. */
   frames?: string[];
+  /** The full duration of a timed pause in milliseconds. */
+  ms?: number;
   /** How long it may wait, in milliseconds. */
   timeout?: number;
   /** The address it opens. */
@@ -214,14 +216,21 @@ export interface WorkspaceSnapshot {
 export type StepPatch = Partial<Omit<Step, 'id'>>;
 
 /** A step as Add step sends it. */
-export type NewStep = {
-  /** Its action. */
-  action: string;
-  /** No targets yet. */
-  candidates: Candidate[];
-  /** Nothing expected yet. */
-  expected: string;
-};
+export type NewStep =
+  | {
+      /** A timed pause has a duration in place of a target. */
+      action: 'pause';
+      /** Fixed time to wait before attempting the next step. */
+      ms: number;
+    }
+  | {
+      /** Its action. */
+      action: string;
+      /** No targets yet. */
+      candidates: Candidate[];
+      /** Nothing expected yet. */
+      expected: string;
+    };
 
 /** A command that carries only its type. */
 export type PlainCommand = {

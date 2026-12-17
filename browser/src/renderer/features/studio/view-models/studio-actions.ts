@@ -95,6 +95,7 @@ export class StudioActions {
 
   /** Starts a test run with the run inputs' values (secret ones then cleared); shows the Run tab only if a run started. */
   async validate(extra: Pick<ValidateCommand, 'runTo'> = {}): Promise<void> {
+    if (isDisabled(this.studio.state, 'record-validate')) return;
     const { runInputs, runSpeed } = this.studio.state;
     const before = this.studio.workspace?.run?.id;
     const next = await this.studio.command({ type: 'validate', vars: runInputs, slowMo: runSpeed, ...extra });
@@ -111,7 +112,10 @@ export class StudioActions {
   /** Adds a step of `action` after the selected one, then selects it; a refused add keeps the selection. */
   async addStep(action: string): Promise<void> {
     if (!action) return;
-    const step = { action, candidates: [], expected: '' };
+    const step =
+      action === 'pause'
+        ? { action: 'pause' as const, ms: C.DEFAULT_PAUSE_MS }
+        : { action, candidates: [], expected: '' };
     const next = await this.studio.command({ type: 'add', id: this.studio.state.selected, step });
     if (next) this.studio.mark({ selected: this.added() });
   }

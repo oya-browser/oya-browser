@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { DRAFT, STEP } from './constants.ts';
 import { LOCATOR_KINDS, candidates } from './locators.ts';
-import { RESERVED, VARIABLE_NAME, isVariableName } from './rules.ts';
+import { RESERVED, VARIABLE_NAME, isVariableName, pauseMilliseconds } from './rules.ts';
 import type { Candidate, Draft, ElementFacts, RecordedElement, Step, Variable } from './types.ts';
 
 /** An untrusted object: any field may hold anything. */
@@ -150,13 +150,14 @@ function stepTarget(raw: Raw, step: Partial<Step>): void {
 }
 
 /** One step in its normalized shape; throws on anything malformed. */
-export function normalizeStep(raw: unknown): Step {
+export function normalizeStep(raw: unknown, index?: number): Step {
   if (!isObject(raw)) throw new Error('Invalid step');
   const step: Partial<Step> = {};
   copyStrings(raw, step);
   stepIdentity(raw, step);
   stepTarget(raw, step);
   stepExtras(raw, step);
+  if (step.action === 'pause') step.ms = pauseMilliseconds(raw.ms, index);
   return step as Step;
 }
 

@@ -50,6 +50,8 @@ export const RendererConstants = {
   ACTION_ELEMENTS_SHOWN: 60,
   /** The most steps a draft may have (shown as "n / 500"). */
   MAX_STEPS: 500,
+  /** A new timed pause starts at half a second for animated dialogs. */
+  DEFAULT_PAUSE_MS: 500,
   /** Steps from which a recording warns that the limit is near. */
   STEPS_WARNING: 450,
   /** The run timeline shows this many latest events. */

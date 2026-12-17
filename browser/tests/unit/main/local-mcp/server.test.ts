@@ -218,6 +218,84 @@ describe('LocalMcp', () => {
     }
   });
 
+  it('keeps tab and click classifications separate, without trusting page data or retrying partial input', async (t) => {
+    const reasons: unknown[] = [];
+    const prior = deps.localReporting;
+    const begin =
+      () =>
+      (...args: unknown[]) =>
+        reasons.push(args);
+    deps.localReporting = { activity: { begin } };
+    const data = { reason: 'private', outcome: 'native_input_unavailable', dispatched: ['private'] };
+    const diagnostic = (outcome: string) => ({
+      ok: true,
+      data: { browserReply: { ok: outcome === 'completed', outcome, text: 'private', data } },
+    });
+    const failed = { ok: false, error: 'private' };
+    const cases = [
+      ['switch_tab', { ...failed, tabReason: 'tab_not_found' }, 'tab_not_found'],
+      ['switch_tab', { ...failed, tabReason: 'tab_access_refused' }, 'tab_access_refused'],
+      ['switch_tab', failed, 'browser_error'],
+      ['browser_native_click', diagnostic('native_input_unavailable'), 'native_input_unavailable'],
+      ['browser_native_click', diagnostic('partial_input'), 'partial_input'],
+      ['browser_native_click', diagnostic('failed'), 'browser_error'],
+      ['browser_native_click', diagnostic('private'), 'browser_error'],
+      ['browser_native_click', failed, 'browser_error'],
+      ['browser_eval', diagnostic('partial_input'), 'browser_error'],
+      ['browser_native_click', diagnostic('completed'), undefined],
+    ] as const;
+    let calls = 0;
+    t.mock.method(deps.commands, 'runLocal', async () => cases[calls++][1]);
+    try {
+      for (const [name, , reason] of cases) {
+        const params = { name, arguments: { tab_id: 91, element: 7, extra: 'private' } };
+        const { result } = await (await post({ jsonrpc: '2.0', method: 'tools/call', id: 1, params })).json();
+        assert.equal(result.content[0].text, 'private');
+        assert.equal(result.isError, !!reason);
+      }
+      assert.equal(calls, cases.length);
+      assert.deepEqual(
+        reasons,
+        cases.map(([, , reason]) => [reason ? 'error' : 'ok', reason]),
+      );
+    } finally {
+      deps.localReporting = prior;
+    }
+  });
+
+  it('records one fixed outcome per screenshot without copying content, arguments or errors', async (t) => {
+    const reasons: unknown[] = [];
+    const prior = deps.localReporting;
+    deps.localReporting = {
+      activity: {
+        begin:
+          () =>
+          (...args: unknown[]) =>
+            reasons.push(args),
+      },
+    };
+    const responses = [
+      { ok: true, data: { screenshot: 'pixels' } },
+      { ok: false, error: 'resize private page', captureReason: 'viewport_mismatch' },
+      { ok: false, error: 'resize private page' },
+    ];
+    t.mock.method(deps.commands, 'runLocal', async () => responses.shift());
+    const params = { name: 'screenshot', arguments: { extra: 'private' } };
+    try {
+      for (const id of [1, 2, 3]) {
+        const result = await (await post({ jsonrpc: '2.0', method: 'tools/call', id, params })).json();
+        if (id !== 1) assert.equal(result.result.content[0].text, 'resize private page');
+      }
+      assert.deepEqual(reasons, [
+        ['ok', undefined],
+        ['error', 'viewport_mismatch'],
+        ['error', 'browser_error'],
+      ]);
+    } finally {
+      deps.localReporting = prior;
+    }
+  });
+
   it('keeps control held until a timed-out command really ends', async () => {
     let finished = 0;
     let end: (r: object) => void = () => {};
@@ -228,16 +306,17 @@ describe('LocalMcp', () => {
     };
     mock.timers.enable({ apis: ['setTimeout'] });
     const marks: string[] = [];
-    const reply = new LocalMcp(slow)['run']('s', 'click', {}, (value) => marks.push(value));
+    const reply = new LocalMcp(slow)['run']('s', 'screenshot', {}, (value) => marks.push(value));
     await new Promise((resolve) => setImmediate(resolve));
     mock.timers.tick(120_000);
     assert.match((await reply).error, /did not answer in time/);
     assert.deepEqual(marks, ['timeout']);
     assert.equal(finished, 0, 'still running, so still held');
     mock.timers.reset();
-    end({ ok: true, data: null, error: null });
+    end({ ok: false, data: null, error: 'late', captureReason: 'viewport_mismatch' });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(finished, 1);
+    assert.deepEqual(marks, ['timeout']);
   });
 
   it('answers a notification with no body', async () => {

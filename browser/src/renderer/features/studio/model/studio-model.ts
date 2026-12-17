@@ -39,6 +39,8 @@ export interface StudioState {
   tab: StudioTab;
   /** The selected step's id. */
   selected: string | undefined;
+  /** The selected step with an invalid local duration, before a patch can be sent. */
+  invalidPause?: string;
   /** A recording start or stop is in flight. */
   busy: boolean;
   /** A save to Oya is in flight. */
@@ -141,7 +143,8 @@ export function studioMode(state: StudioState): StudioMode {
   const recording = s.draft.phase === 'recording';
   const running = isActive(s.run);
   const locked = recording || running || state.busy || state.saving;
-  const runnable = !locked && s.draft.steps.some((step) => step.enabled) && !s.issues.length;
+  const pending = state.invalidPause && state.selected === state.invalidPause;
+  const runnable = !locked && !pending && s.draft.steps.some((step) => step.enabled) && !s.issues.length;
   return { recording, running, locked, runnable, stage: stageOf(recording, running, s.draft), stored: !s.storageError };
 }
 

@@ -59,6 +59,158 @@ describe('PersonaDrawer', () => {
   );
   afterEach(cleanup);
 
+  it('saves only the guidance, reloads it, and confirms a blank edit clears it', async () => {
+    let agentInstructions = 'Summarize first';
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path !== '/personas/p1') return {};
+      if (opts.method === 'PUT') agentInstructions = (opts.body as { agentInstructions: string }).agentInstructions;
+      return { id: 'p1', agentInstructions };
+    });
+    const { onChanged } = setup();
+    const field = await screen.findByDisplayValue('Summarize first');
+    await userEvent.type(field, '{Enter}Include totals');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+    expect(mockApi).toHaveBeenCalledWith('/personas/p1', {
+      signal: expect.any(AbortSignal),
+      key: 'k',
+      method: 'PUT',
+      body: { agentInstructions: 'Summarize first\nInclude totals' },
+    });
+    cleanup();
+    setup();
+    const loaded = await screen.findByDisplayValue(/Include totals/);
+    await userEvent.clear(loaded);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(agentInstructions).toBe(''));
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('retains a failed or unacknowledged draft until Save receives confirmation', async () => {
+    let writes = 0;
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path !== '/personas/p1') return {};
+      if (opts.method !== 'PUT') return { id: 'p1', agentInstructions: 'Draft' };
+      writes++;
+      if (writes === 1) throw new Error('Offline');
+      return writes === 2 ? { id: 'p1' } : { id: 'p1', ...(opts.body as object) };
+    });
+    const { onChanged } = setup();
+    const field = await screen.findByDisplayValue('Draft');
+    await userEvent.type(field, ' notes');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    expect(await screen.findByText(/Could not reach/)).toBeTruthy();
+    await userEvent.click(save);
+    expect(await screen.findByText(/could not confirm/)).toBeTruthy();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Draft notes')).toBeTruthy();
+    await userEvent.click(save);
+    await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  });
+
+  it('preserves an edit during renewal and saves it with the new credential', async () => {
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path !== '/personas/p1') return {};
+      return { id: 'p1', agentInstructions: 'Before', ...(opts.body as object) };
+    });
+    const view = (key: string) => (
+      <ToastProvider>
+        <PersonaDrawer
+          persona={persona}
+          apiKey={key}
+          projectId="same"
+          browsers={[]}
+          now={0}
+          onClose={vi.fn()}
+          onChanged={vi.fn()}
+          onShowBrowsers={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const { rerender } = render(view('one'));
+    await userEvent.type(await screen.findByDisplayValue('Before'), ' renewal');
+    rerender(view('new'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(mockApi).toHaveBeenCalledWith(
+      '/personas/p1',
+      expect.objectContaining({
+        method: 'PUT',
+        key: 'new',
+        body: { agentInstructions: 'Before renewal' },
+      }),
+    );
+  });
+
+  it('releases a stalled save on the SDK deadline and preserves the draft for retry', async () => {
+    const timeout = new AbortController();
+    const deadline = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(timeout.signal)
+      .mockReturnValueOnce(timeout.signal);
+    let stalled = true;
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path !== '/personas/p1') return {};
+      if (opts.method === 'PUT' && stalled)
+        return new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(opts.signal?.reason)));
+      return { id: 'p1', agentInstructions: 'Draft', ...(opts.body as object) };
+    });
+    try {
+      const { onChanged } = setup();
+      await userEvent.type(await screen.findByDisplayValue('Draft'), ' changes');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.getByText('Saving…')).toBeTruthy();
+      timeout.abort(new DOMException('Timed out', 'TimeoutError'));
+      const save = await screen.findByRole('button', { name: 'Save' });
+      expect(onChanged).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue('Draft changes')).toBeTruthy();
+      stalled = false;
+      await userEvent.click(save);
+      await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+    } finally {
+      deadline.mockRestore();
+    }
+  });
+
+  it('never shows a previous project draft or a late reply on a different profile', async () => {
+    const late = Promise.withResolvers<object>();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/personas/p2') return late.promise;
+      if (path === '/personas/p1') return { id: 'p1', agentInstructions: opts.key };
+      return {};
+    });
+    const view = (apiKey: string, id: string) => (
+      <ToastProvider>
+        <PersonaDrawer
+          persona={{ ...persona, id }}
+          apiKey={apiKey}
+          browsers={[]}
+          now={0}
+          onClose={vi.fn()}
+          onChanged={vi.fn()}
+          onShowBrowsers={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const { rerender } = render(view('First', 'p1'));
+    await userEvent.type(await screen.findByDisplayValue('First'), ' draft');
+    rerender(view('Second', 'p1'));
+    expect(screen.queryByDisplayValue('First draft')).toBeNull();
+    expect(await screen.findByDisplayValue('Second')).toBeTruthy();
+    rerender(view('Second', 'p2'));
+    rerender(view('Third', 'p1'));
+    late.resolve({ id: 'p2', agentInstructions: 'Late' });
+    expect(await screen.findByDisplayValue('Third')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Late')).toBeNull();
+  });
+
+  it('disables the field if the server cannot provide existing guidance', async () => {
+    setup();
+    expect(await screen.findByText(/instructions are unavailable/)).toBeTruthy();
+    expect((screen.getByLabelText(/Agent instructions/) as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
   it('asks before changing the language, and cancelling saves nothing', async () => {
     setup();
     await userEvent.selectOptions(
@@ -84,9 +236,10 @@ describe('PersonaDrawer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Change language' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(mockApi).toHaveBeenCalledWith('/personas/p1', {
+      signal: expect.any(AbortSignal),
       key: 'k',
       method: 'PUT',
-      body: { name: 'ops', maxConcurrent: 2, proxy: { geo: 'US' }, locale: 'ja-JP' },
+      body: { locale: 'ja-JP' },
     });
   });
 
@@ -121,9 +274,10 @@ describe('PersonaDrawer', () => {
     await userEvent.click(save);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(mockApi).toHaveBeenCalledWith('/personas/p1', {
+      signal: expect.any(AbortSignal),
       key: 'k',
       method: 'PUT',
-      body: { name: 'ops', maxConcurrent: 2, proxy: { geo: 'DE' } },
+      body: { proxy: { geo: 'DE' } },
     });
     expect(screen.getByText('Saved')).toBeTruthy();
   });

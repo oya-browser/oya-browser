@@ -154,6 +154,7 @@ export const javascript: Dialect = {
   select: (locator, option) => onFirst(locator, `selectOption({ label: ${option} })`),
   upload: (file) => [`await page.locator('input[type="file"]').first().setInputFiles(${file});`],
   press: (key) => [`await page.keyboard.press(${s(key)});`],
+  pause: (ms) => [`await page.waitForTimeout(${ms});`],
   waitFor: (selector, timeout) => [
     `await page.waitForSelector(${s(selector)}${timeout ? `, { timeout: ${timeout} }` : ''});`,
   ],

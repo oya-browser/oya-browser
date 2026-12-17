@@ -68,6 +68,7 @@ const ACTION_CODE: Record<string, (s: ActionContext) => string> = {
   press_key: (s) => `await p.keyboard.press(${s.val('key')});`,
   scroll: (s) =>
     `await p.mouse.wheel(0, ${(s.step.direction === 'up' ? -1 : 1) * (Number(s.step.amount) || STEP.DEFAULT_SCROLL)});`,
+  pause: (s) => `await p.waitForTimeout(${s.step.ms});`,
   wait: (s) => `await ${s.locator}.waitFor({state:'visible', timeout:${s.step.timeout}});`,
   assert_visible: (s) => `await expect(${s.locator}).toBeVisible(${s.timeout});`,
   assert_text: (s) => `await expect(${s.locator}).toHaveText(${s.val('expected')}, ${s.timeout});`,
@@ -127,10 +128,11 @@ function actionCode(step: Step): string | undefined {
 function openStep(lines: string[], step: Step, id: string): void {
   const tab = JSON.stringify(step.tab);
   lines.push(`  if (!hooks.shouldRun || hooks.shouldRun(${id})) {`, `  // ${step.action}`);
-  lines.push(
-    `  if (!pages.has(${tab})) pages.set(${tab}, await page.context().newPage());`,
-    `  p = pages.get(${tab});`,
-  );
+  if (step.action !== 'pause')
+    lines.push(
+      `  if (!pages.has(${tab})) pages.set(${tab}, await page.context().newPage());`,
+      `  p = pages.get(${tab});`,
+    );
   lines.push('  try {', `    await hooks.beforeStep?.(${id}, p);`);
 }
 

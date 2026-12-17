@@ -48,6 +48,29 @@ await oya.personas.remove(p.id);`}</CodeBlock>
   );
 }
 
+/** Clarify which prompts use the instructions and where private guidance is stored. */
+function ProfileInstructions() {
+  return (
+    <>
+      <h3 className="mt-6 mb-2 text-lg font-medium">Agent instructions</h3>
+      <p className="mb-3">
+        Open Profiles in the dashboard, choose a profile and fill in Agent instructions. Save up to 4,000 characters. To
+        clear them, leave the field blank and save. Only administrators can view or change the saved text. Oya sends it
+        to the model when the profile runs a task, so keep passwords and other secrets out.
+      </p>
+      <p className="mb-3">
+        Oya reads the current instructions for each private agent task, follow-up and playbook repair on this profile.
+        They stay out of recorded steps and exports. They grant no extra permissions and have no effect on model-free
+        replay, public lookups, read-only runs or an external agent’s own prompt.
+      </p>
+      <CodeBlock label="TypeScript">{`await oya.personas.update(id, { agentInstructions: "Confirm each selection before continuing." });
+const profile = await oya.personas.get(id);
+await oya.personas.update(id, { agentInstructions: "" }); // Clear`}</CodeBlock>
+      <CodeBlock label="Python">{`oya.personas.update(id, agent_instructions="Confirm each selection before continuing.")`}</CodeBlock>
+    </>
+  );
+}
+
 /** The Personas section, continued. */
 function PersonasPart2() {
   return (
@@ -130,6 +153,7 @@ export function IdentityDocs() {
   return (
     <>
       <Personas />
+      <ProfileInstructions />
       <Captcha />
       <Mfa />
     </>

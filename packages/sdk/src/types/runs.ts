@@ -20,6 +20,14 @@ export interface Playbook {
   code: string;
 }
 
+/** A timed delay between steps, supported in both recordings and version 2 workflows. */
+export interface PlaybookPause {
+  /** Unlike a visibility check, a pause waits for its full duration. */
+  action: 'pause';
+  /** Whole milliseconds from 1 to 10,000, for example 500 for a sliding dialog. */
+  ms: number;
+}
+
 /** A playbook in full, as `oya.playbooks.get()` reads it: its steps and the Playwright code `play()` runs. */
 export interface PlaybookDefinition {
   /** The name it is played by. */

@@ -37,6 +37,14 @@ const HIDDEN_ACTIONS = new Set(['evaluate_raw', 'record']);
  */
 export const QUIET = Symbol('quiet');
 
+/** Only a server-owned cancellation signal can interrupt a remote workflow. Symbols stay off the wire. */
+export const WORKFLOW_SIGNAL = Symbol('workflow-signal');
+
+/** Identify a timed workflow's private signal before dispatch and while waiting on its original socket. */
+export function workflowSignal(call: Call): AbortSignal | undefined {
+  return call.action === 'workflow' ? call.params[WORKFLOW_SIGNAL] : undefined;
+}
+
 /** The only command a server-sent QUIET mark can hide: a read-only snapshot. */
 const QUIET_ACTIONS = new Set(['screenshot']);
 

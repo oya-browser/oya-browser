@@ -5,6 +5,7 @@
  * storage drivers is taken in once, seeds and all, before the first read.
  */
 import { getConnection, importLegacyFile, type Connection } from '../../platform/storage/index.ts';
+import { openText, sealText } from '../../platform/secrets.ts';
 import { shape, type Persona } from './model.ts';
 
 /** Where personas are kept. */
@@ -13,6 +14,10 @@ export interface PersonaRepository {
   loadAll(): Promise<Persona[]>;
   /** Scoped read for workers that did not load this project’s newest profiles at startup. */
   owned?(owner: string, id?: string): Promise<Persona[]>;
+  /** Read private guidance independently of cached public settings. */
+  instructions(owner: string, id: string): Promise<string>;
+  /** Apply a single owner-scoped edit without exposing guidance to autosave. */
+  saveSettings(persona: Persona, patch: Partial<Persona>, instructions: string): Promise<boolean>;
   /** Upsert all of them. */
   saveAll(personas: Persona[]): Promise<void>;
   /** Remove these, which were deleted. Never inferred from what saveAll lacks: another replica may hold personas this one has not loaded. */
@@ -53,6 +58,20 @@ const usageRow = (p: Persona) => ({
   updated_at: new Date().toISOString(),
 });
 
+/** Bind every envelope to its profile so copying the column cannot transfer guidance. */
+const instructionScope = (owner: string, id: string) => `persona-instructions:${owner}:${id}`;
+
+/** Persist only fields the user actually changed alongside their guidance. */
+function settingsRow({ owner, id }: Persona, patch: Partial<Persona>, text: string) {
+  const { maxConcurrent, ...settings } = patch;
+  return {
+    ...settings,
+    ...(maxConcurrent !== undefined && { max_concurrent: Number.isFinite(maxConcurrent) ? maxConcurrent : null }),
+    agent_instructions: text ? sealText(instructionScope(owner, id), text) : null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
 /** Personas in the `personas` table. */
 export class PersonaTable implements PersonaRepository {
   /** The legacy personas.json, imported on the first read. */
@@ -73,6 +92,19 @@ export class PersonaTable implements PersonaRepository {
   /** Fetch only the owner’s rows from shared storage, including changes made by another replica. */
   async owned(owner: string, id?: string) {
     return (await this.db().select('personas', id ? { owner, id } : { owner })).map(fromRow);
+  }
+
+  /** Fetch current guidance even when another server saved the edit. */
+  async instructions(owner: string, id: string): Promise<string> {
+    const [row] = await this.db().select('personas', { owner, id });
+    const sealed = row?.agent_instructions;
+    return sealed ? openText(instructionScope(owner, id), sealed) : '';
+  }
+
+  /** A missing row must never be recreated by a late edit. */
+  async saveSettings(p: Persona, patch: Partial<Persona>, text: string) {
+    const count = await this.db().update('personas', { owner: p.owner, id: p.id }, settingsRow(p, patch, text));
+    return count === 1;
   }
 
   async saveAll(personas: Persona[]) {

@@ -11,6 +11,7 @@ const ACTIONS = new Set([
   'press_key',
   'scroll',
   'wait',
+  'pause',
   'assert_visible',
   'assert_text',
   'assert_value',

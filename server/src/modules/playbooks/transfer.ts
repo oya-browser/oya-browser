@@ -9,7 +9,7 @@ import { Status } from '../../platform/http-status.ts';
 import { MAX_LEN, MAX_STEPS, WORKFLOW_SCHEMA } from './constants.ts';
 import { checkName, describe } from './catalog.ts';
 import { replayableAction } from './replay.ts';
-import { validateWorkflow } from './sanitize.ts';
+import { checkPauses, validateWorkflow } from './sanitize.ts';
 
 /** What an export says it is, so an import can tell one from any other JSON. */
 export const EXPORT_FORMAT = 'oya-playbook';
@@ -81,6 +81,7 @@ export function checkSteps(pb) {
     throw refused(`A playbook needs 1 to ${MAX_STEPS} steps`);
   checkFields(pb);
   if (pb.schemaVersion === WORKFLOW_SCHEMA) return void validateWorkflow(pb);
+  checkPauses(steps);
   const bad = steps.findIndex((step) => !step || typeof step !== 'object' || !replayableAction(step.action));
   if (bad >= 0) throw new HttpError(Status.BAD_REQUEST, `Step ${bad + 1} is not a step this server can replay`);
 }

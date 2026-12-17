@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { ownDataDir } from '../../support/data-dir.ts';
 
 ownDataDir('oya-control-desktop-');
+const { play } = await import('../../../../src/modules/playbooks/service.ts');
 const { control } = await import('../../../../src/modules/control/service.ts');
 const { desktopControl, desktopHolder, desktopState } = await import('../../../../src/modules/control/desktop.ts');
 const { registry } = await import('../../../../src/modules/browsers/registry.ts');
@@ -64,6 +65,21 @@ describe('desktopControl', () => {
     assert.equal((await desktopControl('key-a', id, 'request')).taking, true);
     await desktopControl('key-a', id, 'acquire');
     assert.equal((await desktopControl('key-a', id, 'renew')).mine, true);
+  });
+
+  it('allows immediate takeover after cancelling a workflow before it reaches the socket', async () => {
+    const stop = new AbortController();
+    const steps = [
+      { action: 'pause', ms: 500 },
+      { action: 'click', candidates: [{ kind: 'css', value: '#option' }] },
+    ];
+    const draft = { name: 'period', schemaVersion: 2, steps };
+    const running = play('key-a', id, draft, {}, { signal: stop.signal });
+    stop.abort();
+    await assert.rejects(running, { name: 'AbortError' });
+    assert.equal(registry.get(id).ws.ofType('cmd').length, 0);
+    assert.equal(registry.get(id).pending, 0);
+    assert.equal((await desktopControl('key-a', id, 'acquire')).mode, 'human');
   });
 
   it('acquires control for the desktop', async () => {

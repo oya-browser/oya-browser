@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { ownDataDir } from '../../support/data-dir.ts';
 
 ownDataDir('oya-persona-routes-');
+const { control } = await import('../../../../src/modules/control/service.ts');
 const { personaRoutes } = await import('../../../../src/modules/personas/routes.ts');
 const proxyStore = await import('../../../../src/modules/proxies/store.ts');
 const { Proxy } = await import('../../../../src/modules/proxies/proxy.ts');
@@ -113,6 +114,49 @@ describe('persona routes', () => {
     const bad = await call('PUT', `/personas/${p.id}`, { locale: 'xx-YY' });
     assert.equal(bad.status, 400);
     assert.match(bad.body.error, /locale "xx-YY" is not offered/);
+  });
+
+  it('round trips guidance only in owned detail and the edit response, keeping lists, audits and clones clean', async () => {
+    const url = '/personas/' + service.create(KEY).id;
+    const text = 'Use daily totals.\nConfirm each result.';
+    const saved = await call('PUT', url, { name: 'Totals', agentInstructions: text });
+    assert.equal(saved.body.agentInstructions, text);
+    assert.equal((await call('GET', url)).body.agentInstructions, text);
+    assert.equal((await call('GET', url, undefined, OTHER)).status, 404);
+    assert.equal((await call('PUT', url, { agentInstructions: 'changed' }, OTHER)).status, 404);
+    assert.doesNotMatch(JSON.stringify(lastAudit('persona.update')), /daily totals/);
+    assert.doesNotMatch(JSON.stringify((await call('GET', '/personas')).body), /agentInstructions|daily totals/);
+    const clone = await call('POST', url + '/clone', {});
+    assert.equal((await call('GET', '/personas/' + clone.body.id)).body.agentInstructions, '');
+    assert.equal((await call('GET', url)).body.agentInstructions, text);
+    await call('PUT', url, { agentInstructions: '  ' });
+    assert.equal((await call('GET', url)).body.agentInstructions, '');
+  });
+
+  it('lets scoped administrators alone read and edit private guidance in profile detail', async () => {
+    const url = '/personas/' + service.create(KEY).id;
+    const admin = (await control().credential(KEY, { role: 'administrator' })).token;
+    const change = { agentInstructions: 'Check the total.' };
+    assert.equal((await call('PUT', url, change, admin)).status, 200);
+    const { agentInstructions, ...detail } = (await call('GET', url, undefined, admin)).body;
+    assert.equal(agentInstructions, change.agentInstructions);
+    const read = mock.method(service, 'instructions');
+    for (const role of ['operator', 'viewer']) {
+      const { token } = await control().credential(KEY, { role });
+      assert.deepEqual((await call('GET', url, undefined, token)).body, detail);
+      assert.equal((await call('PUT', url, change, token)).status, 403);
+    }
+    assert.equal(read.mock.callCount(), 0);
+  });
+
+  it('rejects non-text and oversized guidance without changing another field or echoing the value', async () => {
+    const p = service.create(KEY, { name: 'Before' });
+    for (const agentInstructions of [false, null, ['private'], 'private'.repeat(600)]) {
+      const res = await call('PUT', '/personas/' + p.id, { name: 'After', agentInstructions });
+      assert.equal(res.status, 400);
+      assert.doesNotMatch(JSON.stringify(res.body), /private/);
+      assert.equal(p.name, 'Before');
+    }
   });
 
   it('refuses an update touching the device or identity, naming the fields, with a 400', async () => {

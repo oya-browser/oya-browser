@@ -6,6 +6,16 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Added a timed pause to playbooks. For a dialog that slides into place, insert `{"action":"pause","ms":500}` between the visibility check and the click. Studio offers it under Add step.
+- Added optional Agent instructions to Profiles. Oya reads them for each private agent task, follow-up and playbook repair on that profile.
+
+### Fixed
+
+- Local MCP reports now distinguish missing tabs, tab ownership refusals, unavailable native input and partially sent clicks. A partial click remains an error because the page may have changed.
+- Local MCP screenshot reports now distinguish a viewport that exceeds the capture area from a browser error. The resize advice stays in Oya.
+
 ## [1.0.388](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.388) · 2026-12-17
 
 ### Changed

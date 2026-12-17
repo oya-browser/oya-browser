@@ -91,6 +91,56 @@ function fixture(steps: unknown[], options = {}) {
 /** Let the scheduled native run reach its next async boundary. */
 const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+const dialog = [
+  { action: 'pause', ms: 500 },
+  { action: 'click', candidates: [{ kind: 'css', value: '#option' }] },
+];
+
+it('waits the full pause outside command admission before selecting the option once', async (t) => {
+  const f = fixture(dialog);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await validateNative(f.deps);
+  await turn();
+  t.mock.timers.tick(499);
+  await turn();
+  assert.equal(f.calls.filter(([op]) => op === 'begin').length, 1);
+  assert.equal(f.calls.filter(([op]) => op === 'end').length, 1);
+  assert.ok(!f.calls.some(([op]) => op === 'move' || op === 'input'));
+  t.mock.timers.tick(1);
+  await turn();
+  t.mock.timers.runAll();
+  assert.equal((await f.done).status, 'succeeded');
+  assert.deepEqual(
+    f.calls.filter(([op]) => op === 'input'),
+    [
+      ['input', 'mouseDown'],
+      ['input', 'mouseUp'],
+    ],
+  );
+});
+
+it('disposal during a timed pause releases the run immediately, without input', async (t) => {
+  const f = fixture(dialog);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const run = await validateNative(f.deps);
+  await turn();
+  run.dispose();
+  assert.equal((await f.done).status, 'stopped');
+  assert.deepEqual(f.calls.at(-1), ['client', -1]);
+  assert.ok(!f.calls.some(([op]) => op === 'input'));
+});
+
+it('rechecks human control after a pause before dispatching the click', async (t) => {
+  const f = fixture(dialog);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await validateNative(f.deps);
+  await turn();
+  f.state.human = true;
+  t.mock.timers.tick(500);
+  assert.equal((await f.done).status, 'failed');
+  assert.ok(!f.calls.some(([op]) => op === 'input'));
+});
+
 it('rejects unsupported later steps before control, tab, or native work', async () => {
   const f = fixture([
     { action: 'navigate', url: 'https://example.test' },

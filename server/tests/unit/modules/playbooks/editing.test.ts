@@ -33,6 +33,19 @@ describe('playbook editing', () => {
     await keyConfig.savePlaybook(KEY, 'signup', structuredClone(CLASSIC));
   });
 
+  it('validates pause edits and tests before replacing the saved definition', async () => {
+    const pause = { action: 'pause', ms: 500 };
+    for (const extra of [{}, { schemaVersion: 2 }]) {
+      const valid = { ...extra, steps: [pause] };
+      await editing.replacePlaybook(KEY, 'signup', valid);
+      assert.equal(editing.draftPlaybook(valid).steps[0].ms, 500);
+      const bad = { ...extra, steps: [{ action: 'pause', ms: '500' }] };
+      assert.throws(() => editing.draftPlaybook(bad), { status: 400 });
+      await assert.rejects(editing.replacePlaybook(KEY, 'signup', bad), { status: 400 });
+      assert.match(editing.definitionOf(KEY, 'signup').playwright, /waitForTimeout\(500\)/);
+    }
+  });
+
   it('answers the whole definition, without the history kept here', () => {
     const { playwright, code, ...def } = editing.definitionOf(KEY, 'signup');
     assert.deepEqual(def, {

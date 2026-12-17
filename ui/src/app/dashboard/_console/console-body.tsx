@@ -183,6 +183,7 @@ function TabContent({ c }: Props) {
       {view.tab === 'personas' && (
         <PersonasTab
           key={scope}
+          projectId={project}
           apiKey={apiKey}
           browsers={c.browsers}
           personas={c.personas}

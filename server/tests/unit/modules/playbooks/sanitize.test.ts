@@ -12,6 +12,14 @@ const GO = { action: 'navigate', url: 'https://a.test/' };
 const CLICK = { action: 'click', el: { text: 'Go' } };
 
 describe('sanitizeSteps', () => {
+  it('keeps visibility and time distinct when saving recorded classic steps', () => {
+    const steps = [{ action: 'wait', selector: '#dialog', timeout: 1500 }, { action: 'pause', ms: 500 }, CLICK];
+    assert.deepEqual(sanitizeSteps(steps), steps);
+    assert.deepEqual(sanitizeSteps([{ action: 'wait', selector: '#x' }]), [{ action: 'wait', selector: '#x' }]);
+    for (const raw of [{ action: 'pause' }, { action: 'wait' }, { action: 'wait', selector: '#x', timeout: -1 }])
+      assert.throws(() => sanitizeSteps([GO, raw, CLICK]), { status: 400 });
+  });
+
   it('refuses anything that is not an array', () => {
     assert.throws(() => sanitizeSteps('nope'), { status: 400, message: 'steps must be an array' });
   });

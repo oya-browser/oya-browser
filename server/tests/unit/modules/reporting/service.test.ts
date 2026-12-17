@@ -189,7 +189,16 @@ test('activity checks suppression independently of daily counts and never accept
   await reporter.desktop({ id });
   await reporter.activity(batch, proof);
   await reporter.activity(batch, 'Bearer unverified');
+  const capture = { ...event, tool: 'screenshot', outcome: 'error', reason: 'viewport_mismatch' };
+  const tabs = { ...event, tool: 'switch_tab', outcome: 'error', reason: 'tab_access_refused' };
+  const click = { ...event, tool: 'browser_native_click', outcome: 'error', reason: 'partial_input' };
+  const mixed = [event, capture, tabs, click];
+  await reporter.activity({ ...batch, events: mixed }, proof);
   for (const bad of [
+    { ...batch, events: [event, { ...capture, tool: 'click' }] },
+    { ...batch, events: [event, { ...tabs, tool: click.tool }] },
+    { ...batch, events: [event, { ...click, tool: tabs.tool }] },
+    { ...batch, events: [{ ...capture, outcome: 'ok' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'private' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'wait_expired' }] },
     { ...batch, url: 'private' },
@@ -207,5 +216,6 @@ test('activity checks suppression independently of daily counts and never accept
     [id, null, [event]],
     [id, user, [event]],
     [id, null, [event]],
+    [id, user, mixed],
   ]);
 });

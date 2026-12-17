@@ -59,6 +59,8 @@ const ITEMS: [string, string, string][] = [
   ['When a page changes: auto-heal, healed: true, autoHeal: false', 'healing', 'H3'],
   ['Signing in on replay: stored login, setCredentials, second factor', 'replay-sign-in', 'H3'],
   ['The Playwright code: playbook.code, run(page, vars, oya)', 'playwright-code', 'H3'],
+  ['Timed pause for animations in playbook JSON. Wait for visibility, pause 500 ms, then click.', 'export-import', 'P'],
+  ['Agent instructions for every private Oya prompt on a profile. Edit or clear agentInstructions.', 'personas', 'P'],
   ['Export and import playbooks between environments: oya playbooks export, import', 'export-import', 'H3'],
   ['Background runs: submit a playbook, onSuccess, onHealed, onHumanAttention', 'background-runs', 'H3'],
   ['Self-hosting', 'self-hosting', 'H2'],

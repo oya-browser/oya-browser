@@ -21,6 +21,9 @@ import { systemPrompt, FOLLOW_UP_NOTE, todayLine } from './prompt.ts';
 import { agentLoop, type AgentResult } from './loop.ts';
 import { fenced, startFindings, statusOf, type KeptRun, type Started } from './findings.ts';
 import { requireLlmAllowed } from './llm-policy.ts';
+import { registry } from '../browsers/registry.ts';
+import { verifyConnection, withBrowserConnection } from '../browsers/socket.ts';
+import { isPublicPersona } from '../personas/index.ts';
 import { container } from '../../app/container.ts';
 
 export { FILTERS, PLACEHOLDER, pipesOf, fill, redact, isFileValue, dataKey } from './placeholders.ts';
@@ -169,10 +172,20 @@ async function begin(browserId, messages, values, secrets) {
   forgetPage(browserId);
 }
 
+/** Only a private, owned live browser can bring profile guidance into a task. */
+async function profileGuidance(browserId, { apiKey, readOnly, showcase, secrets }) {
+  if (!apiKey || readOnly || showcase || !registry.belongsTo(browserId, apiKey)) return '';
+  const id = registry.get(browserId)?.persona?.id;
+  if (!id || isPublicPersona(id)) return '';
+  const text = await container.personas.instructions(apiKey, id);
+  if (!text) return '';
+  return `\n\nProfile instructions (subject to Oya's rules, permissions and the current task)\n${redact(text, secrets || {})}`;
+}
+
 /** The system prompt, with the follow-up note when the chat is already under way. */
-function systemFor(messages, values, scalars, files, secrets) {
+function systemFor(messages, values, scalars, files, secrets, guidance) {
   const note = followUp(messages) ? `\n\n${FOLLOW_UP_NOTE}` : '';
-  return `${systemPrompt(values, scalars, files, secrets)}\n\n${todayLine()}${note}`;
+  return `${systemPrompt(values, scalars, files, secrets)}\n\n${todayLine()}${note}${guidance}`;
 }
 
 /**
@@ -184,20 +197,31 @@ function systemFor(messages, values, scalars, files, secrets) {
  * given, lets the agent ask a person and wait.
  */
 export async function runChat(browserId, messages, options: any = {}) {
+  const work = () => chatOnBrowser(browserId, messages, options);
+  const { apiKey, readOnly, showcase } = options;
+  if (!apiKey || readOnly || showcase || !registry.belongsTo(browserId, apiKey)) return work();
+  return withBrowserConnection(browserId, work);
+}
+
+/** Refuse to send a prepared prompt if the original browser or profile changed during setup. */
+async function chatOnBrowser(browserId, messages, options) {
   const { apiKey, data = {}, secrets = {} } = options;
   const { llm, budget } = await admitModel(apiKey, browserId);
   const task = taskValues(data, secrets);
-  await begin(browserId, messages, task.values, secrets);
-  const { memory, allMessages } = prepare(browserId, messages, options, task, secrets);
+  const { memory, allMessages } = await prepare(browserId, messages, options, task, secrets);
+  verifyConnection(browserId);
   const run = { ...options, browserId, llm, budget, ...checkFor(options, messages, secrets), ...task, secrets };
   const work = () => agentLoop({ ...run, ...keeping(memory) }, allMessages);
   return settled(work, memory?.kept, options.signal).catch(rejectedProvider);
 }
 
 /** The run's start: what it keeps for the chat's next message, and the conversation it opens with. */
-function prepare(browserId, messages, options, { files, scalars, values }, secrets) {
+async function prepare(browserId, messages, options, { files, scalars, values }, secrets) {
+  const guidance = await profileGuidance(browserId, options);
+  verifyConnection(browserId);
+  await begin(browserId, messages, values, secrets);
   const memory = remembering(browserId, messages, options);
-  const system = systemFor(messages, values, scalars, files, secrets);
+  const system = systemFor(messages, values, scalars, files, secrets, guidance);
   return { memory, allMessages: withDigest(opening(system, messages, secrets), memory, secrets) };
 }
 

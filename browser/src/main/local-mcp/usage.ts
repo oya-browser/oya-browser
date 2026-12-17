@@ -36,7 +36,17 @@ const OUTCOMES = new Set(['ok', 'error', 'refused', 'timeout']);
 
 /** Fixed categories only. A reason is never extracted from an error message. */
 export type ToolReason =
-  'wait_expired' | 'invalid_input' | 'browser_error' | 'unknown' | 'command_timeout' | 'control_refused';
+  | 'wait_expired'
+  | 'invalid_input'
+  | 'viewport_mismatch'
+  | 'tab_not_found'
+  | 'tab_access_refused'
+  | 'native_input_unavailable'
+  | 'partial_input'
+  | 'browser_error'
+  | 'unknown'
+  | 'command_timeout'
+  | 'control_refused';
 
 /** A single measurement never carries a session handle or message payload. */
 export interface McpActivity {
@@ -74,6 +84,9 @@ function validReason({ reason, outcome, tool }: McpActivity) {
   if (outcome === 'timeout') return reason === 'command_timeout';
   if (outcome === 'refused') return reason === 'control_refused' && tool !== 'unknown';
   if (outcome !== 'error') return false;
+  if (reason === 'viewport_mismatch') return tool === 'screenshot';
+  if (reason === 'tab_not_found' || reason === 'tab_access_refused') return tool === 'switch_tab';
+  if (reason === 'native_input_unavailable' || reason === 'partial_input') return tool === 'browser_native_click';
   if (reason === 'wait_expired' || reason === 'invalid_input') return tool === 'wait_for';
   return reason === 'browser_error' || reason === 'unknown';
 }

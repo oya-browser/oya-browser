@@ -104,6 +104,7 @@ export function ConsoleDialogs({ c }: Props) {
       {/* The persona drawer can open from the browser panel too. */}
       {view.tab !== 'personas' && (
         <PersonaDrawer
+          projectId={c.project}
           persona={c.personas.find((p) => p.id === view.openPersona) || null}
           onClose={() => patch({ openPersona: null })}
           apiKey={c.apiKey}

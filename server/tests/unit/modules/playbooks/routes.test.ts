@@ -5,12 +5,15 @@
  */
 import { describe, it, before, after, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import { ownDataDir } from '../../support/data-dir.ts';
 
 ownDataDir();
 // The chat rate limit is its own module's concern; with it on, this file's calls would trip it.
 process.env.OYA_LIMIT_CHAT_PER_MIN = '0';
+const { connectBrowser } = await import('../../support/fakes.ts');
+const { settleResult } = await import('../../../../src/modules/browsers/connection/commands.ts');
 const { router } = await import('../../../../src/modules/playbooks/routes.ts');
 const keyConfig = await import('../../../../src/modules/config/service.ts');
 const { control } = await import('../../../../src/modules/control/service.ts');
@@ -78,6 +81,37 @@ describe('playbook routes', () => {
   it('answers a recording with nothing to replay with 400', async () => {
     const res = await as('POST', `/browsers/${BROWSER}/playbooks`, { name: 'x', steps: [] });
     assert.equal(res.status, 400);
+  });
+
+  it('cancels an explicit pause when the replay caller disconnects', async () => {
+    const steps = [{ action: 'pause', ms: 10000 }, ...STEPS];
+    await keyConfig.savePlaybook(KEY, 'dialog', { name: 'dialog', steps, defaults: {} });
+    const responseEvents = new EventEmitter();
+    const url = `/browsers/${BROWSER}/playbooks/dialog/play`;
+    const run = callRoute(router, { url, method: 'POST', key: KEY, body: {}, responseEvents });
+    await settle();
+    responseEvents.emit('close');
+    assert.match((await run).body.error, /Replay cancelled/);
+    assert.equal(responseEvents.listenerCount('close'), 0);
+    assert.deepEqual(browser.calls, []);
+  });
+
+  it('stops only the in-flight workflow command when a timed schema 2 replay disconnects', async () => {
+    browser.disconnect();
+    const socket = connectBrowser(BROWSER, KEY);
+    const steps = [{ action: 'pause', ms: 10000 }, STEPS[0]];
+    await keyConfig.savePlaybook(KEY, 'dialog', { name: 'dialog', schemaVersion: 2, steps, defaults: {} });
+    const responseEvents = new EventEmitter();
+    const url = `/browsers/${BROWSER}/playbooks/dialog/play`;
+    const run = callRoute(router, { url, method: 'POST', key: KEY, body: {}, responseEvents });
+    await settle();
+    const [command] = socket.ofType('cmd');
+    assert.equal(command.action, 'workflow');
+    responseEvents.emit('close');
+    assert.deepEqual(socket.ofType('workflow_stop'), [{ type: 'workflow_stop', id: command.id }]);
+    settleResult(BROWSER, { id: command.id, ok: true, data: { status: 'stopped' } }, true);
+    assert.match((await run).body.error, /Replay cancelled/);
+    assert.equal(responseEvents.listenerCount('close'), 0);
   });
 
   it('plays a saved playbook and answers its result', async () => {

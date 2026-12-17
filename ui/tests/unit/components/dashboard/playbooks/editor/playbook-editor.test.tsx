@@ -262,6 +262,28 @@ describe('PlaybookEditor', () => {
       expect(JSON.stringify(put[1]?.body)).toContain('"defaults"');
     });
 
+    it('edits only a pause’s duration and saves it as a bounded number', async () => {
+      serve();
+      await setup();
+      typeDefinition(JSON.stringify({ steps: [{ action: 'pause', ms: 500 }] }));
+      await toVisual();
+      await userEvent.click(screen.getByRole('button', { name: /pause.*500 ms/ }));
+      const input = screen.getByLabelText('Duration (ms)');
+      const confirm = screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
+      expect(document.activeElement).toBe(input);
+      for (const value of ['0', '10001', '4.2']) {
+        await userEvent.clear(input);
+        await userEvent.type(input, value);
+        expect(confirm.disabled).toBe(true);
+        expect(screen.getByRole('alert').textContent).toContain('Step 1 needs a whole number');
+      }
+      await userEvent.clear(input);
+      await userEvent.type(input, '750');
+      await userEvent.click(confirm);
+      await userEvent.click(screen.getByRole('radio', { name: 'JSON' }));
+      expect(JSON.parse(definitionText()).steps).toEqual([{ action: 'pause', ms: 750 }]);
+    });
+
     it('cannot confirm a navigate step with no URL, which the server would drop', async () => {
       serve();
       await setup();

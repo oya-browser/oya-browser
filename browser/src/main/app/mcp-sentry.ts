@@ -9,12 +9,26 @@ const LABELS: Record<ToolReason | 'refused', string> = {
   control_refused: 'Control refused',
   refused: 'Refused',
   command_timeout: 'Command timeout',
+  viewport_mismatch: 'Viewport exceeds capture area',
+  tab_not_found: 'Tab not found',
+  tab_access_refused: 'Tab access refused',
+  native_input_unavailable: 'Native input unavailable',
+  partial_input: 'Input partially sent',
   browser_error: 'Browser error',
   unknown: 'Unknown cause',
 };
 
 /** Expected negative responses stay visible without being labelled as operational errors. */
-const EXPECTED = new Set(['wait_expired', 'invalid_input', 'control_refused', 'refused']);
+const EXPECTED = new Set([
+  'viewport_mismatch',
+  'tab_not_found',
+  'tab_access_refused',
+  'native_input_unavailable',
+  'wait_expired',
+  'invalid_input',
+  'control_refused',
+  'refused',
+]);
 
 /** Only this event family can skip consecutive-duplicate suppression. */
 export const isMcpIssue = (event: Pick<ErrorEvent, 'tags'>) => event.tags?.area === 'local_mcp';

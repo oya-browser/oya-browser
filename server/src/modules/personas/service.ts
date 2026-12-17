@@ -26,7 +26,7 @@ import type { PersonaRepository } from './repository.ts';
 import { HttpError, invalid } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { languageOf, speaking } from './language.ts';
-import { MAX_NAME_CHARS, MIRROR_ID_HEX_CHARS, PERSONA_CAP_MAX } from './constants.ts';
+import { MAX_INSTRUCTION_CHARS, MAX_NAME_CHARS, MIRROR_ID_HEX_CHARS, PERSONA_CAP_MAX } from './constants.ts';
 import { PersonaStore } from './store.ts';
 import { PersonaSlots } from './slots.ts';
 import { describePersona } from './view.ts';
@@ -87,6 +87,12 @@ export type UpdatePersona = {
   /** New language tag from the locale choices; the one part of the device a person may change. */
   locale?: string;
 };
+/** Settings accepted only on the owned profile route. */
+type ProfileEdit = UpdatePersona & {
+  /** Private text applied to the profile's Oya agent tasks. */
+  agentInstructions?: string;
+};
+
 /** What a caller may choose when cloning a persona. */
 type ClonePersona = {
   /** Name for the copy; defaults to the source's plus "(copy)". */
@@ -206,6 +212,26 @@ function nameOr(name: unknown, fallback: string) {
   if (name === undefined || name === null || name === '') return fallback;
   if (typeof name !== 'string') throw invalid('name', 'a string', name);
   return name.slice(0, MAX_NAME_CHARS);
+}
+
+/** Validate all editable fields before mutating the profile or saving any part of the edit. */
+function patchFor(p: Persona, { name, maxConcurrent, proxy, locale }: UpdatePersona) {
+  const patch: Partial<Persona> = {};
+  if (locale !== undefined) patch.prefs = { ...p.prefs, language: checkedLanguage(locale) };
+  if (name !== undefined) patch.name = nameOr(name, p.id);
+  if (maxConcurrent !== undefined) patch.maxConcurrent = capFor(p, maxConcurrent);
+  if (proxy !== undefined) patch.proxy = proxy && typeof proxy === 'object' ? proxy : null;
+  return patch;
+}
+
+/** Reject malformed guidance without putting private text into a validation error. */
+function checkedInstructions(text: unknown) {
+  if (typeof text !== 'string' || text.length > MAX_INSTRUCTION_CHARS)
+    throw new HttpError(
+      Status.BAD_REQUEST,
+      `Agent instructions must be text up to ${MAX_INSTRUCTION_CHARS} characters.`,
+    );
+  return text.trim();
 }
 
 /** A copy's creation options: the source's device choices under the source's rule, its proxy and cap. */
@@ -333,22 +359,28 @@ export class PersonaService {
     return p;
   }
 
-  /**
-   * What a persona may change after creation: its label, its concurrency cap,
-   * its proxy geo hint, and its language. Never seed or the rest of prefs, those
-   * are the device, and a device that changes under an existing cookie jar is the
-   * tell this whole model exists to avoid. The language is the exception: a site in the
-   * wrong language is worse than the re-check it may cause. Else clone for a new device.
-   */
-  update(apiKey: string, id: string, { name, maxConcurrent, proxy, locale }: UpdatePersona = {}) {
+  /** Only the language of an existing device may change alongside its ordinary settings. */
+  update(apiKey: string, id: string, changes: UpdatePersona = {}) {
     const p = this.get(apiKey, id);
     if (!p) return null;
-    if (locale !== undefined) p.prefs = { ...p.prefs, language: checkedLanguage(locale) };
-    if (name !== undefined) p.name = nameOr(name, p.id);
-    if (maxConcurrent !== undefined) p.maxConcurrent = capFor(p, maxConcurrent);
-    if (proxy !== undefined) p.proxy = proxy && typeof proxy === 'object' ? proxy : null;
+    Object.assign(p, patchFor(p, changes));
     this.store.touch(p.id);
     return p;
+  }
+
+  /** Private guidance belongs to this key and profile, never the device or public summary. */
+  instructions(apiKey: string, id: string) {
+    return this.deps.repository.instructions(this.deps.ownerOf(apiKey), id);
+  }
+
+  /** Confirm an edit containing guidance only once the entire change is durable. */
+  async edit(apiKey: string, id: string, body: ProfileEdit) {
+    if (body.agentInstructions === undefined) return { persona: this.update(apiKey, id, body) };
+    const p = this.get(apiKey, id);
+    if (!p) return { persona: null };
+    const agentInstructions = checkedInstructions(body.agentInstructions);
+    const persona = await this.store.saveSettings(p, patchFor(p, body), agentInstructions);
+    return { persona, agentInstructions };
   }
 
   /** Same device choices, a fresh seed: a new machine of the same kind. */
@@ -419,23 +451,12 @@ export class PersonaService {
     return availablePersona(this.list(apiKey), (id) => this.activeCount(id));
   }
 
-  /**
-   * The device fingerprint a persona runs as: its captured real device when it
-   * mirrors one, otherwise the profile its seed, prefs and proxy generate. The
-   * id and proxy are always the persona's own, so a device captured on one
-   * machine still carries this persona's id and proxy. Either way a new object, its language
-   * laid on top except for `legacyLanguage` (a browser before 1.0.341: identity.ts).
-   */
+  /** Return a fresh device with this persona's id, proxy and preferred language. */
   fingerprintFor(persona: FingerprintSource, { legacyLanguage = false } = {}) {
     return fingerprintOf(persona, legacyLanguage);
   }
 
-  /**
-   * The persona that mirrors one real browser profile. Its id is derived from
-   * the owner, source browser and profile, so re-importing the same profile
-   * finds the same persona instead of making a second one. The device is set
-   * once, on creation, and left immutable like the seed.
-   */
+  /** Re-importing the same owned profile keeps its original device and identity. */
   mirror(apiKey: string, { source, profile, name, device }: MirrorProfile) {
     const owner = this.deps.ownerOf(apiKey);
     const id = mirroredId(owner, source, profile);
@@ -449,11 +470,7 @@ export class PersonaService {
     return p;
   }
 
-  /**
-   * Take a concurrency slot. Refused past the cap rather than silently allowed:
-   * a single device running more sessions than a person plausibly could is a
-   * signal no amount of fingerprint work hides.
-   */
+  /** Enforce the persona's concurrency cap before recording its use. */
   acquire(persona: Persona, browserId: string) {
     this.slots.acquire(persona, browserId);
     persona.lastUsedAt = new Date().toISOString();

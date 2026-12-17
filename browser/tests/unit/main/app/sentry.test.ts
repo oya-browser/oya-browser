@@ -127,6 +127,45 @@ describe('handled local MCP outcomes', () => {
     assert.equal(event.environment, 'desktop');
   });
 
+  it('groups only verified viewport refusals at info and removes extra screenshot data', () => {
+    const sdk = fakeSdk();
+    startSentry(sdk, SETUP);
+    const shot = { ...call, tool: 'screenshot' };
+    reportMcpIssue({ ...shot, reason: 'viewport_mismatch' });
+    reportMcpIssue(shot);
+    reportMcpIssue({ ...shot, outcome: 'ok', reason: undefined });
+    assert.equal(sdk.captured.length, 2);
+    const event = sdk.inits[0].beforeSend({ ...sdk.captured[0], extra: { image: 'private' }, message: 'private' });
+    assert.deepEqual(event.fingerprint, ['local_mcp', 'tool', 'screenshot', 'viewport_mismatch']);
+    assert.equal(event.message, 'Local MCP · screenshot · Viewport exceeds capture area');
+    assert.equal(event.level, 'info');
+    assert.doesNotMatch(JSON.stringify(event), /private/);
+    assert.equal(sdk.captured[1].message, 'Local MCP · screenshot · Browser error');
+    assert.equal(sdk.captured[1].level, 'error');
+  });
+
+  for (const [tool, reason, title, level] of [
+    ['switch_tab', 'tab_not_found', 'Tab not found', 'info'],
+    ['switch_tab', 'tab_access_refused', 'Tab access refused', 'info'],
+    ['browser_native_click', 'native_input_unavailable', 'Native input unavailable', 'info'],
+    ['browser_native_click', 'partial_input', 'Input partially sent', 'error'],
+    ['browser_native_click', 'browser_error', 'Browser error', 'error'],
+  ] as const) {
+    it(`reports ${reason} once for ${tool} without private details or successful calls`, () => {
+      const sdk = fakeSdk();
+      startSentry(sdk, SETUP);
+      reportMcpIssue({ ...call, tool, reason });
+      reportMcpIssue({ ...call, tool, outcome: 'ok', reason: undefined });
+      assert.equal(sdk.captured.length, 1);
+      const dirty = { ...sdk.captured[0], extra: { dispatched: ['private'], tab_id: 'private' }, message: 'private' };
+      const event = sdk.inits[0].beforeSend(dirty);
+      assert.equal(event.message, `Local MCP · ${tool} · ${title}`);
+      assert.deepEqual(event.fingerprint, ['local_mcp', 'tool', tool, reason]);
+      assert.equal(event.level, level);
+      assert.doesNotMatch(JSON.stringify(event), /private|dispatched|tab_id/);
+    });
+  }
+
   it('separates expected failures and refused calls from operational failures', () => {
     const sdk = fakeSdk();
     startSentry(sdk, SETUP);

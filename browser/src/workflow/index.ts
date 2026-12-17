@@ -9,6 +9,7 @@
  */
 export {
   ACTIONS,
+  pauseMilliseconds,
   TARGETED,
   HIDDEN_TARGET_ACTIONS,
   visibleOnly,

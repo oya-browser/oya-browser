@@ -22,6 +22,8 @@ export const DRAFT = {
 
 /** Step timing, in milliseconds, and the default scroll distance in pixels. */
 export const STEP = {
+  /** Limit each deliberate delay independently of the locator timeout. */
+  MAX_PAUSE_MS: 10_000,
   MIN_TIMEOUT: 500,
   DEFAULT_TIMEOUT: 15000,
   MAX_TIMEOUT: 90000,

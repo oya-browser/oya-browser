@@ -19,6 +19,8 @@ import PersonaRow from './personas/persona-row';
 interface Props {
   /** Key the profiles belong to. */
   apiKey: string;
+  /** A project can renew its console credential while this drawer stays open. */
+  projectId?: string | null;
   /** Every connected browser. */
   browsers: BrowserRow[];
   /** Every profile. */
@@ -189,6 +191,7 @@ export default function PersonasTab(props: Props) {
       />
       <PersonaForm open={creating} onClose={() => setCreating(false)} apiKey={apiKey} onCreated={() => refresh()} />
       <PersonaDrawer
+        projectId={props.projectId}
         persona={open}
         onClose={() => onOpen(null)}
         apiKey={apiKey}

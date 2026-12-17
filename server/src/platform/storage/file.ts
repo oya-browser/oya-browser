@@ -58,25 +58,28 @@ export class FileConnection implements Connection {
 
   /** Inserts rows; with `update`, replaces a row whose key is already stored. */
   async upsert(table: string, rows: Row[], { update = false } = {}) {
-    const stored = this.rows(table);
+    const stored = [...this.rows(table)];
     for (const row of rows) this.put(table, stored, row, update);
-    this.save(table);
+    this.save(table, stored);
   }
 
   /** Sets `set` on the matching rows; answers how many changed. */
   async update(table: string, where: Where, set: Row) {
-    const hits = this.rows(table).filter((row) => matches(row, where));
-    for (const row of hits) Object.assign(row, set);
-    if (hits.length) this.save(table);
-    return hits.length;
+    let count = 0;
+    const rows = this.rows(table).map((row) => {
+      if (!matches(row, where)) return row;
+      count++;
+      return { ...row, ...set };
+    });
+    if (count) this.save(table, rows);
+    return count;
   }
 
   /** Deletes the matching rows; answers how many went. */
   async delete(table: string, where: Where) {
     const rows = this.rows(table);
     const kept = rows.filter((row) => !matches(row, where));
-    this.tables.set(table, kept);
-    if (kept.length !== rows.length) this.save(table);
+    if (kept.length !== rows.length) this.save(table, kept);
     return rows.length - kept.length;
   }
 
@@ -111,12 +114,13 @@ export class FileConnection implements Connection {
     return this.tables.get(table);
   }
 
-  /** Writes a table whole, through a temporary file so a crash never leaves half of it. */
-  private save(table: string) {
+  /** Publish a replacement in memory only after the atomic rename has succeeded. */
+  private save(table: string, rows: Row[]) {
     mkdirSync(this.dir, { recursive: true, mode: PRIVATE_DIR_MODE });
     const temporary = `${this.path(table)}.tmp`;
-    writeFileSync(temporary, JSON.stringify(this.tables.get(table), null, FILE_INDENT), { mode: PRIVATE_FILE_MODE });
+    writeFileSync(temporary, JSON.stringify(rows, null, FILE_INDENT), { mode: PRIVATE_FILE_MODE });
     renameSync(temporary, this.path(table));
+    this.tables.set(table, rows);
   }
 
   /** Where a table's file is. */

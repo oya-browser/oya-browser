@@ -4,6 +4,7 @@
  */
 'use client';
 
+import { MAX_PAUSE_MS } from '../constants';
 import { DIRECTIONS, EDITOR_TEXT, STEP_FIELDS, type StepField } from './editor-text';
 import { canConfirm, type StepPanel as Panel } from './use-step-panel';
 import type { Step } from './definition';
@@ -43,6 +44,18 @@ function FieldInput({
           </option>
         ))}
       </select>
+    );
+  if (field === 'ms')
+    return (
+      <input
+        {...common}
+        type="number"
+        min={1}
+        max={MAX_PAUSE_MS}
+        aria-invalid={!canConfirm(p.draft)}
+        aria-describedby="pause-error"
+        onChange={(e) => p.setField(field, e.target.value)}
+      />
     );
   const type = field === 'amount' ? 'number' : 'text';
   return <input {...common} type={type} onChange={(e) => p.setField(field, e.target.value)} />;
@@ -108,7 +121,12 @@ export default function StepPanel({ p, step, index }: Props) {
           <FieldInput p={p} field={f} first={i === 0} />
         </div>
       ))}
-      <RecordedElement el={step.el} />
+      {p.draft.ms !== undefined && !canConfirm(p.draft) && (
+        <p role="alert" className="text-sm text-red" id="pause-error">
+          Step {index + 1} needs a whole number from 1 to {MAX_PAUSE_MS} ms.
+        </p>
+      )}
+      {step.action !== 'pause' && <RecordedElement el={step.el} />}
       <Actions p={p} />
     </aside>
   );

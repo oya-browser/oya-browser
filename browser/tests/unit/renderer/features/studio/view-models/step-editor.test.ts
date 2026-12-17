@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { studioApp } from '../studio-app.ts';
-import { studioMode } from '../../../../../../src/renderer/features/studio/model/studio-model.ts';
+import { isDisabled, studioMode } from '../../../../../../src/renderer/features/studio/model/studio-model.ts';
 import {
   editorTitle,
   framesText,
@@ -20,6 +20,26 @@ import type { Step } from '../../../../../../src/renderer/features/studio/model/
 const stepOf = (vm: any, id: string): Step => vm.state.snapshot!.draft.steps.find((s) => s.id === id)!;
 
 describe('StepEditor', () => {
+  it('keeps Save and Test off during an invalid pause edit until corrected or cancelled', async () => {
+    const { vm, fake } = await studioApp({ steps: [{ id: 'a', action: 'pause', ms: 500 }] });
+    vm.typeField('name', 'periods');
+    const disabled = () => ['record-save', 'record-validate'].map((id) => isDisabled(vm.state, id));
+    assert.deepEqual(disabled(), [false, false]);
+    vm.editor.checkDuration('a', '1.5');
+    assert.deepEqual(disabled(), [true, true]);
+    await vm.actions.validate();
+    assert.equal(
+      fake.called('workspace').some(([cmd]) => cmd.type === 'validate'),
+      false,
+    );
+    vm.editor.checkDuration('a', '650');
+    assert.deepEqual(disabled(), [false, false]);
+    vm.editor.checkDuration('a', '');
+    assert.deepEqual(disabled(), [true, true]);
+    vm.editor.checkDuration('a');
+    assert.deepEqual(disabled(), [false, false]);
+  });
+
   it('renumbers its heading when the step moves', async () => {
     const { vm } = await studioApp();
     vm.select('b');

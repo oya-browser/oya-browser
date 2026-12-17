@@ -3,6 +3,9 @@
  */
 import type { AttentionReason, RunStatus } from './types';
 
+/** Largest delay the server accepts for an explicit timed pause. */
+export const MAX_PAUSE_MS = 10_000;
+
 /** How often the playbook list refreshes. */
 export const PLAYBOOKS_POLL_MS = 15_000;
 /** How often a running recording's steps are fetched. */

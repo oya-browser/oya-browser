@@ -148,6 +148,16 @@ describe('StudioActions', () => {
     assert.equal(vm.state.messages['record-result'].text, 'Too many steps');
   });
 
+  it('adds a half-second pause after the selected step and saves duration edits as numbers', async () => {
+    const { vm, ws } = await studioApp();
+    vm.select('a');
+    await vm.actions.addStep('pause');
+    const added = ws.draft.steps[1];
+    assert.deepEqual([added.action, added.ms, added.candidates], ['pause', 500, []]);
+    await vm.editor.patch(added.id, { ms: 750 });
+    assert.equal(ws.draft.steps[1].ms, 750);
+  });
+
   it('selects a step just added after the selected one', async () => {
     const { vm, ws } = await studioApp();
     vm.select('a');

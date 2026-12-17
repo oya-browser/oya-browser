@@ -11,7 +11,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AppServices } from '../app/services.ts';
-import { measure } from './measurement.ts';
+import { measure, type LocalReason } from './measurement.ts';
 import type { McpActivity } from './usage.ts';
 import { answer } from './protocol.ts';
 import { inLane } from '../control/agent-tab.ts';
@@ -159,7 +159,7 @@ export class LocalMcp {
   /** Resolve exactly once for normal, refused, timed-out and thrown tool results. */
   private async measured(session: string, message: unknown) {
     const finish = measure(this.deps.localReporting?.activity, session, message);
-    let marks: [McpActivity['outcome']?, LocalResult['waitReason']?] = [];
+    let marks: [McpActivity['outcome']?, LocalReason?] = [];
     const mark: Marker = (...args) => (marks = args);
     const task = answer(message, (action, params) => this.run(session, action, params, mark));
     const done = (result: object | null) => finish?.(result, ...marks);
@@ -237,7 +237,7 @@ function parse(body: string): unknown {
 }
 
 /** Record an early refusal or deadline without inspecting command data. */
-type Marker = (outcome: McpActivity['outcome'], wait?: LocalResult['waitReason']) => void;
+type Marker = (outcome: McpActivity['outcome'], reason?: LocalReason) => void;
 
 /** Clear the deadline once the caller has its answer. The underlying command retains control until settled. */
 async function withTimeout(work: Promise<LocalResult>, mark: Marker): Promise<LocalResult> {
@@ -253,6 +253,7 @@ async function withTimeout(work: Promise<LocalResult>, mark: Marker): Promise<Lo
 /** A command completing after the deadline never replaces the observed result. */
 function marked(result: LocalResult, late: LocalResult, mark: Marker) {
   if (result === late) mark('timeout');
-  else if (!result.ok && result.waitReason) mark('error', result.waitReason);
+  const reason = result.waitReason ?? result.captureReason ?? result.tabReason;
+  if (result !== late && !result.ok && reason) mark('error', reason);
   return result;
 }

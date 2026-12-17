@@ -5,7 +5,7 @@
  */
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { capturePage } from '../../../../src/main/native/page.ts';
+import { capturePage, ViewportMismatchError } from '../../../../src/main/native/page.ts';
 import {
   CAPTURE_VIZ_TRIES,
   CAPTURE_VIZ_BACKOFF_MS,
@@ -82,7 +82,11 @@ it('a native surface smaller than the requested viewport returns an error instea
     },
   };
   const view: any = { webContents: { isDestroyed: () => false, capturePage: async () => image } };
-  await assert.rejects(capturePage(view, undefined, { width: 1280, height: 812 }), /does not fit/);
+  await assert.rejects(capturePage(view, undefined, { width: 1280, height: 812 }), (err) => {
+    assert.ok(err instanceof ViewportMismatchError);
+    assert.match(err.message, /does not fit.*smaller viewport/);
+    return true;
+  });
 });
 
 it('a suspended compositor times out and never encodes its late result', async (t) => {

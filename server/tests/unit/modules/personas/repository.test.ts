@@ -39,6 +39,28 @@ describe('PersonaTable', () => {
     await getConnection().delete('personas', {});
   });
 
+  it('seals guidance by owner and id and preserves newer edits during a stale autosave', async () => {
+    const table = new PersonaTable(LEGACY);
+    const p = persona('first');
+    await table.saveAll([p, persona('second')]);
+    assert.ok(await table.saveSettings(p, { name: 'edited' }, 'private text'));
+    const [row] = await getConnection().select('personas', { id: p.id });
+    assert.equal(row.name, 'edited');
+    assert.doesNotMatch(row.agent_instructions, /private text/);
+    assert.equal(await table.instructions('someone else', p.id), '');
+    assert.equal(await table.saveSettings({ ...p, owner: 'other' }, {}, 'replace'), false);
+    await table.saveAll([p]);
+    const reloaded = new PersonaTable(LEGACY);
+    assert.equal(await reloaded.instructions(p.owner, p.id), 'private text');
+    assert.doesNotMatch(JSON.stringify(await reloaded.loadAll()), /agent_instructions|private text/);
+    await getConnection().update('personas', { id: 'second' }, { agent_instructions: row.agent_instructions });
+    await assert.rejects(reloaded.instructions(p.owner, 'second'));
+    await table.saveSettings(p, {}, '');
+    assert.equal(await reloaded.instructions(p.owner, p.id), '');
+    await table.remove([p.id]);
+    assert.equal(await table.saveSettings(p, {}, 'late'), false);
+  });
+
   it('reads an empty table as no personas', async () => {
     assert.deepEqual(await new PersonaTable(LEGACY).loadAll(), []);
   });

@@ -6,7 +6,7 @@ import * as workflow from '../../../../browser/src/workflow/index.ts';
 
 import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
-import { MAX_LEN, MAX_SCROLL_AMOUNT, MAX_STEPS } from './constants.ts';
+import { MAX_LEN, MAX_SCROLL_AMOUNT, MAX_STEPS, NAVIGATE_TIMEOUT_MS } from './constants.ts';
 
 /** Actions a recording may contain, the same set the agent records, minus what cannot replay. */
 const RECORDABLE = new Set(['navigate', 'click', 'type', 'select_option', 'upload_file', 'press_key', 'scroll']);
@@ -56,11 +56,23 @@ const str = (v) => (typeof v === 'string' ? v.slice(0, MAX_LEN) : typeof v === '
  */
 export function sanitizeSteps(steps) {
   checkShape(steps);
+  checkPauses(steps);
   const out = [];
   for (const step of steps.map(cleanStep)) if (step) append(out, step);
   if (!out.some((s) => s.action !== 'navigate'))
     throw new HttpError(Status.BAD_REQUEST, 'Nothing to save: the recording has no actions.');
   return out;
+}
+
+/** Check every delay before saving or running a classic definition, even on optional steps. */
+export function checkPauses(steps: unknown[]) {
+  try {
+    steps.forEach((step: any, index) => {
+      if (step?.action === 'pause') workflow.pauseMilliseconds(step.ms, index);
+    });
+  } catch (error) {
+    throw new HttpError(Status.BAD_REQUEST, error.message);
+  }
 }
 
 /** Refuses anything that is not an array of at most MAX_STEPS. */
@@ -71,12 +83,24 @@ function checkShape(steps) {
 
 /** One recorded step with only known fields, or null when it cannot replay. */
 function cleanStep(raw) {
+  if (raw?.action === 'pause') return { action: 'pause', ms: raw.ms };
+  if (raw?.action === 'wait') return visibilityStep(raw);
   if (!raw || !RECORDABLE.has(raw.action)) return null;
   const step: any = { action: raw.action };
   if (raw.start) step.start = true;
   copyFields(step, raw);
   if (raw.amount !== undefined) step.amount = Math.min(Math.abs(Number(raw.amount)) || 0, MAX_SCROLL_AMOUNT);
   return withEl(step, raw.el);
+}
+
+/** A classic wait keeps its selector and optional time limit, never a fixed duration. */
+function visibilityStep({ selector, timeout }) {
+  if (typeof selector !== 'string' || !selector.trim() || selector.length > MAX_LEN)
+    throw new HttpError(Status.BAD_REQUEST, 'A wait step needs a selector.');
+  if (timeout === undefined) return { action: 'wait', selector };
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > NAVIGATE_TIMEOUT_MS)
+    throw new HttpError(Status.BAD_REQUEST, `Wait timeout must be a whole number from 1 to ${NAVIGATE_TIMEOUT_MS} ms.`);
+  return { action: 'wait', selector, timeout };
 }
 
 /** Copies the known step fields that hold a string or number. */

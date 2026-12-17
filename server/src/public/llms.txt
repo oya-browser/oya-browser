@@ -57,12 +57,12 @@ Cookies and personas are scoped to the API key; browsers sharing a persona share
 - [Complete docs in one file](https://oyabrowser.com/llms-full.txt): full SDK, CLI, playbooks, MCP, personas, self-hosting and API reference
 - [All docs (Markdown)](https://oyabrowser.com/docs.md): also served from https://oyabrowser.com/docs with `Accept: text/markdown`
 - [Get started](https://oyabrowser.com/docs/getting-started.md): quickstart, API keys, desktop sign-in
-- [Playbooks](https://oyabrowser.com/docs/playbooks.md): record once as Playwright code, replay with no model, step repair
+- [Playbooks](https://oyabrowser.com/docs/playbooks.md): Playwright replay, JSON exports, timed pause, step repair
 - [SDK](https://oyabrowser.com/docs/sdk.md): TypeScript and Python SDK reference
 - [CLI](https://oyabrowser.com/docs/cli.md): terminal commands and automation
 - [MCP setup](https://oyabrowser.com/docs/mcp.md): Claude Code, Cursor, Codex, Claude Desktop and OAuth connectors
 - [MCP tools](https://oyabrowser.com/docs/mcp-tools.md): every tool and parameter
-- [Identity](https://oyabrowser.com/docs/identity.md): personas, CAPTCHA solving and sealed MFA
+- [Identity](https://oyabrowser.com/docs/identity.md): personas, agent instructions, CAPTCHA and sealed MFA
 - [Stealth and anonymity](https://oyabrowser.com/docs/anonymity.md): fingerprints, proxies and benchmarks
 - [Self-hosting](https://oyabrowser.com/docs/self-hosting.md): Docker, Kubernetes, ECS and GKE in your own network
 - [Control plane](https://oyabrowser.com/docs/control-plane.md): routing across Oya Cloud, Browserbase, Steel, Anchor and Browser Use

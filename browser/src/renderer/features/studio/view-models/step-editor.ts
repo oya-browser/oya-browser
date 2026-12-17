@@ -5,6 +5,7 @@
  * depends on the step reads it as it is when its command's turn comes, never
  * a copy from the last draw, so two quick edits both land.
  */
+import { pauseError } from '../../../../workflow/timing.ts';
 import { SAY } from '../model/constants.ts';
 import { firstTarget, parseFrames, sameTarget } from '../model/step-format.ts';
 import type { StudioViewModel } from './studio-view-model.ts';
@@ -26,6 +27,12 @@ export class StepEditor {
   /** The step with `id` as it is now. */
   private current(id: string): Step | undefined {
     return this.studio.workspace?.draft.steps.find((s) => s.id === id);
+  }
+
+  /** Report a bad draft before it can be committed, so Save and Test do not use the previous value. */
+  checkDuration(id: string, text?: string): void {
+    if (text !== undefined && pauseError(Number(text))) this.studio.mark({ invalidPause: id });
+    else if (this.studio.state.invalidPause === id) this.studio.mark({ invalidPause: undefined });
   }
 
   /** Changes fields of step `id`. */

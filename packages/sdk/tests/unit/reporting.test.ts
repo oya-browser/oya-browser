@@ -66,10 +66,23 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   const event = { kind: 'tool', tool: 'wait_for', duration_ms: 0, outcome: 'error' } as const;
   const valid = (fields: object) => validActivity({ ...base, events: [event, { ...event, ...fields }] });
   for (const reason of ['wait_expired', 'invalid_input', 'unknown', 'browser_error']) assert.ok(valid({ reason }));
+  assert.ok(valid({ tool: 'screenshot', reason: 'viewport_mismatch' }));
+  for (const [tool, reasons] of [
+    ['switch_tab', ['tab_not_found', 'tab_access_refused']],
+    ['browser_native_click', ['native_input_unavailable', 'partial_input']],
+  ] as const) {
+    for (const reason of reasons) {
+      assert.ok(valid({ tool, reason }));
+      assert.equal(valid({ reason }), false);
+      for (const outcome of ['refused', 'timeout', 'ok']) assert.equal(valid({ tool, reason, outcome }), false);
+    }
+  }
   assert.ok(valid({ outcome: 'timeout', reason: 'command_timeout' }));
   assert.ok(valid({ outcome: 'refused', reason: 'control_refused' }));
   for (const fields of [
     { reason: 'raw secret' },
+    { reason: 'viewport_mismatch' },
+    { tool: 'screenshot', reason: 'viewport_mismatch', outcome: 'ok' },
     { reason: 'wait_expired', tool: 'click' },
     { reason: 'command_timeout' },
     { reason: 'control_refused' },

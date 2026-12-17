@@ -3,6 +3,7 @@
  * a scripted driver, an LLM endpoint answered from a script through a stubbed
  * fetch, and a way to call an Express router without opening a socket.
  */
+import { EventEmitter } from 'node:events';
 import { mock } from 'node:test';
 import { connectBrowser, disconnectBrowser } from './fakes.ts';
 import { settleResult } from '../../../src/modules/browsers/connection/commands.ts';
@@ -117,6 +118,8 @@ export type RouteRequest = {
   body?: any;
   /** Extra headers. */
   headers?: Record<string, string>;
+  /** Simulate a client disconnect while a long response is still open. */
+  responseEvents?: EventEmitter;
   /** Extra request fields (ip, rawBody, secure…). */
   extra?: Record<string, any>;
 };
@@ -145,12 +148,15 @@ const errorBody = (err) => ({ error: err.message, ...(err.code ? { code: err.cod
  * resolves with what it answered. An error passed to `next` (or thrown by an
  * async handler) resolves as its status and message, the way app/api.ts answers it.
  */
-export function callRoute(router, { method = 'GET', url, key, body, headers = {}, extra = {} }: RouteRequest) {
+export function callRoute(
+  router,
+  { method = 'GET', url, key, body, headers = {}, extra = {}, responseEvents = new EventEmitter() }: RouteRequest,
+) {
   return new Promise<RouteResponse>((resolve) => {
     const out: RouteResponse = { status: 200, body: undefined, headers: {}, cookies: {}, cleared: [] };
     let chunks = '';
     const done = (b) => resolve({ ...out, body: b });
-    const res: any = {
+    const res: any = Object.assign(responseEvents, {
       status: (s) => ((out.status = s), res),
       set: (k, v) => ((out.headers[k] = v), res),
       type: (t) => ((out.headers['Content-Type'] = t), res),
@@ -163,7 +169,7 @@ export function callRoute(router, { method = 'GET', url, key, body, headers = {}
       writeHead: (s, h) => ((out.status = s), Object.assign(out.headers, h), res),
       write: (c) => ((chunks += c), true),
       end: (c = '') => done(JSON.parse(chunks + c)),
-    };
+    });
     const [path, search = ''] = url.split('?');
     const req: any = {
       method,

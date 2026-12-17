@@ -74,6 +74,8 @@ export interface Dialect {
   select(locator: string, option: string): string[];
   upload(file: string): string[];
   press(key: string): string[];
+  /** A literal delay independent of the next locator’s visibility. */
+  pause(ms: number): string[];
   waitFor(selector: string, timeout?: number): string[];
   scrollTo(edge: 'top' | 'bottom'): string[];
   wheel(pixels: number): string[];
@@ -254,6 +256,7 @@ const LINES: Record<string, LinesFor> = {
   // The handler the module installs already answered it; without this the recorded
   // step would read as unknown and the code would carry a stray comment.
   handle_dialog: (d) => d.comment('dialog answered by the handler above'),
+  pause: (d, step) => d.pause(workflow.pauseMilliseconds(step.ms)),
   wait: (d, step) => d.waitFor(String(step.selector), step.timeout ? Number(step.timeout) : undefined),
   scroll: scrollLines,
   hover: (d, step) => d.hover(locator(d, step)),

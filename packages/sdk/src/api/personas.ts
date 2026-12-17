@@ -44,7 +44,7 @@ const identityCalls = (http: HttpRef) => ({
    */
   create: async (options: PersonaCreate = {}): Promise<PersonaInfo> =>
     http().request<PersonaInfo>('POST', '/api/personas', options),
-  /** Name, concurrency cap and proxy hint. Never the device, clone for that. */
+  /** Change profile settings, including the guidance Oya adds to this profile’s agent prompts. */
   update: async (id: string, changes: PersonaUpdate): Promise<PersonaInfo> =>
     http().request<PersonaInfo>('PUT', `/api/personas/${segment(id)}`, changes),
   /** A new persona of the same kind of device: same choices, fresh identity, empty jar. */

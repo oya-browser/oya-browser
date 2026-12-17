@@ -163,6 +163,51 @@ await run(page, { memberId: "W5512-0042" }, oya);`}</CodeBlock>
   );
 }
 
+/** Examples sit with file transfer so editors and imported JSON share the same step vocabulary. */
+function TimedPause() {
+  return (
+    <>
+      <h4 className="mt-6 mb-2 text-base font-medium">Pause for an animation</h4>
+      <p className="mb-3">
+        An option can be visible while its dialog is still sliding into place. In Studio, choose Add step → Timed pause
+        after the visibility check and before the click. The default is 500 ms. In the dashboard, select the pause in
+        Visual to change Duration (ms). Use a whole number from 1 to 10,000.
+      </p>
+      <p className="mb-3">
+        A <InlineCode>wait</InlineCode> can finish as soon as the element appears. Its timeout limits how long to look.
+        A <InlineCode>pause</InlineCode> waits the full duration at either replay speed. Match the duration to the
+        animation. Oya still checks for movement before clicking.
+      </p>
+      <p className="mb-3">
+        In an <InlineCode>oya-playbook</InlineCode> version 1 export, edit <InlineCode>playbook.steps</InlineCode>. In
+        the JSON editor, edit <InlineCode>steps</InlineCode> directly. These examples assume the dialog has just opened.
+        Keep your recorded selectors and insert only the pause.
+      </p>
+      <CodeBlock label="Classic · exported JSON">{`{
+  "format": "oya-playbook",
+  "version": 1,
+  "playbook": {
+    "name": "pick-period",
+    "steps": [
+      { "action": "wait", "selector": "#option" },
+      { "action": "pause", "ms": 500 },
+      { "action": "click", "el": { "domId": "option" } }
+    ]
+  }
+}`}</CodeBlock>
+      <CodeBlock label="Studio workflow · JSON editor">{`{
+  "schemaVersion": 2,
+  "steps": [
+    { "action": "assert_visible", "candidates": [{ "kind": "css", "value": "#option" }] },
+    { "action": "pause", "ms": 500 },
+    { "action": "click", "candidates": [{ "kind": "css", "value": "#option" }] }
+  ]
+}`}</CodeBlock>
+      <p>Classic playbooks generate JavaScript and Python. Studio workflows generate JavaScript only.</p>
+    </>
+  );
+}
+
 /** Moving playbooks between environments. */
 function ExportImport() {
   return (
@@ -211,6 +256,7 @@ export function PlaybooksDocs() {
       <Healing />
       <PlaywrightCode />
       <ExportImport />
+      <TimedPause />
       <BackgroundRuns />
     </>
   );

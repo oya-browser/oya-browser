@@ -39,6 +39,7 @@ class Worker(BaseHTTPRequestHandler):
 
 
 ctx = ssl.create_default_context(cafile="/certs/first.crt")
+ctx.minimum_version = ssl.TLSVersion.TLSv1_2
 ctx.load_verify_locations("/certs/next.crt")
 ctx.hostname_checks_common_name = True
 

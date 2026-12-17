@@ -28,7 +28,7 @@ export function layout() {
   requireOK(installed.length === 1, 'Expected one Docker layout. Check .env and deployments/docker/.env.');
   const selected = installed[0];
   const dir = join(process.cwd(), selected.dir);
-  return { ...selected, dir, config: join(dir, selected.manifest), env: join(dir, '.env') };
+  return { ...selected, cwd: selected.dir, dir, config: join(dir, selected.manifest), env: join(dir, '.env') };
 }
 
 /** Parse only generated assignment lines. The updater never evaluates .env as shell. */
@@ -77,10 +77,10 @@ function settings(stack) {
   return text;
 }
 
-/** Explicit ownership prevents Compose discovery from selecting a parent or override file. */
+/** Resolve fixed arguments in the selected layout. Absolute checkout paths are only for ownership and file I/O. */
 function compose(stack, args, error = CHECK, options = {}) {
-  const common = ['compose', '--project-directory', stack.dir, '-f', stack.config, '--env-file', stack.env];
-  return command('docker', [...common, ...args], error, options);
+  const common = ['compose', '--project-directory', '.', '-f', stack.manifest, '--env-file', '.env'];
+  return command('docker', [...common, ...args], error, { ...options, cwd: stack.cwd });
 }
 
 /** Inspect only ownership labels, not the environment which holds credentials. */
@@ -92,11 +92,17 @@ async function owned(stack, id) {
   requireOK(result.trim() === expected, 'Compose ownership mismatch. Use the checkout that owns this stack.');
 }
 
-/** A failed recreation may leave the original service stopped or absent. Only its pending retry may resume. */
-export async function inspect(stack, pending = false) {
+/** Include the optional settings in every comparison so a build cannot silently pick up unrelated edits. */
+function readSettings(stack) {
   const env = settings(stack);
   const optional = join(stack.dir, 'oya.env');
   const extra = stack.service === 'control-plane' && existsSync(optional) ? file(optional) : null;
+  return { env, extra };
+}
+
+/** A failed recreation may leave the original service stopped or absent. Only its pending retry may resume. */
+export async function inspect(stack, pending = false) {
+  const { env, extra } = readSettings(stack);
   const id = (await compose(stack, ['ps', '--all', '--quiet', stack.service])).trim();
   if (pending && !id) {
     if (stack.service === 'control-plane') await sourceBuild(value(env, 'OYA_IMAGE'));
@@ -156,6 +162,11 @@ async function verifyService(stack, previous) {
     current.id === previous.id && current.tag === previous.tag,
     'The running service changed during the update. Check the deployment and retry.',
   );
+  verifySettings(current, previous);
+}
+
+/** A Docker inspection can take long enough for the operator to edit the settings again. */
+function verifySettings(current, previous) {
   requireOK(
     current.env === previous.env && current.extra === previous.extra,
     'Settings changed during the build. Review them and retry.',
@@ -175,6 +186,7 @@ export async function deploy(stack, release, previous) {
     });
   else image = await buildPostgres(release.slot);
   await verifyService(stack, previous);
+  verifySettings(readSettings(stack), previous);
   if (image) save(stack.env, env.replace(/^OYA_IMAGE=[^\r\n]*/m, 'OYA_IMAGE=' + image));
   console.log('Restarting ' + stack.service);
   await compose(

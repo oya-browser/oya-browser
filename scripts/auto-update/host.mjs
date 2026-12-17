@@ -1,7 +1,7 @@
 /** Bounded host commands, safe diagnostics and durable state, independent of the running server. */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs';
 import { join } from 'node:path';
 import { DIRECTORY, OUTPUT_LIMIT, PRIVATE, PROBE_MS, STOP_MS } from './constants.mjs';
 
@@ -66,8 +66,10 @@ function environment() {
 }
 
 /** Never pass an argument through a shell or inherit arbitrary credential and project overrides. */
-export async function command(bin, args, error, { timeout = PROBE_MS, input, quiet = false, emptyCron = false } = {}) {
+export async function command(bin, args, error, options = {}) {
+  const { cwd, timeout = PROBE_MS, input, quiet = false, emptyCron = false } = options;
   const child = spawn(bin, args, {
+    cwd,
     env: environment(),
     detached: true,
     stdio: ['pipe', quiet ? 'ignore' : 'pipe', emptyCron ? 'pipe' : 'ignore'],
@@ -107,32 +109,61 @@ export async function command(bin, args, error, { timeout = PROBE_MS, input, qui
   return text;
 }
 
-/** Refuse to follow symlinks when reading settings or state. */
+const REGULAR_FILE = 'Expected a regular file. Check the deployment and update state paths.';
+
+/** Reject links at open time and avoid waiting for a writer if the path is a pipe. */
+function openFile(path) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  requireOK(O_NOFOLLOW, REGULAR_FILE);
+  try {
+    return fs.openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  } catch (error) {
+    requireOK(error.code !== 'ELOOP', REGULAR_FILE);
+    throw error;
+  }
+}
+
+/** A restore or edit while reading must not become the basis of the next settings or state write. */
+function verifyEntry(path, before) {
+  const now = fs.lstatSync(path, { bigint: true });
+  requireOK(now.isFile() && before.dev === now.dev && before.ino === now.ino, REGULAR_FILE);
+  requireOK(before.size === now.size && before.mtimeNs === now.mtimeNs, REGULAR_FILE);
+}
+
+/** Read the same regular file we validated and reject a stale snapshot. */
 export function file(path) {
-  requireOK(lstatSync(path).isFile(), 'Expected a regular file. Check the deployment and update state paths.');
-  return readFileSync(path, 'utf8');
+  const descriptor = openFile(path);
+  try {
+    const before = fs.fstatSync(descriptor, { bigint: true });
+    requireOK(before.isFile(), REGULAR_FILE);
+    const data = fs.readFileSync(descriptor, 'utf8');
+    verifyEntry(path, before);
+    return data;
+  } finally {
+    fs.closeSync(descriptor);
+  }
 }
 
 /** Replace settings or state in one rename, never via a shared temporary directory. */
 export function save(path, value) {
   const tmp = path + '.' + randomUUID();
   try {
-    writeFileSync(tmp, value, { flag: 'wx', mode: PRIVATE });
-    renameSync(tmp, path);
+    fs.writeFileSync(tmp, value, { flag: 'wx', mode: PRIVATE });
+    fs.renameSync(tmp, path);
   } finally {
-    rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
 }
 
 /** A normal clone owns its scheduler state. Linked worktrees share too much state to update independently. */
 export function storage() {
   requireOK(
-    existsSync('.git') && lstatSync('.git').isDirectory(),
+    fs.existsSync('.git') && fs.lstatSync('.git').isDirectory(),
     'Run from an Oya checkout with its own .git directory.',
   );
   const path = join('.git', 'oya-auto');
-  if (!existsSync(path)) mkdirSync(path, { mode: DIRECTORY });
-  requireOK(lstatSync(path).isDirectory(), 'Check the .git/oya-auto directory.');
+  if (!fs.existsSync(path)) fs.mkdirSync(path, { mode: DIRECTORY });
+  requireOK(fs.lstatSync(path).isDirectory(), 'Check the .git/oya-auto directory.');
   return path;
 }
 
@@ -140,7 +171,7 @@ export function storage() {
 export async function exclusive(task) {
   const lock = '.git/oya-update.lock';
   try {
-    mkdirSync(lock, { mode: DIRECTORY });
+    fs.mkdirSync(lock, { mode: DIRECTORY });
   } catch (e) {
     requireOK(e.code !== 'EEXIST', 'Update already running. Check the updater before retrying.');
     throw e;
@@ -148,6 +179,6 @@ export async function exclusive(task) {
   try {
     return await task();
   } finally {
-    rmdirSync(lock);
+    fs.rmdirSync(lock);
   }
 }

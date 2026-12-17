@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { vaultFixture } from '../../support/login-vault.ts';
 import { randomUUID } from 'node:crypto';
 import { LoginStore } from '../../../../src/main/personal-logins/store.ts';
+import { MAX_FILE_BYTES } from '../../../../src/main/personal-logins/constants.ts';
 import { upsert } from '../../../../src/main/personal-logins/entries.ts';
 
 const owner = { account: randomUUID(), partition: randomUUID() };
@@ -78,6 +79,98 @@ test('damaged ciphertext is never replaced even by a fresh writer', (t) => {
   assert.throws(() => store.read(owner));
   assert.throws(() => store.write(owner, '', []));
   assert.ok(fs.readFileSync(file).equals(bytes));
+});
+
+test('a vault link is neither read nor replaced, even if its target is missing', (t) => {
+  const { store, files } = vaultFixture(t);
+  const first = store.write(owner, '', rows);
+  const [file] = files();
+  const target = file + '.original';
+  fs.renameSync(file, target);
+  fs.symlinkSync(target, file);
+  assert.throws(() => store.read(owner), /storage/);
+  assert.throws(() => store.write(owner, first.revision, []), /storage/);
+  fs.unlinkSync(target);
+  assert.throws(() => store.write(owner, '', []), /storage/);
+  assert.ok(fs.lstatSync(file).isSymbolicLink());
+});
+
+test('a nonregular vault never becomes a new empty login list', (t) => {
+  const { store, files } = vaultFixture(t);
+  store.write(owner, '', rows);
+  const [file] = files();
+  fs.unlinkSync(file);
+  fs.mkdirSync(file);
+  assert.throws(() => store.write(owner, '', []), /storage/);
+  assert.ok(fs.statSync(file).isDirectory());
+});
+
+test('an oversized vault is refused before reading its contents', (t) => {
+  const { store, files } = vaultFixture(t);
+  store.write(owner, '', rows);
+  fs.truncateSync(files()[0], MAX_FILE_BYTES + 1);
+  const read = t.mock.method(fs, 'readSync');
+  assert.throws(() => store.read(owner), /storage/);
+  assert.equal(read.mock.callCount(), 0);
+});
+
+test('growth during a bounded read blocks replacement and a restored vault can be retried', (t) => {
+  const { store, files } = vaultFixture(t);
+  const first = store.write(owner, '', rows);
+  const [file] = files();
+  const size = fs.statSync(file).size;
+  const read = fs.readSync;
+  t.mock.method(
+    fs,
+    'readSync',
+    (fd: number, buffer: Buffer) => {
+      assert.equal(buffer.length, size);
+      fs.appendFileSync(file, 'x');
+      return read(fd, buffer);
+    },
+    { times: 1 },
+  );
+  assert.throws(() => store.write(owner, first.revision, []), /storage/);
+  assert.equal(fs.statSync(file).size, size + 1);
+  fs.truncateSync(file, size);
+  store.write(owner, first.revision, []);
+  assert.deepEqual(store.read(owner).rows, []);
+});
+
+test('a restore during a save survives the stale writer and permits a fresh retry', (t) => {
+  const { store, files } = vaultFixture(t);
+  const first = store.write(owner, '', []);
+  const [file] = files();
+  const original = fs.readFileSync(file);
+  const restored = store.write(owner, first.revision, rows);
+  const backup = file + '.backup';
+  fs.renameSync(file, backup);
+  fs.writeFileSync(file, original);
+  const read = fs.readSync;
+  t.mock.method(
+    fs,
+    'readSync',
+    (fd: number, buffer: Buffer) => {
+      const length = read(fd, buffer);
+      fs.renameSync(backup, file);
+      return length;
+    },
+    { times: 1 },
+  );
+  assert.throws(() => store.write(owner, first.revision, []), /storage/);
+  assert.deepEqual(store.read(owner), restored);
+  store.write(owner, restored.revision, []);
+  assert.deepEqual(store.read(owner).rows, []);
+});
+
+test('a short read closes the descriptor without accepting a partial vault', (t) => {
+  const { store } = vaultFixture(t);
+  const first = store.write(owner, '', rows);
+  const close = t.mock.method(fs, 'closeSync');
+  t.mock.method(fs, 'readSync', () => 0, { times: 1 });
+  assert.throws(() => store.read(owner), /storage/);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(store.read(owner).revision, first.revision);
 });
 
 test('renaming a file cannot move a login across accounts or profiles', (t) => {

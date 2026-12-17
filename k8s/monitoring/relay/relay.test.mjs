@@ -22,9 +22,8 @@ test('open and recovery use only trusted fields', () => {
   assert.match(render({}), /^ALERT · Hosted browser API unavailable/);
   assert.match(render({ state: 'closed' }), /^RECOVERED/);
   assert.doesNotMatch(render({}), /secret|evil|sample|project=/);
-  assert.match(
-    render({}),
-    /https:\/\/console.cloud.google.com\/monitoring\/alerting\/incidents\/0\.test\|View incident/,
+  assert.ok(
+    render({}).endsWith('<https://console.cloud.google.com/monitoring/alerting/incidents/0.test|View incident>'),
   );
 });
 test('foreign policies, projects, subscriptions and forged links are refused', () => {

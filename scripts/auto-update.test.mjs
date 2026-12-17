@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
+import fs, {
   cpSync,
   existsSync,
   mkdirSync,
@@ -11,12 +11,14 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ORIGIN } from './auto-update/constants.mjs';
+import { file } from './auto-update/host.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const read = (path) => readFileSync(path, 'utf8');
@@ -68,17 +70,20 @@ else cat > "$HOME/cron";fi
     join(bin, 'docker'),
     `#!/bin/sh
 echo "$*" >>"$HOME/docker"
+if [ "$1" = compose ]; then echo "$PWD $*" >>"$HOME/compose"; fi
 echo "PRIVATE_SAMPLE" >&2
 case "$*" in
  *"ps --all --quiet"*) if [ ! -f "$HOME/absent" ];then echo aaaaaaaaaaaaa;fi;;
  *"ai.oya.server-build"*) if [ -f "$HOME/custom" ];then echo custom;else echo source;fi;;
  *".State.Running"*) test -f "$HOME/stopped" && echo false || echo true;;
  inspect*) cat "$HOME/labels";;
- *"node -p"*) cat "$HOME/version";;
+ *"node -p"*)
+   if [ -f "$HOME/replacement" ] && [ -f "$HOME/built" ]; then mv "$HOME/replacement" deployments/docker/.env; fi
+   cat "$HOME/version";;
  *"readyz"*) test ! -f "$HOME/fail-ready";;
  version*) echo linux/amd64;;
- *"up -d"*) test ! -f "$HOME/fail-up" || exit 1;rm -f "$HOME/stopped";node -p "require('./browser/package.json').version" > "$HOME/version";;
- *build*) echo "PRIVATE_SAMPLE"; if [ -f "$HOME/edit-during-build" ];then echo UPDATED=1 > deployments/docker/oya.env;fi; if [ -f "$HOME/stop-during-build" ]; then touch "$HOME/stopped";fi; test ! -f "$HOME/fail-build";;
+ *"up -d"*) test ! -f "$HOME/fail-up" || exit 1;rm -f "$HOME/stopped";cd "$HOME/app space" || exit 1;node -p "require('./browser/package.json').version" > "$HOME/version";;
+ *build*) echo "PRIVATE_SAMPLE"; touch "$HOME/built"; if [ -f "$HOME/edit-during-build" ];then echo UPDATED=1 > deployments/docker/oya.env;fi; if [ -f "$HOME/stop-during-build" ]; then touch "$HOME/stopped";fi; test ! -f "$HOME/fail-build";;
  *) exit 1;;
 esac
 `,
@@ -230,6 +235,46 @@ test('an inaccessible user crontab is never overwritten', (t) => {
   assert.ok(!existsSync(f.path('cron')));
 });
 
+test('a settings file replaced during a read must be read again before use', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'oya-settings-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, '.env');
+  const next = join(root, 'next');
+  write(path, 'original');
+  write(next, 'replacement');
+  t.mock.method(
+    fs,
+    'readFileSync',
+    (descriptor, encoding) => {
+      const data = readFileSync(descriptor, encoding);
+      fs.renameSync(next, path);
+      return data;
+    },
+    { times: 1 },
+  );
+  assert.throws(() => file(path));
+  assert.equal(file(path), 'replacement');
+});
+
+test('linked or nonregular settings block updates before Docker starts', (t) => {
+  const f = fixture(t);
+  const linked = f.path('linked');
+  write(linked, read(f.env));
+  rmSync(f.env);
+  symlinkSync(linked, f.env);
+  assert.match(f.run('run', false), /regular file/);
+  rmSync(f.env);
+  mkdirSync(f.env);
+  assert.match(f.run('run', false), /regular file/);
+  assert.ok(!existsSync(f.path('docker')));
+});
+
+/** Absolute paths, including spaces in the checkout name, must stay out of Compose arguments. */
+function verifyCompose(f, dir, manifest) {
+  const prefix = dir + ' compose --project-directory . -f ' + manifest + ' --env-file .env ';
+  for (const line of read(f.path('compose')).trim().split('\n')) assert.ok(line.startsWith(prefix), line);
+}
+
 test('a shallow SQLite checkout advances only the server, then skips unchanged versions', (t) => {
   const f = fixture(t),
     before = read(f.env);
@@ -241,6 +286,7 @@ test('a shallow SQLite checkout advances only the server, then skips unchanged v
   assert.equal(calls.match(/ up -d/g).length, 1);
   assert.doesNotMatch(calls, /--scale|--remove-orphans| pull | down /);
   assert.match(calls, /--no-deps .*server/);
+  verifyCompose(f, f.app, 'docker-compose.yml');
   assert.equal(statSync(f.state).mode & 0o777, 0o600);
 });
 
@@ -251,6 +297,7 @@ test('Postgres preserves secrets and browser pins and replaces only the server i
   assert.match(read(f.env), /OYA_IMAGE=oya-control-plane:auto-[a-f0-9]{64}-a/);
   assert.equal(read(f.env).replace(/auto-[a-f0-9]{64}-a/, 'original'), before);
   assert.match(read(f.path('docker')), /--force-recreate control-plane/);
+  verifyCompose(f, join(f.app, 'deployments/docker'), 'compose.yaml');
   assert.doesNotMatch(read(f.state), /PRIVATE_SAMPLE/);
 });
 
@@ -394,6 +441,17 @@ test('changing optional Postgres settings while building prevents recreation', (
   write(f.path('edit-during-build'), '');
   assert.match(f.run('run', false), /Settings changed/);
   assert.doesNotMatch(read(f.path('docker')), / up /);
+});
+
+test('a settings edit during the last Docker probe survives without a restart and can be retried', (t) => {
+  const f = fixture(t, true);
+  const updated = read(f.env) + 'OPERATOR_EDIT=keep\n';
+  write(f.path('replacement'), updated);
+  assert.match(f.run('run', false), /Settings changed/);
+  assert.equal(read(f.env), updated);
+  assert.doesNotMatch(read(f.path('docker')), / up /);
+  assert.match(f.run(), /Verified v1.0.10/);
+  assert.match(read(f.env), /OPERATOR_EDIT=keep/);
 });
 
 test('a checkout-only fast-forward retires a stale pending release and deploys the newer build', (t) => {

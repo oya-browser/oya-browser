@@ -8,6 +8,7 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ### Fixed
 
+- The desktop app now stops a save if the encrypted login file changes while being read. The self-hosted updater also checks and reads the same settings file. If you already use daily updates, run `./update.sh auto enable` again to refresh the scheduled copy.
 - The desktop app no longer loses its sign-in, bookmarks, history and settings when a save is interrupted. A full disk, a crash or a forced restart during a save used to leave the settings file cut short, so the next launch started from scratch. The previous settings are now kept until the new ones are completely written.
 
 ## [1.0.385](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.385) · 2026-12-16

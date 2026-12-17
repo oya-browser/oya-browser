@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.387](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.387) · 2026-12-17
+
 ### Fixed
 
 - Release posts on X now show complete highlights without cutting off sentences.

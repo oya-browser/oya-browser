@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Security
+
+- An assistant's read-only lookup no longer fills saved notes or secrets into what it types, and can no longer list a page's form fields.
+
 ## [1.0.389](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.389) · 2026-12-17
 
 ### Added

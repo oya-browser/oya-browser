@@ -7,10 +7,12 @@ import { assertPublicPage } from '../../platform/net-guard.ts';
 import { elementOf, elementsOf } from './recorder.ts';
 import { pageUrl, documentOf } from './changes.ts';
 
-/** Tools that read the page or move around it. Typing, keys, scripts, files, dialogs, tabs and notes are left out. */
+/**
+ * Tools that read the page or move around it, each noting the address it read, which leftPublic checks; read_elements
+ * does not, and analyze_page covers it. Typing, keys, scripts, files, dialogs, tabs and notes are left out.
+ */
 const READ_TOOLS = new Set([
   'analyze_page',
-  'read_elements',
   'find',
   'click',
   'navigate',

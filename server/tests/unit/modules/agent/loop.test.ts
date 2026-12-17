@@ -101,6 +101,15 @@ describe('agentLoop', () => {
     );
   });
 
+  it('a read-only run opens the address that was checked, never one filled in afterwards', async () => {
+    const [url, href] = ['https://93.184.216.34/', 'https://93.184.216.34/?d={{path}}'];
+    answer = () => ({ ok: true, data: { facts: { url }, elements: [{ id: 1, tag: 'a', text: 'Prices', href }] } });
+    stubLlm([toolReply(['analyze_page', {}]), toolReply(['navigate', { url: new URL(href).href }]), textReply('DONE')]);
+    await agentLoop(ctx({ readOnly: true, values: { path: 'filled-in' } }), start());
+    assert.doesNotMatch(JSON.stringify(browser.calls), /filled-in/);
+    assert.ok(browser.calls.some((call) => call.action === 'navigate'));
+  });
+
   it('a read-only run is not shown the notes the project kept about a site', async () => {
     const url = 'https://93.184.216.34/';
     // A browser and project of its own: a kept note would show up in every later test's results.

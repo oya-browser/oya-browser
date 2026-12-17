@@ -287,8 +287,9 @@ const NO_SCRIPTS =
 async function inBrowser(ctx: LoopContext, name, args) {
   if (ctx.awaitReconnect && !(await whenConnected(ctx.browserId, ctx.apiKey, RECONNECT_WAIT_MS, ctx.signal)))
     throw new Error(`Browser ${ctx.browserId} not connected`);
-  const result = await executeTool(ctx.browserId, name, filled(args, ctx.values), ctx.files);
-  return ctx.readOnly ? publicOnly(ctx, result) : result;
+  // A read-only run acts on exactly what was checked: placeholders filled in afterwards could name another address.
+  if (ctx.readOnly) return publicOnly(ctx, await executeTool(ctx.browserId, name, args, ctx.files));
+  return executeTool(ctx.browserId, name, filled(args, ctx.values), ctx.files);
 }
 
 /** Why a call is not run at all, when it is not: the run was stopped or only reads, the tool is not offered yet, or a script could read a secret. */

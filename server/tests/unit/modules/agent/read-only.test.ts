@@ -30,7 +30,16 @@ it('offers only the tools that read or move around', () => {
   );
 });
 it('refuses a tool it did not offer, when the model calls it anyway', async () => {
-  for (const name of ['type', 'press_key', 'run_script', 'request_human', 'sign_in', 'remember', 'click_coordinates'])
+  for (const name of [
+    'read_elements',
+    'type',
+    'press_key',
+    'run_script',
+    'request_human',
+    'sign_in',
+    'remember',
+    'click_coordinates',
+  ])
     assert.match(await refusedRead(BROWSER, name, {}), /not available/);
 });
 it('changes the day on a timetable', async () => {

@@ -53,7 +53,9 @@ reported license IDs use rolling seven-day server receipts, independently of imm
 usage dates. License IDs are not full signed keys and do not establish issued-key
 inventory or validity. Tables show at most fifty rows; headline populations are complete.
 
-Usage covers thirty completed UTC dates. Agent-hours sum supervised top-level run
+Usage covers thirty completed UTC dates. Desktop steps count distinct requests for
+tools such as commands, edits and web searches. A declined request still counts.
+Repeated start and completion events for one request count once. Agent-hours sum supervised top-level run
 intervals, including tools and approval waits, while excluding idle persistent sessions,
 followers, verification and autocommit. Concurrent lanes add. Projects count distinct
 (installation, opaque repository) identities where a supervised run started in the

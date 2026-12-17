@@ -13,7 +13,7 @@ import {
 /** A completed day; null measurements distinguish legacy/partial instrumentation from measured zero. */
 export interface KeelDay {
   /** The completed UTC day. */ day: string;
-  /** Accepted effectful agent steps. */ steps: number;
+  /** Distinct agent tool requests, including requests later declined. */ steps: number;
   /** Summed supervised agent runtime, or null when unmeasured. */ runtime_ms: number | null;
   /** Installation-scoped opaque identities, or null when unmeasured/overflowed. */ project_ids: string[] | null;
 }

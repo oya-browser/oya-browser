@@ -101,8 +101,8 @@ function Desktop({ data }: { /** Marked desktop reports only. */ data: KeelSnaps
           the next full UTC day and can arrive late.
         </p>
         <p>
-          Steps count distinct agent tool calls that perform work. Projects count repositories where a run started.
-          Worktrees on the same installation count once.
+          Steps count distinct tool requests, including declined commands. Projects count repositories where a run
+          started. Worktrees on the same installation count once.
         </p>
         <p className="text-xs">Latest desktop receipt · {reportTime(data.latest_report)}</p>
       </div>

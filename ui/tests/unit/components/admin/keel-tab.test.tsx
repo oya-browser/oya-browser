@@ -30,6 +30,7 @@ describe('Keel tab', () => {
     vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop: empty, legacy: KEEL_SNAPSHOT });
     render(<KeelTab />);
     expect(await screen.findByText('No participating desktops have reported yet.')).toBeTruthy();
+    expect(screen.getByText(/distinct tool requests, including declined commands/)).toBeTruthy();
     expect(screen.getByText('Latest desktop receipt · Never')).toBeTruthy();
     expect(screen.getByText('Legacy reports · 117 installations')).toBeTruthy();
   });

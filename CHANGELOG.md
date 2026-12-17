@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Staff can now see voluntary Keel desktop activity separately from older reports. The dashboard distinguishes a check-in from a daily report and shows how many days have data.
+
 ## [1.0.386](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.386) · 2026-12-17
 
 ### Changed

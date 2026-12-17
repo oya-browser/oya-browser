@@ -44,6 +44,7 @@ describe('POST /api/telemetry/keel/ping', () => {
     limits.reset();
     await getConnection().delete('keel_usage', {});
     await getConnection().delete('keel_installs', {});
+    await getConnection().delete('keel_install_sources', {});
     await getConnection().delete('installs', {});
   });
   afterEach(() => {
@@ -55,7 +56,7 @@ describe('POST /api/telemetry/keel/ping', () => {
     assert.deepEqual(await post({ ...PING, path: '/private/repo' }), { status: 200, body: { ok: true } });
     const [row] = await getConnection().select('keel_usage', {});
     const { received_at, runtime_ms, project_ids, ...report } = row;
-    assert.deepEqual(report, { ...PING, report_source: null });
+    assert.deepEqual(report, { ...PING, report_source: null, last_desktop_fill: null });
     assert.equal(runtime_ms, null);
     assert.equal(project_ids, null);
     assert.ok(Number.isFinite(Date.parse(received_at)));
@@ -126,6 +127,24 @@ describe('POST /api/telemetry/keel/ping', () => {
     assert.equal(rows.length, 1);
     assert.equal(rows[0].report_source, body.report_source);
     assert.equal((await getConnection().select('keel_installs'))[0].report_source, body.report_source);
+  });
+
+  it('does not publish a day until its source receipt has been stored and a retry can finish', async () => {
+    const db = getConnection();
+    const upsert = db.upsert.bind(db);
+    const failure = mock.method(db, 'upsert', async (table, rows, options) => {
+      if (table === 'keel_install_sources') throw new Error('unavailable');
+      await upsert(table, rows, options);
+    });
+    const { day, steps, ...identity } = PING;
+    const reports = [{ day, steps, runtime_ms: 0, project_ids: [] }];
+    const body = { ...identity, schema_version: 3, report_source: 'desktop-opt-in', reports };
+    assert.equal((await post(body)).status, 500);
+    assert.equal((await db.select('keel_usage')).length, 0);
+    failure.mock.restore();
+    assert.equal((await post(body)).status, 200);
+    assert.equal((await db.select('keel_usage'))[0].report_source, 'desktop-opt-in');
+    assert.equal((await db.select('keel_install_sources'))[0].source, 'desktop-opt-in');
   });
 
   it('rate limits Keel separately from Oya Browser pings', async () => {

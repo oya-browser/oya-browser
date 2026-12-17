@@ -48,15 +48,16 @@ export async function keelOverview(now = Date.now()) {
   const rows = await keelRows(period.from);
   return {
     ...snapshot(rows, period, now),
-    desktop: snapshot(cohort(rows, true), period, now),
-    legacy: snapshot(cohort(rows, false), period, now),
+    desktop: snapshot(cohort(rows, 'desktop-opt-in'), period, now),
+    legacy: snapshot(cohort(rows, 'legacy'), period, now),
   };
 }
 
 /** Split before ranking or limiting. A new presence cannot relabel a past day of usage. */
-function cohort(rows: Awaited<ReturnType<typeof keelRows>>, desktop: boolean) {
-  const keep = (row: Record<string, unknown>) => (row.report_source === 'desktop-opt-in') === desktop;
-  return { installs: rows.installs.filter(keep), usage: rows.usage.filter(keep) };
+function cohort(rows: Awaited<ReturnType<typeof keelRows>>, source: 'desktop-opt-in' | 'legacy') {
+  const installs = rows.sources.filter((row) => row.source === source);
+  const usage = rows.usage.filter((row) => (row.report_source ?? 'legacy') === source);
+  return { installs, usage };
 }
 
 /** Scope and freshness describe this snapshot rather than a potentially late usage date. */

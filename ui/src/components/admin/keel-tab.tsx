@@ -21,10 +21,10 @@ function Refresh({
   return (
     <button
       type="button"
-      onClick={refresh}
-      disabled={loading}
+      onClick={loading ? undefined : refresh}
+      aria-disabled={loading}
       aria-label={error ? 'Retry Keel usage' : 'Refresh Keel usage'}
-      className="min-h-11 rounded-md border border-border px-4 text-xs text-text hover:bg-bg-card focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+      className="min-h-11 rounded-md border border-border-control px-4 text-sm text-text hover:bg-bg-card focus-visible:ring-2 focus-visible:ring-accent aria-disabled:opacity-70"
     >
       {loading ? 'Refreshing…' : error ? 'Retry' : 'Refresh'}
     </button>
@@ -36,7 +36,7 @@ function Loading() {
   return (
     <div role="status" className="flex flex-col gap-3">
       <p className="text-sm text-text-muted">Loading Keel usage…</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
         {['installs', 'licenses', 'runtime', 'projects'].map((name) => (
           <div key={name} className="h-36 rounded-lg border border-border bg-bg-card" />
         ))}
@@ -50,8 +50,8 @@ function Snapshot({ data }: { /** Last successful snapshot. */ data: KeelSnapsho
   return (
     <>
       <KeelMetrics data={data} />
-      <div className="space-y-2 text-sm text-text-muted">
-        <p>{measurementNote(data.usage)}</p>
+      <div className="max-w-prose space-y-2 text-base text-text-muted">
+        {data.usage.reports > 0 && <p>{measurementNote(data.usage)}</p>}
         <p>
           Agent-hours include tool execution and approval waits. Concurrent runs add together. Idle app time is
           excluded.
@@ -63,12 +63,12 @@ function Snapshot({ data }: { /** Last successful snapshot. */ data: KeelSnapsho
         <p>Reports can arrive late. Active means a report arrived in the last seven days.</p>
         <p>Latest report {reportTime(data.latest_report)}.</p>
         {!data.installs.total ? (
-          <p>No Keel reports received yet.</p>
+          <p>No reports received yet.</p>
         ) : (
           !data.installs.active && <p>No reports received in the last 7 days.</p>
         )}
       </div>
-      <KeelCharts data={data} />
+      <KeelCharts data={data} legacy />
       <KeelInstallations data={data} />
       <KeelLicenses data={data} />
     </>
@@ -77,15 +77,19 @@ function Snapshot({ data }: { /** Last successful snapshot. */ data: KeelSnapsho
 
 /** A presence receipt can precede the first complete day. Its empty window is not evidence of inactivity. */
 function DailyStatus({ data }: { /** Voluntary reporting cohort. */ data: KeelSnapshot }) {
-  if (!data.installs.total) return <p>No participating desktops have reported yet.</p>;
-  if (!data.usage.reports)
-    return <p>{data.installs.active ? 'Awaiting first daily report' : 'No daily reports in this period.'}</p>;
   const covered = data.days.filter((day) => day.reports > 0).length;
   return (
-    <p>
-      {covered} of {data.period.days} days with reports · {data.period.from} to {data.period.to} UTC.{' '}
-      {measurementNote(data.usage)}
-    </p>
+    <>
+      {!data.usage.reports && (
+        <p>
+          {data.installs.total ? 'No daily reports in this period.' : 'No participating desktops have reported yet.'}
+        </p>
+      )}
+      <p>
+        {covered} of {data.period.days} days with reports · {data.period.from} to {data.period.to} UTC.{' '}
+        {data.usage.reports > 0 && measurementNote(data.usage)}
+      </p>
+    </>
   );
 }
 
@@ -94,7 +98,7 @@ function Desktop({ data }: { /** Marked desktop reports only. */ data: KeelSnaps
   return (
     <>
       <KeelMetrics data={data} desktop />
-      <div className="space-y-2 text-sm text-text-muted">
+      <div className="max-w-prose space-y-2 text-base text-text-muted">
         <DailyStatus data={data} />
         <p>
           Only installations that opt in under Settings → Preferences → Privacy appear here. Daily activity starts on
@@ -124,8 +128,9 @@ function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
           {data.legacy.installs.total === 1 ? 'installation' : 'installations'}
         </summary>
         <div className="flex flex-col gap-6">
-          <p className="text-sm text-text-muted">
-            Older versions used a separate reporting system. These measurements exclude current opt-in reports.
+          <p className="max-w-prose text-base text-text-muted">
+            These reports have no desktop opt-in marker. An installation can appear in both groups if it changed how it
+            reports.
           </p>
           <Snapshot data={data.legacy} />
         </div>
@@ -137,7 +142,10 @@ function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
 /** Opening this tab starts its own guarded request independently of overview and billing. */
 export function KeelView({ state }: { /** Independent protected feed. */ state: ReturnType<typeof useKeel> }) {
   return (
-    <div className="flex flex-col gap-6 [&_span.font-medium]:text-xs [&_h2+span]:text-xs" aria-busy={state.loading}>
+    <div
+      className="flex flex-col gap-6 [&_span.font-medium]:text-xs [&_h2+span]:text-xs [&_thead]:text-xs [&_summary]:min-h-11"
+      aria-busy={state.loading}
+    >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl text-text">Keel</h2>

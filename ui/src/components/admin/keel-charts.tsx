@@ -34,7 +34,7 @@ function Bars({ days, field }: { /** Chronological days. */ days: KeelDay[]; /**
             <div className="w-full border-b border-dashed border-text-dim" />
           ) : (
             <div
-              className={`min-h-px w-full rounded-t-sm bg-accent ${field === 'runtime_ms' && day.runtime_reports < day.reports ? 'border-t-2 border-dashed border-text' : ''}`}
+              className={`min-h-px w-full rounded-t-sm bg-accent inset-ring-1 inset-ring-(--fill-edge) ${field === 'runtime_ms' && day.runtime_reports < day.reports ? 'border-t-2 border-dashed border-ink' : ''}`}
               style={{ height: `${heights[index]}%` }}
             />
           )}
@@ -89,13 +89,22 @@ function DailyTable({ data }: { /** Snapshot. */ data: KeelSnapshot }) {
 }
 
 /** Two compact charts and their shared exact table retain the established admin rhythm. */
-export function KeelCharts({ data }: { /** Snapshot. */ data: KeelSnapshot }) {
+export function KeelCharts({
+  data,
+  legacy = false,
+}: {
+  /** Snapshot. */ data: KeelSnapshot;
+  /** Older step counters can miss work even on a covered day. */ legacy?: boolean;
+}) {
   return (
     <Section title="Daily usage" hint={`${data.period.from} – ${data.period.to} · completed UTC days`}>
       <div className="grid gap-3 md:grid-cols-2">
         <Chart data={data} field="runtime_ms" label="Agent runtime" />
         <Chart data={data} field="steps" label="Reported steps" />
       </div>
+      {legacy && data.usage.reports > 0 && (
+        <p className="text-xs text-text-muted">Older releases may undercount steps.</p>
+      )}
       <DailyTable data={data} />
     </Section>
   );

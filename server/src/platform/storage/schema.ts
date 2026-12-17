@@ -157,6 +157,7 @@ export const TABLES: Record<string, Table> = {
       runtime_ms: 'int',
       project_ids: 'json',
       report_source: 'text',
+      last_desktop_fill: 'text',
     },
   },
   // Mutable reporting presence stays independent of the immutable daily usage snapshots.
@@ -166,6 +167,15 @@ export const TABLES: Record<string, Table> = {
       ...{ install_id: 'text', first_seen: 'time', last_seen: 'time', version: 'text', os: 'text' },
       license_id: 'text',
       report_source: 'text',
+    },
+  },
+  // A sender switch must not overwrite the other source's presence or its nullable license.
+  keel_install_sources: {
+    key: ['install_id', 'source'],
+    columns: {
+      ...{ install_id: 'text', first_seen: 'time', last_seen: 'time', version: 'text', os: 'text' },
+      license_id: 'text',
+      source: 'text',
     },
   },
   // Downloads and update checks, counted per UTC day, kind and platform.

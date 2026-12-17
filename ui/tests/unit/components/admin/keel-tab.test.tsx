@@ -31,6 +31,7 @@ describe('Keel tab', () => {
     render(<KeelTab />);
     expect(await screen.findByText('No participating desktops have reported yet.')).toBeTruthy();
     expect(screen.getByText(/distinct tool requests, including declined commands/)).toBeTruthy();
+    expect(screen.getByText(/0 of 30 days with reports/)).toBeTruthy();
     expect(screen.getByText('Latest desktop receipt · Never')).toBeTruthy();
     expect(screen.getByText('Legacy reports · 117 installations')).toBeTruthy();
   });
@@ -54,7 +55,8 @@ describe('Keel tab', () => {
     vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: empty });
     render(<KeelTab />);
     expect(await screen.findByText(/1 of 30 days with reports.*approval waits/)).toBeTruthy();
-    expect(screen.getByText('No Keel reports received yet.')).toBeTruthy();
+    expect(screen.getByText('No reports received yet.')).toBeTruthy();
+    expect(screen.queryByText(/Existing reports do not include/)).toBeNull();
     expect(screen.getByText(/No license IDs reported/)).toBeTruthy();
   });
 
@@ -63,7 +65,10 @@ describe('Keel tab', () => {
     const desktop = { ...KEEL_SNAPSHOT, usage, days: [] };
     vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: KEEL_SNAPSHOT });
     render(<KeelTab />);
-    expect(await screen.findByText('Awaiting first daily report')).toBeTruthy();
+    expect(await screen.findByText('No daily reports in this period.')).toBeTruthy();
+    expect(screen.getByText(/0 of 30 days with reports/)).toBeTruthy();
+    expect(screen.queryByText(/Awaiting first/)).toBeNull();
+    expect(screen.getByText('Older releases may undercount steps.')).toBeTruthy();
     expect(screen.getByText(/Legacy reports/).closest('details')?.open).toBe(false);
     expect(screen.getByText(/Latest desktop receipt/)).toBeTruthy();
     expect(screen.getAllByLabelText('Not reported').length).toBeGreaterThanOrEqual(3);
@@ -88,8 +93,13 @@ describe('Keel tab', () => {
     vi.mocked(adminKeel).mockResolvedValueOnce(KEEL_SNAPSHOT).mockRejectedValueOnce(new Error('Offline'));
     render(<KeelTab />);
     expect(await screen.findByText('117 installations seen in total.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Keel usage' }));
+    const refresh = screen.getByRole('button', { name: 'Refresh Keel usage' });
+    refresh.focus();
+    fireEvent.click(refresh);
+    expect(document.activeElement).toBe(refresh);
+    expect(refresh.getAttribute('aria-disabled')).toBe('true');
     expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t refresh. Showing data updated');
+    expect(document.activeElement).toBe(refresh);
     expect(screen.getByText('117 installations seen in total.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry Keel usage' })).toBeTruthy();
   });

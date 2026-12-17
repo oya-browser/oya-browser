@@ -55,7 +55,8 @@ inventory or validity. Tables show at most fifty rows; headline populations are 
 
 Usage covers thirty completed UTC dates. Desktop steps count distinct requests for
 tools such as commands, edits and web searches. A declined request still counts.
-Repeated start and completion events for one request count once. Agent-hours sum supervised top-level run
+Repeated start and completion events for one request count once. Agent-hours sum
+supervised top-level run
 intervals, including tools and approval waits, while excluding idle persistent sessions,
 followers, verification and autocommit. Concurrent lanes add. Projects count distinct
 (installation, opaque repository) identities where a supervised run started in the
@@ -65,19 +66,26 @@ counts twice. No repository path, name, remote, prompt or transcript is reported
 Opt-in desktop senders use schema 3 with up to seven immutable daily snapshots per request,
 independently nullable runtime/project measurements, and an empty report list for presence.
 Old six-field senders remain accepted. New measurements begin the next full UTC day after
-opt-in. Legacy measurements remain null; independently measured values fill a missing
-measurement once without overwriting original steps or receipt time. Coverage is shown
-beside totals. Old releases can undercount steps. The sender checkpoints monotonic runtime,
+opt-in. The first report for an installation and UTC day keeps its source, steps and
+receipt time. Only that source can fill a missing measurement, and only once. A day
+with a measured zero counts toward coverage. A check-in alone does not.
+Old releases can undercount steps. The sender checkpoints monotonic runtime,
 splits UTC boundaries, and persists a bounded ninety-day retry backlog; accepted snapshots
 are removed only after the receiver acknowledges them. Receivers that only support schema 2
 reject schema 3 during rollback so the desktop can safely retry after recovery.
 The dashboard splits schema 3 reports marked
 `report_source=desktop-opt-in` with a null license from unmarked historical senders
-before applying table limits. The API retains its combined view for older clients.
+before applying table limits. An installation that switches can appear in both
+groups. Each group keeps its own latest receipt and only the legacy group can
+include a license ID. The combined view for older clients counts the installation once.
 As with other public pings, this is self-reported participation. It cannot establish
 the number of people using Keel or reconstruct activity during gaps in reporting.
 
 Deploy migrations through `034_keel_desktop_reports.sql` on the main and separate Keel
-databases before rolling out the desktop client. Nullable source columns preserve
-historical reports. SQLite adds the columns automatically. File and SQLite stores
-use the same presence backfill. Never infer participation from a version or license ID.
+databases, then deploy the receiver before rolling out the desktop client. Keep
+the added columns, triggers and `keel_install_sources` on rollback. PostgreSQL
+captures legacy check-ins from older receivers and prevents them from filling
+partial desktop days. Historical receipts seed
+the legacy group without changing their dates. SQLite adds the columns automatically.
+File and SQLite stores use the same presence backfill. Never infer participation
+from a version or license ID.

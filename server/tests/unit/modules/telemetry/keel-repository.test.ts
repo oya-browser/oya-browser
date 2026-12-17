@@ -18,6 +18,7 @@ describe('Keel persistence', () => {
   beforeEach(async () => {
     await getConnection().delete('keel_usage', {});
     await getConnection().delete('keel_installs', {});
+    await getConnection().delete('keel_install_sources', {});
   });
 
   it('fills each first measurement once without rewriting legacy steps or original receipt', async () => {
@@ -34,6 +35,31 @@ describe('Keel persistence', () => {
     assert.equal(row.runtime_ms, 1000);
     assert.deepEqual(row.project_ids, ['a'.repeat(64)]);
   });
+
+  for (const desktopFirst of [true, false]) {
+    it(`only the source that first reported a day can fill missing measurements (desktop first: ${desktopFirst})`, async () => {
+      const desktop = { ...identity, license_id: null, report_source: 'desktop-opt-in' };
+      const [first, other] = desktopFirst ? [desktop, identity] : [identity, desktop];
+      const measured = { ...day, steps: 999, runtime_ms: 1000, project_ids: ['a'.repeat(64)] };
+      await recordKeelReport({ identity: first, reports: [day] });
+      const retry = { identity: other, reports: [measured] };
+      await Promise.all([recordKeelReport(retry), recordKeelReport(retry)]);
+      const [unchanged] = await getConnection().select('keel_usage');
+      assert.equal(unchanged.runtime_ms, null);
+      assert.equal(unchanged.project_ids, null);
+      assert.equal(unchanged.report_source, desktopFirst ? 'desktop-opt-in' : null);
+      await recordKeelReport({ identity: first, reports: [{ ...measured, project_ids: null }] });
+      const [partial] = await getConnection().select('keel_usage');
+      assert.equal(partial.last_desktop_fill, desktopFirst ? 'runtime_ms' : null);
+      await recordKeelReport({ identity: first, reports: [measured] });
+      const rows = await getConnection().select('keel_usage');
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].steps, day.steps);
+      assert.equal(rows[0].runtime_ms, measured.runtime_ms);
+      assert.deepEqual(rows[0].project_ids, measured.project_ids);
+      assert.equal(rows[0].last_desktop_fill, desktopFirst ? 'project_ids' : null);
+    });
+  }
 
   it('refreshes duplicate presence and replaces a current license with an explicit null', async () => {
     await recordKeelReport({ identity, reports: [day] }, '2026-11-02T01:00:00.000Z');

@@ -6,7 +6,7 @@ import { KEEL_INSTALL_NUMERIC } from './constants';
 import { utcTime } from './model';
 
 /** Opaque identifiers wrap in a bounded column instead of widening the whole page. */
-const identifier = (id: string) => <code className="block min-w-32 max-w-48 break-all font-mono text-xs">{id}</code>;
+const identifier = (id: string) => <span className="block min-w-32 max-w-48 break-all text-xs">{id}</span>;
 
 /** Stable explicit times keep historical receipts distinct from snapshot freshness. */
 export const reportTime = (time: string | null) => (time ? utcTime(time) : 'Never');

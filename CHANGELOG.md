@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.388](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.388) · 2026-12-17
+
 ### Changed
 
 - Hosted assistants now use Oya's browser agent to look something up, so they can choose the right day on a timetable or find the prices page instead of reading only what a site shows first. The agent can only read: it cannot type, sign in, book or pay. Each of its steps counts as an agent step on your plan.

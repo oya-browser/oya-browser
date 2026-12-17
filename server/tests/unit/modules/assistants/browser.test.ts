@@ -353,6 +353,20 @@ it('opens the next search result when the first will not open', async () => {
   assert.equal(page.url, PAGE);
 });
 
+it("never offers another site's search results as a source, so a directory that blocks bots is not opened", async () => {
+  const yelp = 'https://www.yelp.com/search?cflt=boxing&find_loc=Shoreditch';
+  mock.method(
+    globalThis,
+    'fetch',
+    pages({
+      [SEARCH]: results(yelp, 'https://example.org/search', PAGE),
+      [PAGE]: { url: PAGE, markdown: 'Pass £160' },
+    }),
+  );
+  const page = await lookup(key, await turn(), { query: 'yoga' }, best);
+  assert.equal(page.url, PAGE);
+});
+
 it('stops after SEARCH_TRIES results, and says so by returning no followed page', async () => {
   const picked = mock.fn(best);
   mock.method(globalThis, 'fetch', pages({ [SEARCH]: results('https://10.0.0.5/', 'https://10.0.0.6/', PAGE) }));

@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- A hosted assistant asked to find new venues now opens the venues' own sites. It used to pick another site's search results, such as Yelp's, which turned it away, so every London search came back empty.
+
 ### Security
 
 - An assistant's read-only lookup no longer fills saved notes or secrets into what it types, and can no longer list a page's form fields.

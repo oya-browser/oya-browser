@@ -349,6 +349,17 @@ function sourceLink(href, title, base) {
 /** Public result links can use HTTP or HTTPS without embedded credentials. */
 function sourceAllowed(url: URL) {
   return (
-    ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.hostname.endsWith('.yahoo.com')
+    ['http:', 'https:'].includes(url.protocol) &&
+    !url.username &&
+    !url.password &&
+    !url.hostname.endsWith('.yahoo.com') &&
+    !searchPage(url)
   );
 }
+/** Query words other sites put in the address of their own search results, as Yelp's find_loc. */
+const SEARCH_PARAMS = ['q', 'query', 'search', 'find_desc', 'find_loc'];
+/**
+ * Another site's search results are a list, not a source, and directories block bots there: on 17 Dec 2026 every
+ * London lookup opened Yelp's search for Shoreditch, was refused, and the assistant found no gym at all.
+ */
+const searchPage = (url: URL) => /\/search\b/i.test(url.pathname) || SEARCH_PARAMS.some((p) => url.searchParams.has(p));

@@ -44,6 +44,7 @@ type Deps = Pick<
   | 'shortcuts'
   | 'overlays'
   | 'tabs'
+  | 'layout'
   | 'world'
   | 'agentTab'
   | 'tabHealthLog'
@@ -214,6 +215,7 @@ export class ControlShield {
     const win: BrowserWindow | null = this.deps.shell.window;
     if (!win || win.isDestroyed()) return;
     announcePage(this.deps);
+    keepAgentRendering(this.deps, win); // covered or not: a second agent's page was left 0x0 under a covered one
     const view = this.deps.tabs.getShownView() as BrowserView | null; // a tab shown in the window is a BrowserView; popups have windows of their own
     if (!this.shouldCover() || !view || !liveContents(view)) return this.uncover(win);
     this.cover(win, view, this.prepare());
@@ -319,7 +321,6 @@ export class ControlShield {
     this.epoch.watch(null);
     this.stopTracking();
     if (this.view) win.removeBrowserView(this.view);
-    keepAgentRendering(this.deps, win);
   }
 
   /** Lays the shield exactly over `view`, on top, and keeps keyboard focus off the page. */

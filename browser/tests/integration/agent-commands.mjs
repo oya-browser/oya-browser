@@ -3,7 +3,8 @@
  * that wait for the page they land on, a read-only script in the analyzer's
  * isolated world (which the page cannot see into, nor the script into the page's
  * globals), hovering an element, reading what a tab logged and fetched without
- * seeing another tab's, and a wait for text that ends on time. A fake control
+ * seeing another tab's, a wait for text that ends on time, and a second agent whose own page has a
+ * size and takes clicks. A fake control
  * server sends each command as the Oya server would and reads its cmd_result.
  * Run: npm run test:agent.
  */
@@ -34,7 +35,7 @@ const statusFor = (path) => (path.endsWith('refused') ? NOT_FOUND : undefined);
 /** A page per path: its title names it, a global the isolated world must not see, and a hover target. */
 const pageFor = (path) =>
   `<!doctype html><title>page ${path}</title><script>window.pageSecret = 'x'</script>${NOISE[path] || ''}` +
-  `<button id="menu" onmouseenter="document.title='hovered'">Menu</button><table><tr><td>1</td></tr><tr><td>2</td></tr></table>`;
+  `<button id="menu" onmouseenter="document.title='hovered'" onclick="document.body.dataset.clicked='yes'">Menu</button><table><tr><td>1</td></tr><tr><td>2</td></tr></table>`;
 
 /** How long the wait that must fail waits, and the most it may take to say so. */
 const WAIT_MS = 500;
@@ -62,12 +63,43 @@ wss.on('connection', (ws) => {
   });
 });
 
-/** Sends one command as the server would and answers its result. */
-function command(action, params = {}) {
+/** Sends one command as the server would, as agent `lane` when one is named, and answers its result. */
+function command(action, params = {}, lane = undefined) {
   const id = `c${next++}`;
   const answered = new Promise((resolve) => waiting.set(id, resolve));
-  socket.send(JSON.stringify({ type: 'cmd', id, action, params }));
+  socket.send(JSON.stringify({ type: 'cmd', id, action, params, lane }));
   return answered;
+}
+
+/** A second agent beside the first works in a page of real size it can click, and the shown tab stays the first's. */
+async function secondAgentCanWork() {
+  const shown = async () => (await command('list_tabs')).data.tabs.find((t) => t.active)?.id;
+  const before = await shown();
+  assert.equal((await command('navigate', { url: `${origin}/second` }, 'second')).ok, true);
+  const { data } = await command('analyze', {}, 'second');
+  assert.ok(
+    data.viewport.width > 0 && data.viewport.height > 0,
+    `its page has a size: ${JSON.stringify(data.viewport)}`,
+  );
+  const menu = data.elements.find((e) => e.text === 'Menu');
+  assert.ok(menu?.visible, 'its button is listed as visible');
+  const clicked = await command('click', { element_id: menu.id, selector: menu.selector }, 'second');
+  assert.equal(clicked.ok, true, clicked.error);
+  const got = await command('run_script', { script: 'return document.body.dataset.clicked' }, 'second');
+  assert.equal(got.data.value, 'yes', 'the click reached its page');
+  assert.equal(await shown(), before, 'the first agent keeps its tab');
+}
+/** An agent that starts while the person looks at the start page still works in a page of real size. */
+async function agentBesideStartPage(shell) {
+  await shell.locator('#btn-new-tab').click();
+  assert.equal((await command('navigate', { url: `${origin}/third` }, 'third')).ok, true);
+  const { data } = await command('analyze', {}, 'third');
+  assert.ok(data.viewport.width > 0, `its page has a size: ${JSON.stringify(data.viewport)}`);
+  const menu = data.elements.find((e) => e.text === 'Menu');
+  const clicked = await command('click', { element_id: menu.id, selector: menu.selector }, 'third');
+  assert.equal(clicked.ok, true, clicked.error);
+  const got = await command('run_script', { script: 'return document.body.dataset.clicked' }, 'third');
+  assert.equal(got.data.value, 'yes', 'the click reached its page');
 }
 
 /** The value a read-only script returned, failing on anything else. */
@@ -124,6 +156,8 @@ try {
   assert.equal(hovered.ok, true, hovered.error);
   assert.equal(await read('return document.title'), 'hovered', 'hover reached the element');
 
+  await secondAgentCanWork();
+
   // A tab's console and requests are read from that tab alone: the rings hold every tab's.
   assert.equal((await command('navigate', { url: `${origin}/other` })).ok, true);
   const theirs = (await command('list_tabs')).data.tabs.find((t) => t.url.endsWith('/other')).id;
@@ -153,8 +187,9 @@ try {
   assert.ok(Date.now() - started < WAIT_SLACK_MS, 'a wait that runs out ends on time');
   const nothing = await command('wait', {});
   assert.match(nothing.error, /Nothing to wait for/, 'a wait for nothing fails at once');
+  await agentBesideStartPage(page);
   console.log(
-    'Agent commands passed: back, forward, reload, run_script in the isolated world, hover, per-tab console and network, wait for text.',
+    'Agent commands passed: back, forward, reload, run_script in the isolated world, hover, per-tab console and network, wait for text, a second agent in a page of its own.',
   );
 } finally {
   await app?.close();

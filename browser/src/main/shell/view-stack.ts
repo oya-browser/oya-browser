@@ -3,13 +3,15 @@
  * window. Stock Electron stops painting a view that was never mounted, and refuses to
  * capture it, so an agent's screenshots and the live view would go blank. Each
  * agent's view stays mounted beneath the shown one, with its bounds; over the start
- * page (the shell itself, not a view) they are taken off, which is safe once mounted.
+ * page (the shell itself, not a view) or under an overlay they are taken off, which is
+ * safe once mounted. One never mounted is first given the page's size: a page left at
+ * 0x0 shows an agent nothing to click.
  */
 import type { BrowserView, BrowserWindow } from 'electron';
 import type { AppServices } from '../app/services.ts';
 
 /** What the stack reads: the agents' tabs and this window's tabs. */
-type Deps = Pick<AppServices, 'agentTab' | 'tabs'>;
+type Deps = Pick<AppServices, 'agentTab' | 'tabs' | 'overlays' | 'layout'>;
 
 /** The agents' views this window holds but does not show. */
 function hiddenAgentViews(deps: Deps): BrowserView[] {
@@ -35,9 +37,18 @@ export function mountOnly(win: BrowserWindow, view: BrowserView | null): void {
 export function keepAgentRendering(deps: Deps, win: BrowserWindow): void {
   const agents = hiddenAgentViews(deps);
   const shown = deps.tabs.getShownView() as BrowserView | null;
-  if (!shown) return agents.forEach((agent) => win.removeBrowserView(agent));
+  if (!shown || deps.overlays.names.size) return agents.forEach((agent) => takeOff(deps, win, agent));
   for (const agent of agents) agent.setBounds(shown.getBounds());
   if (agents.length) stackBeneath(win, agents);
+}
+
+/** Takes an agent's view off the window, mounting it once at the page's size first if it never had one. */
+function takeOff(deps: Deps, win: BrowserWindow, agent: BrowserView): void {
+  if (!agent.getBounds().width && deps.layout.page) {
+    agent.setBounds(deps.layout.page);
+    win.addBrowserView(agent);
+  }
+  win.removeBrowserView(agent);
 }
 
 /** Puts `agents` at the bottom of the window's views, the rest above in their order; nothing moves when they already are. */

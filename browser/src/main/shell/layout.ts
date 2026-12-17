@@ -5,7 +5,7 @@
  */
 import { isHome } from '../tabs/home.ts';
 import { chromeHeight } from './bookmarks-bar.ts';
-import type { BrowserView, WebContents } from 'electron';
+import type { BrowserView, Rectangle, WebContents } from 'electron';
 import type { AppServices } from '../app/services.ts';
 import { shellLayout } from './shell-layout.ts';
 import {
@@ -29,6 +29,8 @@ export class PanelLayout {
   width: number = PANEL_WIDTH;
   /** How far open the panel is drawn, 0 to 1. */
   progress = 0;
+  /** Where a web page sits in the window, kept for an agent's page that no shown page can lend its size. */
+  page: Rectangle | null = null;
   /** The slide animation, while it runs. */
   private motionTimer: NodeJS.Timeout | undefined = undefined;
   /** A pending save of the panel width. */
@@ -83,8 +85,8 @@ export class PanelLayout {
     const layout = shellLayout(bounds.width, bounds.height, progress, this.width, top);
     this.deps.shell.send('shell-layout', { ...layout, panelOpen: this.open });
     const whole = { x: 0, y: 0, width: bounds.width, height: bounds.height };
-    const page = view && this.coversWindow(view) ? whole : layout.page;
-    if (view && this.deps.shell.browsingMode) view.setBounds(page);
+    this.page = view && this.coversWindow(view) ? whole : layout.page;
+    if (view && this.deps.shell.browsingMode) view.setBounds(this.page);
     this.deps.shield.sync();
   }
 

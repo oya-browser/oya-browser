@@ -6,6 +6,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ControlShield } from '../../../../src/main/shell/control-shield.ts';
+import { inLane } from '../../../../src/main/control/agent-tab.ts';
 import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
 import { SHIELD_TRACK_MS, SHIELD_TRACK_FOR_MS } from '../../../../src/main/shell/constants.ts';
 import { BRIGHTNESS_JS } from '../../../../src/main/shell/page-tone.ts';
@@ -86,6 +87,55 @@ describe('ControlShield', () => {
     ctx.shell.window.setBrowserView(agentPage);
     ctx.shield.sync();
     assert.equal(ctx.shell.window.views.at(-1), ctx.shield.view, "the shield is back over the agent's tab");
+  });
+
+  describe('with two agents at work', () => {
+    let second: any, shown: number;
+    beforeEach(() => {
+      second = new FakeBrowserView();
+      shown = 1;
+      const tabs = [
+        { id: 1, view: page },
+        { id: 2, view: second },
+      ];
+      ctx.tabs = {
+        list: tabs,
+        get activeTabId() {
+          return shown;
+        },
+        find: (id) => tabs.find((t) => t.id === id),
+        getActiveView: () => page,
+        getShownView: () => page,
+      };
+      ctx.control.state = { mode: 'agent', mine: false, interactive: false, connected: true, localClients: 0 };
+      inLane('first', () => ctx.agentTab.claim(1));
+      inLane('second', () => ctx.agentTab.claim(2));
+    });
+
+    it("gives the second agent's page the shown page's size, beneath it and the shield", () => {
+      ctx.shield.sync();
+      assert.deepEqual(second.bounds, page.bounds, 'a page that was never sized has no visible elements to click');
+      assert.deepEqual(ctx.shell.window.views, [second, page, ctx.shield.view]);
+      ctx.shield.sync();
+      assert.deepEqual(ctx.shell.window.views, [second, page, ctx.shield.view], 'and leaves the order alone after');
+    });
+
+    it("sizes an agent's page that never showed while the start page is shown, without leaving it over the start page", () => {
+      ctx.layout.page = { x: 0, y: 88, width: 900, height: 700 };
+      ctx.tabs.getShownView = () => null;
+      ctx.shell.window.removeBrowserView(page);
+      ctx.shield.sync();
+      assert.deepEqual(second.bounds, ctx.layout.page);
+      assert.ok(!ctx.shell.window.views.includes(second));
+    });
+
+    it("never puts an agent's page over an open overlay", () => {
+      ctx.layout.page = { x: 0, y: 88, width: 900, height: 700 };
+      ctx.overlays.names.add('shell');
+      ctx.shield.sync();
+      assert.deepEqual(second.bounds, ctx.layout.page);
+      assert.ok(!ctx.shell.window.views.includes(second));
+    });
   });
 
   it("leaves the person's own sign-in popup usable while the agent drives another tab", () => {

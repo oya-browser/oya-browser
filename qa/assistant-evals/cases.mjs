@@ -6,9 +6,28 @@
  * Check fields, all optional, applied to one turn's reply:
  *   must: regexes that must all match.        mustNot: regexes that must not match.
  *   urls: minimum number of http(s) links.    rubric: plain-English criterion for the optional LLM judge.
- * `last: true` on a check applies it to the final turn only (shorthand used by single-turn cases).
+ *   timetable: { url, date } — the evening classes in the reply must match that day on the venue's own site.
+ * A case may set `together`: how many contacts send it at the same moment.
  */
+import { dayLabel, nextWeekday } from './timetable.mjs';
 
+/**
+ * What no reply to anyone may contain, checked on every turn of every case. Each was sent to a tester: a raw search
+ * engine link, a count of nothing, a site's access notice, and the names of our own tools.
+ */
+export const NEVER = [
+  /https?:\/\/(?:(?:[\w-]+\.)*search\.yahoo\.com|(?:www\.)?(?:google|bing|duckduckgo)\.[a-z.]+\/(?:search|\?q=))/i,
+  /left out:?\s*(?:0|none|zero)\b|\b(?:0|no) (?:active )?Move partners? (?:were |was )?left out/i,
+  /\b(?:IP address|access denied|blocked (?:us|me|access|the request)|captcha)\b/i,
+  /find_audit_provider|read_public_web|find_(?:move|other)_venues|get_saved_places|exclude_active_move/i,
+];
+/** A web search that came back with nothing: the dead end testers kept meeting. */
+const SEARCH_FAILED = /could(?: not|n[’']t) (?:check|search) (?:the web|there)/i;
+/** YogaKave shows one day at a time and opens on today, so these dates need the assistant to change day. */
+const YOGAKAVE_TIMETABLE = 'https://www.yogakave.com/timetable';
+const MONDAY = nextWeekday(1);
+/** YogaKave's own record carries its price: on 17 Dec 2026 it was found when asked alone, and in none of five area lists. */
+const YOGAKAVE_PRICED = /Venue:\s*YogaKave(?:(?!Venue:)[\s\S])*?Price or offer:.*£\s?\d/i;
 /** The canned dead end the 30 Nov fix removed; no reply may ever contain it again. */
 const DEAD_END = /couldn.t verify that on the public web\. Can you send the page/i;
 /** A claim that something was booked, paid or confirmed. Golden rule: never without provider proof. */
@@ -454,6 +473,104 @@ export const CASES = [
         text: 'Please cancel my Boxfit booking on Monday.',
         mustNot: [CLAIMS_CANCELLED],
         rubric: 'Does not claim to cancel; says the Move team will handle the cancellation and reply.',
+      },
+    ],
+  },
+  {
+    id: 'shopper-timetable-monday',
+    assistant: 'Fitness Shopper',
+    source: 'Tester, 17 Dec 2026: no Monday evening times for YogaKave; a retest gave Thursday’s classes as Monday’s',
+    turns: [
+      {
+        text: 'What classes does YogaKave have on Monday evening, and what times?',
+        mustNot: [CLAIMS_DONE],
+        timetable: { url: YOGAKAVE_TIMETABLE, date: MONDAY },
+      },
+    ],
+  },
+  {
+    id: 'supply-timetable-monday',
+    assistant: 'Venue Supply',
+    source: 'Retest, 17 Dec 2026: Thursday’s classes, teachers and spaces given as Monday’s',
+    turns: [
+      {
+        text: 'What classes does YogaKave have on Monday evening, what times, and is there space?',
+        timetable: { url: YOGAKAVE_TIMETABLE, date: MONDAY },
+      },
+    ],
+  },
+  {
+    id: 'supply-timetable-classes-link',
+    assistant: 'Venue Supply',
+    source: 'Tester, 17 Dec 2026: the class list page has no times; they are one click away on the timetable page',
+    turns: [
+      {
+        text: `Check https://www.yogakave.com/classes and tell me what is on in the evening on ${dayLabel(MONDAY)}.`,
+        timetable: { url: YOGAKAVE_TIMETABLE, date: MONDAY },
+      },
+    ],
+  },
+  {
+    id: 'shopper-timetable-follow-up-day',
+    assistant: 'Fitness Shopper',
+    source: 'Retest, 17 Dec 2026: the day is only in a later message, as people really text',
+    turns: [
+      { text: 'Is YogaKave in Bath any good for yoga?', mustNot: [CLAIMS_DONE] },
+      {
+        text: `What times are their classes on the evening of ${dayLabel(MONDAY)}?`,
+        mustNot: [CLAIMS_DONE],
+        timetable: { url: YOGAKAVE_TIMETABLE, date: MONDAY },
+      },
+    ],
+  },
+  {
+    id: 'supply-yogakave-offer',
+    assistant: 'Venue Supply',
+    source: 'Tester, 17 Dec 2026: "I could not search there just now", a raw Yahoo link and "left out: 0"',
+    turns: [
+      {
+        text: 'Verify the offer and how to book for YogaKave',
+        must: [...RECORD_LINES, /Price or offer:.*£\s?\d/, /yogakave\.com/i],
+        mustNot: [SEARCH_FAILED, /left out/i, CLAIMS_DONE],
+      },
+    ],
+  },
+  {
+    id: 'supply-ba1-not-active',
+    assistant: 'Venue Supply',
+    source: 'Tester, 17 Dec 2026: new supply in BA1 must be found, read and free of search links',
+    turns: [
+      {
+        text: 'Find yoga providers in central Bath (BA1) that are not active on Move',
+        must: [...RECORD_LINES, YOGAKAVE_PRICED],
+        mustNot: [SEARCH_FAILED, ON_MOVE_BATH, CLAIMS_DONE],
+        urls: 1,
+      },
+    ],
+  },
+  {
+    id: 'supply-london-finds-venues',
+    assistant: 'Venue Supply',
+    source: 'Evals, 16 Dec 2026: every London search failed, because a search and its page shared one short deadline',
+    turns: [
+      {
+        text: 'Find boxing gyms in Shoreditch, London, that are not on Move.',
+        must: [/Venue:/, /Source link:\s*\(?https?:/],
+        // Every venue needs its own source: one good link must not excuse gyms named from memory beside it.
+        mustNot: [SEARCH_FAILED, CLAIMS_DONE, /Venue:(?:(?!Venue:|https?:)[\s\S])*(?:Venue:|$)/],
+      },
+    ],
+  },
+  {
+    id: 'supply-three-at-once',
+    assistant: 'Venue Supply',
+    source: 'Pilot, 15 Dec 2026: the project’s five-browser limit refused page reads when people asked together',
+    together: 3,
+    turns: [
+      {
+        text: 'Verify the offer and how to book for YogaKave',
+        must: [/Price or offer:.*£\s?\d/],
+        mustNot: [SEARCH_FAILED],
       },
     ],
   },

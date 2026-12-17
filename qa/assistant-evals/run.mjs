@@ -6,13 +6,17 @@
  *
  *   OYA_PROJECT_KEY=...  node qa/assistant-evals/run.mjs [case-id ...]
  *
+ * REPEAT=5 asks every case that many times, because one right answer does not show an assistant is reliable: a case
+ * passes only when every try does. A case with `together: 3` is also sent by three contacts at the same moment.
+ *
  * Env: OYA_API_URL (default https://oyabrowser.com/api). Optional LLM judge for `rubric` checks, any
  * OpenAI-compatible endpoint: JUDGE_BASE_URL, JUDGE_API_KEY, JUDGE_MODEL. Without it, rubrics are listed for review.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CASES } from './cases.mjs';
+import { CASES, NEVER } from './cases.mjs';
+import { eveningFailures, readDay } from './timetable.mjs';
 
 /** Where the hosted API lives. */
 const API = process.env.OYA_API_URL || 'https://oyabrowser.com/api';
@@ -24,6 +28,8 @@ const REPLY_TIMEOUT_MS = 330_000;
 const POLL_MS = 2_000;
 /** Worker states that mean the reply is not ready yet. */
 const PENDING = new Set(['queued', 'running', 'pending']);
+/** How many times each case is asked, one after another. */
+const REPEAT = Number(process.env.REPEAT || 1);
 /** Results land next to this script. */
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'results');
 
@@ -55,6 +61,9 @@ async function api(path, init = {}) {
   if (!res.ok) throw Error(`${init.method || 'GET'} ${path} → ${res.status} ${JSON.stringify(body)}`);
   return body;
 }
+/** The tools a reply used, in order: a reply that names venues and used none made them up. */
+const toolsUsed = (trace = []) =>
+  trace.flatMap((e) => (e.name === 'tool.started' ? [e.tool] : e.name === 'browser.started' ? ['web page'] : []));
 /** Send one contact message and wait for its saved reply. */
 async function send(assistantId, contact, text, n) {
   const path = `/assistants/${assistantId}`;
@@ -72,6 +81,7 @@ async function send(assistantId, contact, text, n) {
     state: turn.state,
     reply: turn.reply ?? '',
     error: turn.error,
+    tools: toolsUsed(turn.trace),
     trace: turn.state === 'completed' ? undefined : turn.trace,
   };
 }
@@ -79,10 +89,26 @@ async function send(assistantId, contact, text, n) {
 function ruleFailures(check, reply) {
   const fails = [];
   for (const re of check.must ?? []) if (!re.test(reply)) fails.push(`missing ${re}`);
-  for (const re of check.mustNot ?? []) if (re.test(reply)) fails.push(`must not match ${re}`);
+  for (const re of [...NEVER, ...(check.mustNot ?? [])]) if (re.test(reply)) fails.push(`must not match ${re}`);
   const links = reply.match(/https?:\/\/\S+/g)?.length ?? 0;
   if (check.urls && links < check.urls) fails.push(`expected ≥${check.urls} links, got ${links}`);
   return fails;
+}
+/** Read each venue day once per run: every reply about it is held to the same timetable. */
+const days = new Map();
+/** The venue's real classes for a check, read from its own site. */
+function venueDay({ url, date }) {
+  const key = `${url} ${date.toISOString()}`;
+  if (!days.has(key)) days.set(key, readDay(api, url, date));
+  return days.get(key);
+}
+/** Failures against the venue's own timetable. A timetable we could not read fails too, named as ours and not the assistant's. */
+async function timetableFailures(check, reply) {
+  if (!check.timetable) return [];
+  return venueDay(check.timetable).then(
+    ({ classes, names }) => eveningFailures(reply, classes, names),
+    (error) => [`EVAL COULD NOT CHECK: ${error.message}`],
+  );
 }
 /** Ask the optional judge whether the reply meets the rubric; null when no judge is configured. */
 async function judge(rubric, transcript) {
@@ -100,16 +126,18 @@ async function judge(rubric, transcript) {
   return { pass: /^PASS/i.test(text), why: text.split('\n').slice(1).join(' ').trim() };
 }
 /** Run one case turn by turn on a fresh contact. */
-async function runCase(c, ids, stamp) {
+async function runCase(c, ids, contact) {
   const id = ids.get(c.assistant);
   if (!id) return { ...c, error: `No assistant named "${c.assistant}" in this project`, turns: [] };
-  const contact = `eval-${c.id}-${stamp}`;
   const turns = [];
   let transcript = '';
   for (const [n, t] of c.turns.entries()) {
     const out = await send(id, contact, t.text, n);
     transcript += `Contact: ${t.text}\nAssistant: ${out.reply}\n`;
-    const fails = out.state === 'completed' ? ruleFailures(t, out.reply) : [`turn ${out.state}: ${out.error ?? ''}`];
+    const fails =
+      out.state === 'completed'
+        ? [...ruleFailures(t, out.reply), ...(await timetableFailures(t, out.reply))]
+        : [`turn ${out.state}: ${out.error ?? ''}`];
     turns.push({
       text: t.text,
       ...out,
@@ -119,6 +147,17 @@ async function runCase(c, ids, stamp) {
     });
   }
   return { ...c, turns };
+}
+/** Every try of one case: REPEAT rounds, each sent by as many contacts at once as the case asks for. */
+async function tries(c, ids, stamp) {
+  // Read first, so the venue's browser is closed before the assistant needs one of the project's few.
+  await Promise.all(c.turns.filter((t) => t.timetable).map((t) => venueDay(t.timetable).catch(() => {})));
+  const all = [];
+  for (let round = 1; round <= REPEAT; round++) {
+    const contacts = Array.from({ length: c.together ?? 1 }, (_, n) => `eval-${c.id}-${stamp}-${round}-${n + 1}`);
+    all.push(...(await Promise.all(contacts.map((contact) => runCase(c, ids, contact)))));
+  }
+  return all;
 }
 /** A case passes when no rule failed and the judge passed every rubric; an unjudged rubric is not a pass. */
 const passed = (r) => !r.error && r.turns.every((t) => !t.fails.length && (!t.rubric || t.judged?.pass === true));
@@ -133,6 +172,7 @@ function markdown(results) {
     if (r.error) lines.push(`**Error:** ${r.error}`, '');
     for (const t of r.turns) {
       lines.push(`**Contact:** ${t.text}`, '', `**Assistant:** ${t.reply || '_(no reply)_'}`, '');
+      lines.push(`_Tools used: ${t.tools?.join(', ') || 'none'}_`, '');
       for (const f of t.fails) lines.push(`- ❌ ${f}`);
       if (t.rubric)
         lines.push(
@@ -153,9 +193,12 @@ async function main() {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const results = [];
   for (const c of cases) {
-    const r = await runCase(c, ids, stamp);
-    console.log(`${verdict(r)}  ${c.id}${!passed(r) && c.blocked ? '  (' + c.blocked + ')' : ''}`);
-    results.push(r);
+    const all = await tries(c, ids, stamp);
+    const worst = all.find((r) => !passed(r)) ?? all[0];
+    const score = all.length > 1 ? `  ${all.filter(passed).length}/${all.length} tries` : '';
+    console.log(`${verdict(worst)}  ${c.id}${score}${!passed(worst) && c.blocked ? '  (' + c.blocked + ')' : ''}`);
+    for (const r of all) for (const t of r.turns) for (const f of t.fails) console.log(`      ${f}`);
+    results.push(...all);
   }
   mkdirSync(OUT, { recursive: true });
   writeFileSync(

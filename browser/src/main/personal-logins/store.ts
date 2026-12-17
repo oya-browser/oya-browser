@@ -53,7 +53,7 @@ function inspectFile(file: string, descriptor: number): fs.BigIntStats {
 }
 
 /** Read at most the validated size. Never decode a partial or growing vault as a complete snapshot. */
-function snapshot(file: string, descriptor: number): Buffer {
+function readVaultSnapshot(file: string, descriptor: number): Buffer {
   const before = inspectFile(file, descriptor);
   const bytes = Buffer.alloc(Number(before.size));
   const read = fs.readSync(descriptor, bytes);
@@ -68,7 +68,7 @@ function readBytes(file: string): Buffer | undefined {
   const descriptor = openFile(file);
   if (descriptor === undefined) return;
   try {
-    return snapshot(file, descriptor);
+    return readVaultSnapshot(file, descriptor);
   } finally {
     fs.closeSync(descriptor);
   }

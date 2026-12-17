@@ -14,7 +14,7 @@ import { recordKeelReport } from './keel-repository.ts';
 /** Keel telemetry routes mounted under /api. */
 export const router = Router({ caseSensitive: true });
 
-/** POST /telemetry/keel/ping accepts only the anonymous fields keel-license sends. */
+/** POST /telemetry/keel/ping accepts allowlisted legacy and optional desktop reports. */
 router.post('/telemetry/keel/ping', async (req, res) => {
   if (!hosted()) throw notFound('Route');
   if (!consume('installPing', `keel:${clientAddress(req)}`).allowed)

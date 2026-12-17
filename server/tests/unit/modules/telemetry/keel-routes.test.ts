@@ -55,7 +55,7 @@ describe('POST /api/telemetry/keel/ping', () => {
     assert.deepEqual(await post({ ...PING, path: '/private/repo' }), { status: 200, body: { ok: true } });
     const [row] = await getConnection().select('keel_usage', {});
     const { received_at, runtime_ms, project_ids, ...report } = row;
-    assert.deepEqual(report, PING);
+    assert.deepEqual(report, { ...PING, report_source: null });
     assert.equal(runtime_ms, null);
     assert.equal(project_ids, null);
     assert.ok(Number.isFinite(Date.parse(received_at)));

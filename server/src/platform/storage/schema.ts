@@ -156,6 +156,7 @@ export const TABLES: Record<string, Table> = {
       received_at: 'time',
       runtime_ms: 'int',
       project_ids: 'json',
+      report_source: 'text',
     },
   },
   // Mutable reporting presence stays independent of the immutable daily usage snapshots.
@@ -164,6 +165,7 @@ export const TABLES: Record<string, Table> = {
     columns: {
       ...{ install_id: 'text', first_seen: 'time', last_seen: 'time', version: 'text', os: 'text' },
       license_id: 'text',
+      report_source: 'text',
     },
   },
   // Downloads and update checks, counted per UTC day, kind and platform.

@@ -23,7 +23,9 @@ export interface KeelReport {
   /** Current installation metadata, checked by the legacy boundary. */ identity: Omit<
     ReturnType<typeof parseKeelPing>,
     'day' | 'steps'
-  >;
+  > & {
+    /** Only the new desktop client declares voluntary reporting. */ report_source?: string;
+  };
   /** Completed usage days; empty for a presence-only request. */ reports: KeelDay[];
 }
 
@@ -81,7 +83,15 @@ function versioned(body, now: string): KeelReport {
   const { day: _, steps: __, ...identity } = parseKeelPing({ ...body, day: '', steps: 0 });
   if (!Array.isArray(body.reports) || body.reports.length > KEEL_BATCH_DAYS)
     throw invalid('reports', 'bounded daily reports', undefined);
-  return { identity, reports: dailyReports(body.reports, identity, now) };
+  return { identity: { ...identity, ...source(body) }, reports: dailyReports(body.reports, identity, now) };
+}
+
+/** Unmarked senders stay historical. The desktop protocol never accepts a license identifier. */
+function source(body) {
+  if (body.report_source === undefined) return {};
+  if (body.report_source !== 'desktop-opt-in' || body.license_id !== null)
+    throw invalid('report_source', 'desktop-opt-in with no license', undefined);
+  return { report_source: 'desktop-opt-in' };
 }
 
 /** Duplicate day identities are rejected before the repository starts any writes. */

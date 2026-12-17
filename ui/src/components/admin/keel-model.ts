@@ -25,8 +25,8 @@ export function coverageText(measured: number, reports: number): string {
 /** Unknown and mixed instrumentation each explain precisely what the administrator is seeing. */
 export function measurementNote(usage: KeelUsage): string {
   if (!usage.runtime_reports && !usage.project_reports)
-    return 'Hours and project counts will appear as updated Keel installations report. Existing reports do not include these measurements.';
+    return 'Existing reports do not include these measurements. Runtime and project counts are unavailable.';
   if (usage.runtime_reports < usage.reports || usage.project_reports < usage.reports)
     return 'Runtime and project totals include measured reports only. Some reports do not include these measurements.';
-  return 'Agent runtime includes tools and approval waits during supervised runs. Concurrent lanes add agent-hours; idle sessions, verification and automatic commits are excluded.';
+  return 'Agent runtime includes tools and approval waits during supervised runs. Concurrent lanes add agent-hours. Idle sessions, verification and automatic commits are excluded.';
 }

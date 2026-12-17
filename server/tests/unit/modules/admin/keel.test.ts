@@ -6,6 +6,7 @@ import { ownDataDir } from '../../support/data-dir.ts';
 ownDataDir('oya-admin-keel-');
 const { getConnection } = await import('../../../../src/platform/storage/index.ts');
 const { keelOverview } = await import('../../../../src/modules/admin/service.ts');
+const { recordKeelReport } = await import('../../../../src/modules/telemetry/keel-repository.ts');
 const NOW = Date.parse('2026-11-03T12:00:00.000Z');
 
 /** Seeds original rows to exercise local-driver migration rather than fabricated presence dates. */
@@ -86,6 +87,33 @@ describe('Keel admin snapshot', () => {
     assert.equal(view.installs.total, 1);
     assert.equal(view.installs.active, 0);
     assert.equal(view.licenses.total, 0);
+  });
+
+  it('keeps desktop participation, measured zeros and older daily reports separate across retries', async () => {
+    const identity = {
+      install_id: 'mobile-independent',
+      version: '0.4.156',
+      os: 'macos',
+      license_id: null,
+      report_source: 'desktop-opt-in',
+    };
+    await usage('old', '2026-11-02', { license_id: null });
+    await recordKeelReport({ identity, reports: [] }, new Date(NOW).toISOString());
+    const first = await keelOverview(NOW);
+    assert.equal(first.desktop.installs.active, 1);
+    assert.equal(first.desktop.usage.reports, 0);
+    assert.equal(first.desktop.usage.runtime_ms, null);
+    const reports = [{ day: '2026-11-02', steps: 0, project_ids: [], runtime_ms: 0 }];
+    await recordKeelReport({ identity, reports }, new Date(NOW).toISOString());
+    await recordKeelReport({ identity, reports }, new Date(NOW).toISOString());
+    const view = await keelOverview(NOW);
+    assert.equal(view.desktop.usage.reports, 1);
+    assert.equal(view.desktop.usage.runtime_ms, 0);
+    assert.equal(view.desktop.usage.projects, 0);
+    assert.equal(view.desktop.usage.steps, 0);
+    assert.equal(view.legacy.usage.steps, 10);
+    assert.equal(view.legacy.installs.active, 1);
+    assert.equal(view.usage.reports, 2);
   });
 
   it('bounds identity tables without truncating headline totals', async () => {

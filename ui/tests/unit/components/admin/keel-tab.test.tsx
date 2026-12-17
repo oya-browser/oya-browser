@@ -16,6 +16,32 @@ afterEach(() => {
 });
 
 describe('Keel tab', () => {
+  it('separates presence from measured activity and keeps legacy data collapsed', async () => {
+    const usage = { reports: 0, runtime_reports: 0, project_reports: 0, runtime_ms: null, projects: null, steps: 0 };
+    const desktop = { ...KEEL_SNAPSHOT, usage, days: [] };
+    vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: KEEL_SNAPSHOT });
+    render(<KeelTab />);
+    expect(await screen.findByText('Awaiting first daily report')).toBeTruthy();
+    expect(screen.getByText(/Legacy reports/).closest('details')?.open).toBe(false);
+    expect(screen.getByText(/Latest desktop receipt/)).toBeTruthy();
+    expect(screen.getAllByLabelText('Not reported').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows a reported zero with coverage and clears both cohorts on denied refresh', async () => {
+    const usage = { ...KEEL_SNAPSHOT.usage, runtime_ms: 0, steps: 0, projects: 0 };
+    const desktop = { ...KEEL_SNAPSHOT, usage };
+    vi.mocked(adminKeel)
+      .mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: KEEL_SNAPSHOT })
+      .mockRejectedValueOnce(Object.assign(new Error('Access denied'), { code: 'forbidden' }));
+    render(<KeelTab />);
+    expect(await screen.findByText(/1 of 30 days with reports/)).toBeTruthy();
+    expect(screen.getByLabelText('0.0 h')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Keel usage' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/Legacy reports/)).toBeNull();
+    expect(screen.queryByText(/Latest desktop receipt/)).toBeNull();
+  });
+
   it('keeps a previous snapshot and offers retry when refresh fails', async () => {
     vi.mocked(adminKeel).mockResolvedValueOnce(KEEL_SNAPSHOT).mockRejectedValueOnce(new Error('Offline'));
     render(<KeelTab />);

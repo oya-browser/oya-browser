@@ -46,7 +46,17 @@ function installMetadata(row) {
 export async function keelOverview(now = Date.now()) {
   const period = keelPeriod(now);
   const rows = await keelRows(period.from);
-  return snapshot(rows, period, now);
+  return {
+    ...snapshot(rows, period, now),
+    desktop: snapshot(cohort(rows, true), period, now),
+    legacy: snapshot(cohort(rows, false), period, now),
+  };
+}
+
+/** Split before ranking or limiting. A new presence cannot relabel a past day of usage. */
+function cohort(rows: Awaited<ReturnType<typeof keelRows>>, desktop: boolean) {
+  const keep = (row: Record<string, unknown>) => (row.report_source === 'desktop-opt-in') === desktop;
+  return { installs: rows.installs.filter(keep), usage: rows.usage.filter(keep) };
 }
 
 /** Scope and freshness describe this snapshot rather than a potentially late usage date. */

@@ -50,17 +50,17 @@ function Snapshot({ data }: { /** Last successful snapshot. */ data: KeelSnapsho
   return (
     <>
       <KeelMetrics data={data} />
-      <div className="space-y-2 text-xs text-text-muted">
+      <div className="space-y-2 text-sm text-text-muted">
         <p>{measurementNote(data.usage)}</p>
         <p>
-          Agent-hours include tool execution and approval waits; concurrent runs add together. Idle app time is
+          Agent-hours include tool execution and approval waits. Concurrent runs add together. Idle app time is
           excluded.
         </p>
         <p>
-          Active projects are repositories where a supervised run started during the period; worktrees on one install
+          Active projects are repositories where a supervised run started during the period. Worktrees on one install
           count once.
         </p>
-        <p>Reports arrive daily and can arrive late. Active means recently reporting, not online now.</p>
+        <p>Reports can arrive late. Active means a report arrived in the last seven days.</p>
         <p>Latest report {reportTime(data.latest_report)}.</p>
         {!data.installs.total ? (
           <p>No Keel reports received yet.</p>
@@ -75,6 +75,64 @@ function Snapshot({ data }: { /** Last successful snapshot. */ data: KeelSnapsho
   );
 }
 
+/** A presence receipt can precede the first complete day. Its empty window is not evidence of inactivity. */
+function DailyStatus({ data }: { /** Voluntary reporting cohort. */ data: KeelSnapshot }) {
+  if (!data.installs.total) return <p>No participating desktops have reported yet.</p>;
+  if (!data.usage.reports)
+    return <p>{data.installs.active ? 'Awaiting first daily report' : 'No daily reports in this period.'}</p>;
+  const covered = data.days.filter((day) => day.reports > 0).length;
+  return (
+    <p>
+      {covered} of {data.period.days} days with reports · {data.period.from} to {data.period.to} UTC.{' '}
+      {measurementNote(data.usage)}
+    </p>
+  );
+}
+
+/** The latest desktop receipt is independent of the time the staff member refreshed this page. */
+function Desktop({ data }: { /** Marked desktop reports only. */ data: KeelSnapshot }) {
+  return (
+    <>
+      <KeelMetrics data={data} desktop />
+      <div className="space-y-2 text-sm text-text-muted">
+        <DailyStatus data={data} />
+        <p>
+          Only installations that opt in under Settings → Privacy appear here. Daily activity starts on the next full
+          UTC day and can arrive late.
+        </p>
+        <p>
+          Steps count distinct agent tool calls that perform work. Projects count repositories where a run started.
+          Worktrees on the same installation count once.
+        </p>
+        <p className="text-xs">Latest desktop receipt · {reportTime(data.latest_report)}</p>
+      </div>
+      {data.usage.reports > 0 && <KeelCharts data={data} />}
+      {data.installs.total > 0 && <KeelInstallations data={data} desktop />}
+    </>
+  );
+}
+
+/** Keep historical license-era data accessible without folding it into modern adoption. */
+function Activity({ data }: { /** Staff snapshot. */ data: KeelSnapshot }) {
+  if (!data.desktop || !data.legacy) return <Snapshot data={data} />;
+  return (
+    <>
+      <Desktop data={data.desktop} />
+      <details className="border-t border-border">
+        <summary className="cursor-pointer py-4 text-sm font-medium text-text">
+          Legacy reports · {data.legacy.installs.total} installations
+        </summary>
+        <div className="flex flex-col gap-6">
+          <p className="text-sm text-text-muted">
+            Older versions used a separate reporting system. These measurements exclude current opt-in reports.
+          </p>
+          <Snapshot data={data.legacy} />
+        </div>
+      </details>
+    </>
+  );
+}
+
 /** Opening this tab starts its own guarded request independently of overview and billing. */
 export function KeelView({ state }: { /** Independent protected feed. */ state: ReturnType<typeof useKeel> }) {
   return (
@@ -82,7 +140,7 @@ export function KeelView({ state }: { /** Independent protected feed. */ state: 
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-display text-xl text-text">Keel</h2>
-          <p className="text-xs text-text-muted">Reported installation and agent activity</p>
+          <p className="text-sm text-text-muted">Reported installation and agent activity</p>
         </div>
         <Refresh {...state} />
       </div>
@@ -97,7 +155,7 @@ export function KeelView({ state }: { /** Independent protected feed. */ state: 
           {state.error}
         </p>
       )}
-      {!state.snapshot && state.loading ? <Loading /> : state.snapshot && <Snapshot data={state.snapshot} />}
+      {!state.snapshot && state.loading ? <Loading /> : state.snapshot && <Activity data={state.snapshot} />}
     </div>
   );
 }

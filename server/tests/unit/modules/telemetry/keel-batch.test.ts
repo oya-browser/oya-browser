@@ -14,6 +14,14 @@ const NOW = '2026-11-03T12:00:00.000Z';
 const batch = (reports = [DAY]) => ({ ...IDENTITY, schema_version: 2, reports });
 
 describe('Keel batch validation', () => {
+  it('accepts explicitly marked desktop batches and presence without inferring consent from a version', () => {
+    const input = { ...batch([]), report_source: 'desktop-opt-in' };
+    assert.equal(parseKeelReport(input, NOW).identity.report_source, input.report_source);
+    assert.equal(parseKeelReport({ ...batch(), version: '9.9.9' }, NOW).identity.report_source, undefined);
+    assert.throws(() => parseKeelReport({ ...input, license_id: 'license' }, NOW));
+    assert.throws(() => parseKeelReport({ ...input, report_source: 'invalid' }, NOW));
+  });
+
   it('preserves legacy counters and leaves their measurements unavailable', () => {
     const { identity, reports } = parseKeelReport({ ...IDENTITY, day: '', steps: 0 }, NOW);
     assert.deepEqual(identity, IDENTITY);

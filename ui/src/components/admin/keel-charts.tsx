@@ -58,7 +58,9 @@ function Chart({
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-card p-3">
       <h3 className="text-xs font-medium text-text">{label}</h3>
       <Bars days={data.days} field={field} />
-      <p className="text-[11px] text-text-dim">Dashed baseline: not reported. Dashed bar top: partial coverage.</p>
+      <p className="text-xs text-text-dim">
+        A dashed baseline means no report. A dashed bar top marks partial coverage.
+      </p>
     </div>
   );
 }
@@ -94,7 +96,6 @@ export function KeelCharts({ data }: { /** Snapshot. */ data: KeelSnapshot }) {
         <Chart data={data} field="runtime_ms" label="Agent runtime" />
         <Chart data={data} field="steps" label="Reported steps" />
       </div>
-      <p className="text-xs text-text-dim">Older releases may undercount steps.</p>
       <DailyTable data={data} />
     </Section>
   );

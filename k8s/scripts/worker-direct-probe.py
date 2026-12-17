@@ -1,5 +1,4 @@
 """Run inside the test network only. Echo opaque bytes across an upgraded socket during renewal."""
-from pathlib import Path
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha1
@@ -12,6 +11,7 @@ import ssl
 import time
 
 HOST = "worker.oyabrowser.com"
+CDP_HOST = "cdp.oyabrowser.com"
 KEY = b64encode(b"the sample nonce").decode()
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 HANDSHAKE = (f"GET /ws HTTP/1.1\r\nHost: {HOST}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -38,14 +38,15 @@ class Worker(BaseHTTPRequestHandler):
             self.connection.sendall(data)
 
 
-ctx = ssl.create_default_context(cafile="/certs/first.crt")
-ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-ctx.load_verify_locations("/certs/next.crt")
-ctx.hostname_checks_common_name = True
-
-
 def connect(host=HOST):
-    """Trust just the two synthetic certificates and require the worker name."""
+    """Keep each listener's trust roots local to its handshake, including the CDP expiry fixture."""
+    directory = "/cdp" if host == CDP_HOST else "/certs"
+    ctx = ssl.create_default_context(cafile=f"{directory}/first.crt")
+    ctx.load_verify_locations(f"{directory}/next.crt")
+    if host == CDP_HOST:
+        ctx.load_verify_locations("/cdp/expired.crt")
+    ctx.hostname_checks_common_name = True
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     raw = socket.create_connection(("127.0.0.1", 8443), timeout=4)
     return ctx.wrap_socket(raw, server_hostname=host)
 
@@ -124,7 +125,6 @@ def unavailable_cdp(host):
         pass
     shutil.copyfile("/cdp/first.key", "/cdp/tls.key")
     shutil.copyfile("/cdp/expired.crt", "/cdp/tls.crt")
-    ctx.load_verify_locations("/cdp/expired.crt")
     try:
         connect(host).close()
         raise AssertionError("CDP succeeded with an expired certificate")
@@ -153,9 +153,7 @@ def renew_cdp(host, live):
 
 def cdp():
     """Only the exact ticket upgrade crosses this boundary. The real gateway verifies the credential."""
-    host = "cdp.oyabrowser.com"
-    for cert in ("first", "next"):
-        ctx.load_verify_locations(f"/cdp/{cert}.crt")
+    host = CDP_HOST
     unavailable_cdp(host)
     target = "/connect?ticket=" + "x" * 43 + "&browser=warm-1"
     valid = HANDSHAKE.replace(HOST, host).replace("/ws", target).replace("Authorization: fake", "Cookie: test")

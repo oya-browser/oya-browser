@@ -28,7 +28,7 @@ export function layout() {
   requireOK(installed.length === 1, 'Expected one Docker layout. Check .env and deployments/docker/.env.');
   const selected = installed[0];
   const dir = join(process.cwd(), selected.dir);
-  return { ...selected, dir, config: join(dir, selected.manifest), env: join(dir, '.env') };
+  return { ...selected, cwd: selected.dir, dir, config: join(dir, selected.manifest), env: join(dir, '.env') };
 }
 
 /** Parse only generated assignment lines. The updater never evaluates .env as shell. */
@@ -77,10 +77,10 @@ function settings(stack) {
   return text;
 }
 
-/** Explicit ownership prevents Compose discovery from selecting a parent or override file. */
+/** Resolve fixed arguments in the selected layout. Absolute checkout paths are only for ownership and file I/O. */
 function compose(stack, args, error = CHECK, options = {}) {
-  const common = ['compose', '--project-directory', stack.dir, '-f', stack.config, '--env-file', stack.env];
-  return command('docker', [...common, ...args], error, options);
+  const common = ['compose', '--project-directory', '.', '-f', stack.manifest, '--env-file', '.env'];
+  return command('docker', [...common, ...args], error, { ...options, cwd: stack.cwd });
 }
 
 /** Inspect only ownership labels, not the environment which holds credentials. */

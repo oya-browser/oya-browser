@@ -11,6 +11,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -68,6 +69,7 @@ else cat > "$HOME/cron";fi
     join(bin, 'docker'),
     `#!/bin/sh
 echo "$*" >>"$HOME/docker"
+if [ "$1" = compose ]; then echo "$PWD $*" >>"$HOME/compose"; fi
 echo "PRIVATE_SAMPLE" >&2
 case "$*" in
  *"ps --all --quiet"*) if [ ! -f "$HOME/absent" ];then echo aaaaaaaaaaaaa;fi;;
@@ -77,7 +79,7 @@ case "$*" in
  *"node -p"*) cat "$HOME/version";;
  *"readyz"*) test ! -f "$HOME/fail-ready";;
  version*) echo linux/amd64;;
- *"up -d"*) test ! -f "$HOME/fail-up" || exit 1;rm -f "$HOME/stopped";node -p "require('./browser/package.json').version" > "$HOME/version";;
+ *"up -d"*) test ! -f "$HOME/fail-up" || exit 1;rm -f "$HOME/stopped";cd "$HOME/app space" || exit 1;node -p "require('./browser/package.json').version" > "$HOME/version";;
  *build*) echo "PRIVATE_SAMPLE"; if [ -f "$HOME/edit-during-build" ];then echo UPDATED=1 > deployments/docker/oya.env;fi; if [ -f "$HOME/stop-during-build" ]; then touch "$HOME/stopped";fi; test ! -f "$HOME/fail-build";;
  *) exit 1;;
 esac
@@ -230,6 +232,25 @@ test('an inaccessible user crontab is never overwritten', (t) => {
   assert.ok(!existsSync(f.path('cron')));
 });
 
+test('linked or nonregular settings block updates before Docker starts', (t) => {
+  const f = fixture(t);
+  const linked = f.path('linked');
+  write(linked, read(f.env));
+  rmSync(f.env);
+  symlinkSync(linked, f.env);
+  assert.match(f.run('run', false), /regular file/);
+  rmSync(f.env);
+  mkdirSync(f.env);
+  assert.match(f.run('run', false), /regular file/);
+  assert.ok(!existsSync(f.path('docker')));
+});
+
+/** Absolute paths, including spaces in the checkout name, must stay out of Compose arguments. */
+function verifyCompose(f, dir, manifest) {
+  const prefix = dir + ' compose --project-directory . -f ' + manifest + ' --env-file .env ';
+  for (const line of read(f.path('compose')).trim().split('\n')) assert.ok(line.startsWith(prefix), line);
+}
+
 test('a shallow SQLite checkout advances only the server, then skips unchanged versions', (t) => {
   const f = fixture(t),
     before = read(f.env);
@@ -241,6 +262,7 @@ test('a shallow SQLite checkout advances only the server, then skips unchanged v
   assert.equal(calls.match(/ up -d/g).length, 1);
   assert.doesNotMatch(calls, /--scale|--remove-orphans| pull | down /);
   assert.match(calls, /--no-deps .*server/);
+  verifyCompose(f, f.app, 'docker-compose.yml');
   assert.equal(statSync(f.state).mode & 0o777, 0o600);
 });
 
@@ -251,6 +273,7 @@ test('Postgres preserves secrets and browser pins and replaces only the server i
   assert.match(read(f.env), /OYA_IMAGE=oya-control-plane:auto-[a-f0-9]{64}-a/);
   assert.equal(read(f.env).replace(/auto-[a-f0-9]{64}-a/, 'original'), before);
   assert.match(read(f.path('docker')), /--force-recreate control-plane/);
+  verifyCompose(f, join(f.app, 'deployments/docker'), 'compose.yaml');
   assert.doesNotMatch(read(f.state), /PRIVATE_SAMPLE/);
 });
 

@@ -4,6 +4,7 @@
  */
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import https from 'node:https';
 import { exec, patch, usable } from '../../../../../../src/drivers/sandbox/workers/warm/kube-api.ts';
 import { frame, kubeServer, selfSigned, succeeded, type KubeScript } from '../../../../support/kube-server.ts';
 
@@ -77,18 +78,17 @@ describe('patch', () => {
     assert.equal(seen.patches.length, 0);
   });
 
-  it('verifies the server even when the process was told not to', async () => {
-    const saved = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  it('explicitly requires certificate verification for both patch and exec', async (t) => {
     const { cluster, seen } = await serve();
     const impostor = { ...cluster, ca: selfSigned().cert };
-    try {
-      await assert.rejects(patch(impostor, 'pool', 'a', FENCED), /did not complete/);
-      await assert.rejects(exec(impostor, TARGET, SECRET), /Kubernetes exec failed/);
-    } finally {
-      if (saved === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-      else process.env.NODE_TLS_REJECT_UNAUTHORIZED = saved;
-    }
+    const request = t.mock.method(https, 'request');
+    await assert.rejects(patch(impostor, 'pool', 'a', FENCED), /did not complete/);
+    await assert.rejects(exec(impostor, TARGET, SECRET), /Kubernetes exec failed/);
+    const options = request.mock.calls.map((call) => call.arguments[0] as https.RequestOptions);
+    assert.deepEqual(
+      options.map((o) => o.rejectUnauthorized),
+      [true, true],
+    );
     assert.deepEqual([seen.patches.length, seen.execs.length], [0, 0]);
   });
 });

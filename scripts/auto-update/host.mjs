@@ -1,7 +1,20 @@
 /** Bounded host commands, safe diagnostics and durable state, independent of the running server. */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { DIRECTORY, OUTPUT_LIMIT, PRIVATE, PROBE_MS, STOP_MS } from './constants.mjs';
 
@@ -66,8 +79,10 @@ function environment() {
 }
 
 /** Never pass an argument through a shell or inherit arbitrary credential and project overrides. */
-export async function command(bin, args, error, { timeout = PROBE_MS, input, quiet = false, emptyCron = false } = {}) {
+export async function command(bin, args, error, options = {}) {
+  const { cwd, timeout = PROBE_MS, input, quiet = false, emptyCron = false } = options;
   const child = spawn(bin, args, {
+    cwd,
     env: environment(),
     detached: true,
     stdio: ['pipe', quiet ? 'ignore' : 'pipe', emptyCron ? 'pipe' : 'ignore'],
@@ -107,10 +122,29 @@ export async function command(bin, args, error, { timeout = PROBE_MS, input, qui
   return text;
 }
 
-/** Refuse to follow symlinks when reading settings or state. */
+const REGULAR_FILE = 'Expected a regular file. Check the deployment and update state paths.';
+
+/** Reject links at open time and avoid waiting for a writer if the path is a pipe. */
+function openFile(path) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
+  requireOK(O_NOFOLLOW, REGULAR_FILE);
+  try {
+    return openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  } catch (error) {
+    requireOK(error.code !== 'ELOOP', REGULAR_FILE);
+    throw error;
+  }
+}
+
+/** Read the same file we validated even if settings or state are replaced concurrently. */
 export function file(path) {
-  requireOK(lstatSync(path).isFile(), 'Expected a regular file. Check the deployment and update state paths.');
-  return readFileSync(path, 'utf8');
+  const descriptor = openFile(path);
+  try {
+    requireOK(fstatSync(descriptor).isFile(), REGULAR_FILE);
+    return readFileSync(descriptor, 'utf8');
+  } finally {
+    closeSync(descriptor);
+  }
 }
 
 /** Replace settings or state in one rename, never via a shared temporary directory. */

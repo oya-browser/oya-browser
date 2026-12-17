@@ -30,12 +30,48 @@ interface Vault extends LoginSnapshot, LoginOwner {
   version: number;
 }
 
-/** Avoid following a symlink to an unrelated file or allocating an unbounded input buffer. */
-function readBytes(file: string): Buffer | undefined {
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return;
+/** Only an absent entry is an empty vault. A dangling link can also make open fail with ENOENT on Windows. */
+function openFile(file: string): number | undefined {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  try {
+    return fs.openSync(file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !fs.lstatSync(file, { throwIfNoEntry: false })) return;
+    throw new LoginError('storage');
+  }
+}
+
+/** Check the opened file before allocating. Windows lacks O_NOFOLLOW, so verify the directory entry too. */
+function inspectFile(file: string, descriptor: number): fs.BigIntStats {
+  const stat = fs.fstatSync(descriptor, { bigint: true });
   if (!stat.isFile() || !stat.size || stat.size > MAX_FILE_BYTES) throw new LoginError('storage');
-  return fs.readFileSync(file);
+  if (!fs.constants.O_NOFOLLOW) {
+    const entry = fs.lstatSync(file, { bigint: true });
+    if (!entry.isFile() || stat.dev !== entry.dev || stat.ino !== entry.ino) throw new LoginError('storage');
+  }
+  return stat;
+}
+
+/** Read at most the validated size. Never decode a partial or growing vault as a complete snapshot. */
+function snapshot(file: string, descriptor: number): Buffer {
+  const before = inspectFile(file, descriptor);
+  const bytes = Buffer.alloc(Number(before.size));
+  const read = fs.readSync(descriptor, bytes);
+  const after = fs.fstatSync(descriptor, { bigint: true });
+  if (read !== bytes.length || after.size !== before.size || after.mtimeNs !== before.mtimeNs)
+    throw new LoginError('storage');
+  return bytes;
+}
+
+/** Keep validation and reads on the same open file across concurrent renames. */
+function readBytes(file: string): Buffer | undefined {
+  const descriptor = openFile(file);
+  if (descriptor === undefined) return;
+  try {
+    return snapshot(file, descriptor);
+  } finally {
+    fs.closeSync(descriptor);
+  }
 }
 
 /** Create and rename in the same directory. Never unlink someone else's file on an exclusive-create failure. */

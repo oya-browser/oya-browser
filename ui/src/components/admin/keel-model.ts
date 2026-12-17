@@ -5,6 +5,11 @@ import type { KeelUsage } from './keel-types';
 /** Counts use a stable locale for compact, readable administrative tables. */
 export const keelCount = (count: number) => count.toLocaleString('en-US');
 
+/** Keep the headline, disclosure and table counts in agreement for one reporting installation. */
+export function keelTotal(count: number, unit: 'installation' | 'reported ID') {
+  return `${keelCount(count)} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 /** Very small positive runtimes stay visibly different from measured zero. */
 export function runtimeText(milliseconds: number | null): string {
   if (milliseconds === null) return '—';
@@ -18,6 +23,7 @@ export const measuredLabel = (value: number | null, text: string) => (value === 
 /** Coverage counts actual daily snapshots, excluding presence-only markers. */
 export function coverageText(measured: number, reports: number): string {
   if (!measured) return 'Not reported';
+  if (reports === 1) return '1 daily report measured';
   const coverage = `${keelCount(measured)} of ${keelCount(reports)} daily reports`;
   return measured < reports ? `Partial coverage · ${coverage}` : `${coverage} measured`;
 }
@@ -25,8 +31,8 @@ export function coverageText(measured: number, reports: number): string {
 /** Unknown and mixed instrumentation each explain precisely what the administrator is seeing. */
 export function measurementNote(usage: KeelUsage): string {
   if (!usage.runtime_reports && !usage.project_reports)
-    return 'Hours and project counts will appear as updated Keel installations report. Existing reports do not include these measurements.';
+    return 'Existing reports do not include these measurements. Runtime and project counts are unavailable.';
   if (usage.runtime_reports < usage.reports || usage.project_reports < usage.reports)
     return 'Runtime and project totals include measured reports only. Some reports do not include these measurements.';
-  return 'Agent runtime includes tools and approval waits during supervised runs. Concurrent lanes add agent-hours; idle sessions, verification and automatic commits are excluded.';
+  return 'Agent runtime includes tools and approval waits during supervised runs. Concurrent lanes add agent-hours. Idle sessions, verification and automatic commits are excluded.';
 }

@@ -6,9 +6,10 @@ import { initializeKeelInstalls } from '../telemetry/index.ts';
 export async function keelRows(since: string) {
   await initializeKeelInstalls();
   const db = getKeelConnection();
-  const [installs, usage] = await Promise.all([
+  const [installs, sources, usage] = await Promise.all([
     db.select('keel_installs', {}, { order: ['last_seen', 'desc'] }),
+    db.select('keel_install_sources', {}, { order: ['last_seen', 'desc'] }),
     db.select('keel_usage', { day: { gte: since } }),
   ]);
-  return { installs, usage };
+  return { installs, sources, usage };
 }

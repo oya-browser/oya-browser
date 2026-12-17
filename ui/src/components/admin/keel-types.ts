@@ -34,6 +34,8 @@ export interface KeelLicense {
 
 /** Bounded snapshot behind the staff authentication and MFA guard. */
 export interface KeelSnapshot {
+  /** Marked desktop senders, separate from the older combined API. */ desktop?: KeelSnapshot;
+  /** Unmarked daily and presence reports. Never used to estimate desktop participation. */ legacy?: KeelSnapshot;
   /** When this snapshot was generated. */ generated_at: string;
   /** Latest server receipt, or null before any report. */ latest_report: string | null;
   /** Explicit completed-day and reporting-presence windows. */ period: {

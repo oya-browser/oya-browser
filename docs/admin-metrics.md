@@ -53,25 +53,40 @@ reported license IDs use rolling seven-day server receipts, independently of imm
 usage dates. License IDs are not full signed keys and do not establish issued-key
 inventory or validity. Tables show at most fifty rows; headline populations are complete.
 
-Usage covers thirty completed UTC dates. Agent-hours sum supervised top-level run
+Usage covers thirty completed UTC dates. Desktop steps count distinct requests for
+tools such as commands, edits and web searches. A declined request still counts.
+Repeated start and completion events for one request count once. Agent-hours sum
+supervised top-level run
 intervals, including tools and approval waits, while excluding idle persistent sessions,
 followers, verification and autocommit. Concurrent lanes add. Projects count distinct
 (installation, opaque repository) identities where a supervised run started in the
 period. Worktrees on one installation deduplicate; the same repository on two installs
 counts twice. No repository path, name, remote, prompt or transcript is reported.
 
-New senders use schema 2 with up to seven immutable daily snapshots per request,
+Opt-in desktop senders use schema 3 with up to seven immutable daily snapshots per request,
 independently nullable runtime/project measurements, and an empty report list for presence.
 Old six-field senders remain accepted. New measurements begin the next full UTC day after
-upgrade. Legacy measurements remain null; independently measured values fill a missing
-measurement once without overwriting original steps or receipt time. Coverage is shown
-beside totals. Old releases can undercount steps. The sender checkpoints monotonic runtime,
+opt-in. The first report for an installation and UTC day keeps its source, steps and
+receipt time. Only that source can fill a missing measurement, and only once. A day
+with a measured zero counts toward coverage. A check-in alone does not.
+Old releases can undercount steps. The sender checkpoints monotonic runtime,
 splits UTC boundaries, and persists a bounded ninety-day retry backlog; accepted snapshots
-are removed only after the receiver acknowledges them. Expiration emits a count-only diagnostic.
+are removed only after the receiver acknowledges them. Receivers that only support schema 2
+reject schema 3 during rollback so the desktop can safely retry after recovery.
+The dashboard splits schema 3 reports marked
+`report_source=desktop-opt-in` with a null license from unmarked historical senders
+before applying table limits. An installation that switches can appear in both
+groups. Each group keeps its own latest receipt and only the legacy group can
+include a license ID. The combined view for older clients counts the installation once.
+As with other public pings, this is self-reported participation. It cannot establish
+the number of people using Keel or reconstruct activity during gaps in reporting.
 
-Apply additive migration `026_keel_activity.sql` through the normal runner before the
-updated hosted server. It backfills original receipt times without creating activity.
-SQLite adds nullable columns/tables; file and SQLite drivers perform equivalent idempotent
-presence backfill. Roll out the receiver before the new Keel sender. A sender release needs
-the reviewed private dependency published at a real immutable Git SHA, both Keel lockfiles
-regenerated, and the normal build gate run without a local dependency override.
+Deploy migrations through `034_keel_desktop_reports.sql` on the main and separate Keel
+databases, then deploy the receiver before rolling out the desktop client. Keep
+the added columns, trigger and `keel_install_sources` on rollback. PostgreSQL
+captures legacy check-ins from older receivers. All stores reserve `-1` for missing
+desktop measurements, which older receivers cannot fill. The API reports these
+values as null. Historical receipts seed
+the legacy group without changing their dates. SQLite adds the columns automatically.
+File and SQLite stores use the same presence backfill. Never infer participation
+from a version or license ID.

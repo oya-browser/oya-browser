@@ -7,13 +7,14 @@ import {
   KEEL_PROJECTS_PER_DAY,
   KEEL_REPORT_MAX_BYTES,
   KEEL_SCHEMA_VERSION,
+  KEEL_DESKTOP_SCHEMA_VERSION,
   KEEL_DAY_CHARS,
 } from './constants.ts';
 
 /** A completed day; null measurements distinguish legacy/partial instrumentation from measured zero. */
 export interface KeelDay {
   /** The completed UTC day. */ day: string;
-  /** Accepted effectful agent steps. */ steps: number;
+  /** Distinct agent tool requests, including requests later declined. */ steps: number;
   /** Summed supervised agent runtime, or null when unmeasured. */ runtime_ms: number | null;
   /** Installation-scoped opaque identities, or null when unmeasured/overflowed. */ project_ids: string[] | null;
 }
@@ -23,7 +24,9 @@ export interface KeelReport {
   /** Current installation metadata, checked by the legacy boundary. */ identity: Omit<
     ReturnType<typeof parseKeelPing>,
     'day' | 'steps'
-  >;
+  > & {
+    /** Only the new desktop client declares voluntary reporting. */ report_source?: string;
+  };
   /** Completed usage days; empty for a presence-only request. */ reports: KeelDay[];
 }
 
@@ -68,7 +71,7 @@ function bounded(body) {
   return body;
 }
 
-/** Accepts the original wire format and the explicit v2 envelope without weakening either. */
+/** Accepts the original wire format, unmarked v2 and opt-in v3 desktop batches. */
 export function parseKeelReport(input, now = new Date().toISOString()): KeelReport {
   const body = bounded(input);
   return body?.schema_version === undefined ? legacy(body) : versioned(body, now);
@@ -76,12 +79,20 @@ export function parseKeelReport(input, now = new Date().toISOString()): KeelRepo
 
 /** Versions are explicit so an unsupported sender cannot silently lose fields. */
 function versioned(body, now: string): KeelReport {
-  if (body.schema_version !== KEEL_SCHEMA_VERSION)
-    throw invalid('schema_version', 'supported version', body.schema_version);
+  const version = body.report_source === undefined ? KEEL_SCHEMA_VERSION : KEEL_DESKTOP_SCHEMA_VERSION;
+  if (body.schema_version !== version) throw invalid('schema_version', 'supported version', body.schema_version);
   const { day: _, steps: __, ...identity } = parseKeelPing({ ...body, day: '', steps: 0 });
   if (!Array.isArray(body.reports) || body.reports.length > KEEL_BATCH_DAYS)
     throw invalid('reports', 'bounded daily reports', undefined);
-  return { identity, reports: dailyReports(body.reports, identity, now) };
+  return { identity: { ...identity, ...source(body) }, reports: dailyReports(body.reports, identity, now) };
+}
+
+/** Unmarked senders stay historical. The desktop protocol never accepts a license identifier. */
+function source(body) {
+  if (body.report_source === undefined) return {};
+  if (body.report_source !== 'desktop-opt-in' || body.license_id !== null)
+    throw invalid('report_source', 'desktop-opt-in with no license', undefined);
+  return { report_source: 'desktop-opt-in' };
 }
 
 /** Duplicate day identities are rejected before the repository starts any writes. */

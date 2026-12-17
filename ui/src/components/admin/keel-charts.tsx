@@ -34,7 +34,7 @@ function Bars({ days, field }: { /** Chronological days. */ days: KeelDay[]; /**
             <div className="w-full border-b border-dashed border-text-dim" />
           ) : (
             <div
-              className={`min-h-px w-full rounded-t-sm bg-accent ${field === 'runtime_ms' && day.runtime_reports < day.reports ? 'border-t-2 border-dashed border-text' : ''}`}
+              className={`min-h-px w-full rounded-t-sm bg-accent inset-ring-1 inset-ring-(--fill-edge) ${field === 'runtime_ms' && day.runtime_reports < day.reports ? 'border-t-2 border-dashed border-ink' : ''}`}
               style={{ height: `${heights[index]}%` }}
             />
           )}
@@ -58,7 +58,9 @@ function Chart({
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-card p-3">
       <h3 className="text-xs font-medium text-text">{label}</h3>
       <Bars days={data.days} field={field} />
-      <p className="text-[11px] text-text-dim">Dashed baseline: not reported. Dashed bar top: partial coverage.</p>
+      <p className="text-xs text-text-dim">
+        A dashed baseline means no report. A dashed bar top marks partial coverage.
+      </p>
     </div>
   );
 }
@@ -87,14 +89,22 @@ function DailyTable({ data }: { /** Snapshot. */ data: KeelSnapshot }) {
 }
 
 /** Two compact charts and their shared exact table retain the established admin rhythm. */
-export function KeelCharts({ data }: { /** Snapshot. */ data: KeelSnapshot }) {
+export function KeelCharts({
+  data,
+  legacy = false,
+}: {
+  /** Snapshot. */ data: KeelSnapshot;
+  /** Older step counters can miss work even on a covered day. */ legacy?: boolean;
+}) {
   return (
     <Section title="Daily usage" hint={`${data.period.from} – ${data.period.to} · completed UTC days`}>
       <div className="grid gap-3 md:grid-cols-2">
         <Chart data={data} field="runtime_ms" label="Agent runtime" />
         <Chart data={data} field="steps" label="Reported steps" />
       </div>
-      <p className="text-xs text-text-dim">Older releases may undercount steps.</p>
+      {legacy && data.usage.reports > 0 && (
+        <p className="text-xs text-text-muted">Older releases may undercount steps.</p>
+      )}
       <DailyTable data={data} />
     </Section>
   );

@@ -25,12 +25,16 @@ export { SELF_HOST_FREE_CAP } from '../../platform/license/index.ts';
 export const PING_MAX_COUNT = 1_000_000;
 /** Keel's step meter is an unsigned 32-bit count. */
 export const KEEL_MAX_STEPS = 4_294_967_295;
+/** Outside both measurement domains. Old receivers only fill SQL/JSON null on unmarked retries. */
+export const KEEL_MISSING_DESKTOP_MEASUREMENT = -1;
 /** The version field stays bounded even when it includes a prerelease suffix. */
 export const KEEL_VERSION_MAX_LENGTH = 32;
 /** Characters in the UTC usage day. */
 export const KEEL_DAY_CHARS = 10;
 /** Versioned reports carry completed days in small batches through the existing admission limit. */
 export const KEEL_SCHEMA_VERSION = 2;
+/** An older receiver must reject opt-in desktop reports instead of losing their source. */
+export const KEEL_DESKTOP_SCHEMA_VERSION = 3;
 /** Days in one delivery; the client retains a bounded backlog and drains it incrementally. */
 export const KEEL_BATCH_DAYS = 7;
 /** Distinct project identities an installation can accurately report for one day. */

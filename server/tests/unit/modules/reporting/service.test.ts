@@ -192,12 +192,17 @@ test('activity checks suppression independently of daily counts and never accept
   const capture = { ...event, tool: 'screenshot', outcome: 'error', reason: 'viewport_mismatch' };
   const tabs = { ...event, tool: 'switch_tab', outcome: 'error', reason: 'tab_access_refused' };
   const click = { ...event, tool: 'browser_native_click', outcome: 'error', reason: 'partial_input' };
-  const mixed = [event, capture, tabs, click];
+  const invalid = { ...event, tool: 'browser_eval', outcome: 'error', reason: 'invalid_expression' };
+  const oversized = { ...invalid, reason: 'json_result_too_large' };
+  const mixed = [event, capture, tabs, click, invalid, oversized];
   await reporter.activity({ ...batch, events: mixed }, proof);
   for (const bad of [
     { ...batch, events: [event, { ...capture, tool: 'click' }] },
     { ...batch, events: [event, { ...tabs, tool: click.tool }] },
     { ...batch, events: [event, { ...click, tool: tabs.tool }] },
+    { ...batch, events: [event, { ...invalid, tool: 'wait_for' }] },
+    { ...batch, events: [event, { ...oversized, outcome: 'ok' }] },
+    { ...batch, events: [event, { ...invalid, expression: 'private' }] },
     { ...batch, events: [{ ...capture, outcome: 'ok' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'private' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'wait_expired' }] },

@@ -1,6 +1,7 @@
 /** Diagnostics use the admitted lane's actual view and preserve native identity on failure. */
 import type { PageDriver } from '../actions/driver.ts';
 import type { NativePage } from '../native/index.ts';
+import { EvalRejection, isEvalReason } from '../../shared/browser-debug.ts';
 import { debugRegistry, type DebugRegistry } from './registry.ts';
 import { debugIdentity, debugNativeIdentity } from './identity.ts';
 import { readDebugFrames } from './read.ts';
@@ -79,18 +80,30 @@ async function invokeDebugHandler(driver: PageDriver, page: NativePage, params: 
 function debugSuccess(identity: ReturnType<typeof debugNativeIdentity>, params: DebugParams, data: unknown) {
   return { ok: true, identity, outcome: 'completed', text: debugResultText(params, data), data: unwrapDebugRead(data) };
 }
+
+/** Only the original diagnostic reply carries this marker. It never enters MCP JSON. */
+const EVAL_REASON = Symbol('evalReason');
+
+/** Local measurement can read the verified category without examining caller or page data. */
+export function evalFailureReason(reply?: object) {
+  const reason: unknown = reply && Object.getOwnPropertyDescriptor(reply, EVAL_REASON)?.value;
+  return isEvalReason(reason) ? reason : 'browser_error';
+}
+
 /** A failed input reports every completed event, without implying page activation. */
 function debugFailure(identity: ReturnType<typeof debugNativeIdentity>, why: unknown) {
   const dispatched = (why as DebugFailure)?.dispatched ?? [];
   const failure = why as DebugFailure,
     unavailable = failure?.code === 'native_input_unavailable';
-  return {
+  const reply = {
     ok: false,
     identity,
     outcome: unavailable ? 'native_input_unavailable' : dispatched.length ? 'partial_input' : 'failed',
     text: String((why as Error)?.message ?? why),
     data: unavailable ? { code: failure.code, reason: failure.reason, dispatched } : { dispatched },
   };
+  if (why instanceof EvalRejection) Object.defineProperty(reply, EVAL_REASON, { value: why.reason });
+  return reply;
 }
 /** Completed native event log retained on an error. */
 interface DebugFailure {

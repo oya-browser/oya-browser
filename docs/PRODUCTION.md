@@ -65,6 +65,8 @@ Checked by the `reliability` and `security` reviewers; argue with the rule here,
 
 ## Deploying
 
+Upgrade all reporting receivers before rolling out desktops that send `invalid_expression` and `json_result_too_large` for `browser_eval`. Keep those reasons enabled on rollback while any updated desktop can report. Older receivers reject the whole batch, which also prevents the desktop from sending its Sentry events.
+
 Apply `035_persona_instructions.sql` before updating the server. Keep the nullable column on rollback. Upgrade all reporting receivers before desktop clients send `viewport_mismatch`, `tab_not_found`, `tab_access_refused`, `native_input_unavailable` or `partial_input`, since older receivers reject batches containing an unknown reason. Deploy the updated server before enabling the profile editor or saving playbooks with timed pauses. Keep a compatible server for those playbooks or remove their pause steps before a downgrade.
 
 For usage reporting, apply `031_reporting.sql` before deploying the hosted receiver, then roll out the console, server and desktop clients. Confirm that staff can process a stop request before releasing desktop builds. Previously queued events can still arrive. The existing pairing code store is process-local. Keep issuance, account attachment and redemption on the same replica.

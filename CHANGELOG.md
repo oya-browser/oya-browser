@@ -8,6 +8,7 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ### Fixed
 
+- On macOS, `browser_native_click` now checks the control shield of the window that owns the page, even when another window is selected. A second view covering the page still blocks the click.
 - Local MCP reports now distinguish invalid `browser_eval` expressions and JSON results over 64 KiB from unexpected browser errors. Expressions, results and error messages stay on the device.
 - A hosted assistant asked to find new venues now opens the venues' own sites. It used to pick another site's search results, such as Yelp's, which turned it away, so every London search came back empty.
 

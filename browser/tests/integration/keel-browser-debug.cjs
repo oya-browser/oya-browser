@@ -1,18 +1,20 @@
 /** Exercise exact cross-origin document tools and real native input in disposable Oya windows. */
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
 const portal = require('./fixtures/portal-widgets.cjs');
 const electron = require('electron');
 const { app, BrowserWindow, BrowserView, ipcMain } = electron;
+const { KEEP_RENDERING_SWITCHES } = require('../../src/main/app/constants.ts');
 const { ControlShield } = require('../../src/main/shell/control-shield.ts');
 const { installPointerFocusFence } = require('../../src/main/input/index.ts');
 const {
   useDebugChannel,
   useDebugApplication,
   useNativeMouse,
-  inspectDebugMouseSurface,
+  debugMouseTarget,
   browserDiagnostic,
 } = require('../../src/main/browser-debug/index.ts');
 const { inLane } = require('../../src/main/control/agent-tab.ts');
@@ -20,6 +22,7 @@ const { STOCK_PERSONA } = require('../../src/shared/stock-persona.ts');
 if (!process.env.OYA_DEBUG_PROFILE) throw Error('Parent-owned profile required');
 app.setPath('userData', process.env.OYA_DEBUG_PROFILE);
 app.commandLine.appendSwitch('site-per-process');
+for (const name of KEEP_RENDERING_SWITCHES) app.commandLine.appendSwitch(name);
 let win, view, personal, shield;
 const events = `<script nonce="debug">window.clicks=0;window.events=[];for(const t of ['mousemove','mousedown','mouseup','click'])document.addEventListener(t,e=>{events.push({type:e.type,trusted:e.isTrusted,id:e.target.id});if(e.type==='click')clicks++;});</script>`;
 const baseline = `<!doctype html><title>Baseline form</title><label for="n">First name</label><input id="n"><span id="l">Work email</span><input aria-labelledby="l"><details id="advanced"><summary>Advanced</summary>Extra</details><div role="option" tabindex="0">Inbox</div><div id="editor" contenteditable="plaintext-only">Draft</div><select aria-label="Plan"><option>Free</option><option>Team</option></select><input type="password" aria-label="Password" value="private-marker">${events}`;
@@ -34,7 +37,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/portal-widgets') return res.end(portal + events);
   res.end(
     req.url === '/parent'
-      ? `<!doctype html><title>Owned portal</title><iframe id="left" src="http://localhost:${port}/child" style="position:absolute;left:50px;top:60px;width:300px;height:180px;border:0"></iframe><iframe id="right" src="http://localhost:${port}/child" style="position:absolute;left:400px;top:60px;width:300px;height:180px;border:0"></iframe>`
+      ? `<!doctype html><title>Owned portal</title><button id="target">Page button</button><iframe id="left" src="http://localhost:${port}/child" style="position:absolute;left:50px;top:60px;width:300px;height:180px;border:0"></iframe><iframe id="right" src="http://localhost:${port}/child" style="position:absolute;left:400px;top:60px;width:300px;height:180px;border:0"></iframe>${events}`
       : `<!doctype html><title>Child form</title><style>body{margin:0}button{position:absolute;left:20px;top:20px;width:100px;height:50px}input{position:absolute;left:20px;top:90px}</style><button id="target">Frame button</button><input id="name" aria-label="Name">${events}`,
   );
 });
@@ -92,6 +95,7 @@ async function run() {
   };
   const deps = {
     electron,
+    windows: { fromContents: (contents) => (contents === win.webContents ? { shield } : undefined) },
     appDir: path.resolve(__dirname, '../..'),
     control: { snapshot: () => ({ interactive: control.interactive, mode: 'agent', mine: true }) },
     shell: { window: win, browsingMode: true, send() {}, alive: () => true },
@@ -115,11 +119,7 @@ async function run() {
   });
 
   useNativeMouse(
-    () => ({
-      window: win,
-      ...inspectDebugMouseSurface(win, view, shield.view),
-      activate: () => app.focus({ steal: true }),
-    }),
+    (page) => debugMouseTarget(deps, page),
     path.resolve(__dirname, '../../out/native/owned-pointer.node'),
   );
   await view.webContents.loadURL(`http://127.0.0.1:${server.address().port}/parent`);
@@ -129,18 +129,16 @@ async function run() {
   shield.sync();
   await pause(200);
   const call = (p) => inLane('mcp-debug-fixture', () => browserDiagnostic(driver, view, p));
-  await call({
-    kind: 'eval',
-    expression:
-      "(()=>{window.rootEvents=[];document.addEventListener('mousemove',e=>rootEvents.push({x:e.clientX,y:e.clientY,id:e.target.id}));return true})()",
-  });
   let read = await call({ kind: 'read' });
   assert.equal(read.ok, true, read.text);
   assert.equal(read.data.read, 3, read.text);
   const children = read.data.frames.filter((f) => f.parent);
   assert.equal(children.length, 2);
+  const main = view.webContents.mainFrame;
+  assert.ok(main.frames.every((child) => child.processId !== main.processId));
   assert.notEqual(children[0].ref, children[1].ref);
-  const left = children[0].ref,
+  const parent = read.data.frames.find((f) => !f.parent).ref,
+    left = children[0].ref,
     right = children[1].ref;
   const value = await call({
     kind: 'eval',
@@ -160,22 +158,22 @@ async function run() {
     const line = section?.split('\n').find((l) => l.includes(label) && l.startsWith('['));
     return Number(line?.match(/^\[(\d+)\]/)?.[1]);
   }
+  /** Observe every fixture document so a click in the wrong frame cannot go unnoticed. */
+  async function frameState(frame) {
+    const result = await call({
+      kind: 'eval',
+      frame,
+      expression: '({scrollX,scrollY,focus:document.activeElement.id,clicks,events})',
+    });
+    assert.equal(result.ok, true, result.text);
+    return result.data.value;
+  }
   /** Snapshot page and native focus so refusal cannot hide preparation effects. */
   async function state() {
     return {
-      root: (
-        await call({
-          kind: 'eval',
-          expression: '({scrollX,scrollY,focus:document.activeElement.id,events:rootEvents})',
-        })
-      ).data.value,
-      left: (
-        await call({
-          kind: 'eval',
-          frame: left,
-          expression: '({scrollX,scrollY,focus:document.activeElement.id,clicks,events})',
-        })
-      ).data.value,
+      [parent]: await frameState(parent),
+      [left]: await frameState(left),
+      [right]: await frameState(right),
       focused: electron.webContents.getFocusedWebContents()?.id,
       active: win.isFocused(),
       stack: win.getBrowserViews().map((v) => v.webContents.id),
@@ -183,21 +181,79 @@ async function run() {
       personalMouse,
     };
   }
+  /** Each attempt uses the exact element capability from its own read. */
+  async function attempt(frame) {
+    read = await call({ kind: 'read' });
+    assert.equal(read.ok, true, read.text);
+    const before = await state();
+    const id = element(frame, frame === parent ? 'Page button' : 'Frame button');
+    const result = await call({ kind: 'click', element: id, framed: true });
+    return { before, result };
+  }
+  /** A native view above the page must block even when the shield also overlaps it. */
+  async function assertOccluded(frame) {
+    const { before, result: refused } = await attempt(frame);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.outcome, 'native_input_unavailable', refused.text);
+    assert.equal(refused.data.reason, 'native_occlusion');
+    assert.deepEqual(refused.data.dispatched, []);
+    assert.ok(refused.identity.version);
+    assert.deepEqual(await state(), before, 'entry refusal cannot scroll, focus, move or activate');
+  }
+  /** The parent can see a move over the iframe without the child acknowledging it. Never send buttons then. */
+  async function assertUnacknowledgedMove() {
+    const { before, result } = await attempt(right);
+    assert.equal(result.outcome, 'partial_input', result.text);
+    assert.match(result.text, /Native pointer did not reach the intended frame. No button press was sent/);
+    assert.ok(result.data.dispatched.length && result.data.dispatched.every((type) => type === 'mousemove'));
+    const after = await state();
+    assert.ok(after[parent].events.slice(before[parent].events.length).some((e) => e.id === 'right' && e.trusted));
+    for (const frame of [parent, left, right])
+      assert.ok(after[frame].events.slice(before[frame].events.length).every((e) => e.type === 'mousemove'));
+    assert.deepEqual(after.stack, before.stack);
+  }
+  /** Each successful attempt adds one trusted click in the intended frame and leaves the stack intact. */
+  async function assertFrameClick(frame) {
+    const { before, result: clicked } = await attempt(frame);
+    assert.equal(clicked.ok, true, clicked.text);
+    assert.equal(clicked.data.frame, frame);
+    assert.equal(clicked.data.outcome, 'dispatched');
+    assert.deepEqual(
+      clicked.data.dispatched.filter((event) => ['mousedown', 'mouseup'].includes(event)),
+      ['mousedown', 'mouseup'],
+    );
+    await pause(100);
+    const after = await state();
+    assert.deepEqual(after.stack, before.stack);
+    assert.equal(after.shieldMouse, before.shieldMouse, 'native command adds no shield input');
+    for (const ref of [parent, left, right])
+      assert.equal(after[ref].clicks, before[ref].clicks + Number(ref === frame));
+    const events = after[frame].events.slice(before[frame].events.length);
+    assert.ok(events.every((e) => e.trusted));
+    assert.deepEqual(
+      events.filter((e) => e.type === 'click').map((e) => e.id),
+      ['target'],
+    );
+  }
   assert.deepEqual(
     win.getBrowserViews().map((v) => v.webContents.id),
     [view.webContents.id, shield.view.webContents.id],
     'mounted views are ordered bottom to top',
   );
   await call({ kind: 'eval', frame: left, expression: "document.getElementById('target').style.top='1000px',true" });
-  read = await call({ kind: 'read' });
-  const shieldBefore = await state(),
-    refused = await call({ kind: 'click', element: element(left, 'Frame button'), framed: true });
-  assert.equal(refused.ok, false);
-  assert.equal(refused.outcome, 'native_input_unavailable');
-  assert.equal(refused.data.reason, 'browser_control_shield');
-  assert.deepEqual(refused.data.dispatched, []);
-  assert.deepEqual(await state(), shieldBefore, 'entry refusal cannot scroll, focus, move or activate');
-  assert.ok(refused.identity.version);
+  personal = new BrowserView({ webPreferences: { sandbox: true, contextIsolation: true } });
+  personal.setBounds(view.getBounds());
+  win.addBrowserView(personal);
+  await personal.webContents.loadURL('data:text/html,<input id="personal" value="keep">');
+  personal.webContents.on('input-event', (_event, input) => {
+    if (['mouseDown', 'mouseUp', 'mouseMove', 'mouseWheel'].includes(input.type)) personalMouse++;
+  });
+  for (const top of [personal, shield.view]) {
+    win.setTopBrowserView(top);
+    assert.equal(win.getBrowserViews().at(-1), top);
+    await assertOccluded(left);
+  }
+  win.removeBrowserView(personal);
   read = await call({ kind: 'read' });
   assert.equal(
     (await call({ kind: 'type', element: element(left, 'Name'), text: 'Ada' })).ok,
@@ -205,6 +261,9 @@ async function run() {
     'independent DOM-value typing remains available',
   );
   await call({ kind: 'eval', frame: left, expression: "document.getElementById('target').style.top='20px',true" });
+  assert.deepEqual(win.getBrowserViews(), [view, shield.view]);
+  await withOtherWindowFocused(() => assertFrameClick(parent));
+  await assertUnacknowledgedMove();
   const shieldBaseline = shieldMouse;
   win.removeBrowserView(shield.view); // Fixture-only: independently verify the unoccluded native route.
   await call({
@@ -221,20 +280,7 @@ async function run() {
   assert.equal(blocked.ok, false);
   assert.match(blocked.text, /covered/);
   await call({ kind: 'eval', expression: "document.getElementById('cover').remove(),true" });
-  read = await call({ kind: 'read' });
-  assert.equal(read.ok, true, read.text);
-  const clicked = await call({ kind: 'click', element: element(left, 'Frame button'), framed: true });
-  assert.equal(clicked.ok, true, clicked.text);
-  assert.deepEqual(
-    clicked.data.dispatched.filter((event) => event === 'mousedown' || event === 'mouseup'),
-    ['mousedown', 'mouseup'],
-  );
-  assert.equal(shieldMouse, shieldBaseline, 'native command adds no shield input');
-  await pause(100);
-  const observed = await call({ kind: 'eval', frame: left, expression: '({clicks,events})' });
-  assert.equal(observed.data.value.clicks, 1);
-  assert.ok(observed.data.value.events.every((e) => e.trusted));
-  assert.equal((await call({ kind: 'eval', frame: right, expression: 'clicks' })).data.value, 0);
+  await assertFrameClick(left);
   read = await call({ kind: 'read' });
   const typed = await call({ kind: 'type', element: element(left, 'Name'), text: 'Ada' });
   assert.equal(typed.ok, true, typed.text);
@@ -243,34 +289,15 @@ async function run() {
     'Ada',
   );
   assert.equal((await call({ kind: 'eval', frame: left, expression: "0); return 'early'; (0" })).data.value, 0);
-  for (const expression of [
-    'undefined',
-    '1n',
-    'document.body',
-    'Promise.resolve(1)',
-    '(()=>{const x={};x.x=x;return x})()',
-  ])
+  assert.equal((await call({ kind: 'eval', frame: left, expression: 'undefined' })).data.value, null);
+  for (const expression of ['1n', 'document.body', 'Promise.resolve(1)', '(()=>{const x={};x.x=x;return x})()'])
     assert.equal((await call({ kind: 'eval', frame: left, expression })).ok, false, expression);
-  personal = new BrowserView({ webPreferences: { sandbox: true, contextIsolation: true } });
-  personal.setBounds(view.getBounds());
   win.addBrowserView(personal);
   win.setTopBrowserView(personal);
-  await personal.webContents.loadURL('data:text/html,<input id="personal" value="keep">');
-  personal.webContents.on('input-event', (_event, input) => {
-    if (['mouseDown', 'mouseUp', 'mouseMove', 'mouseWheel'].includes(input.type)) personalMouse++;
-  });
   personal.webContents.focus();
   await pause(20);
   assert.equal(win.getBrowserViews().at(-1), personal, 'setTopBrowserView puts the native view last');
-  read = await call({ kind: 'read' });
-  const personalBefore = await state();
-  const background = await call({ kind: 'click', element: element(right, 'Frame button'), framed: true });
-  assert.equal(background.ok, false);
-  assert.equal(background.outcome, 'native_input_unavailable');
-  assert.equal(background.data.reason, 'native_occlusion');
-  assert.deepEqual(background.data.dispatched, []);
-  assert.deepEqual(await state(), personalBefore);
-  assert.equal(personalMouse, personalBefore.personalMouse, 'refusal adds no personal input');
+  await assertOccluded(right);
   assert.equal(shieldMouse, shieldBaseline);
   assert.equal(personal.webContents.isFocused(), true, 'prior native focus is restored before yielding');
   assert.equal(await personal.webContents.executeJavaScript("document.getElementById('personal').value"), 'keep');
@@ -387,8 +414,26 @@ async function run() {
   );
   await verifySemanticsOnly();
   console.log(
-    'PASS Oya diagnostics: duplicate origins, native frame IDs, eval JSON, overlays, zero-effect shield/personal refusals, unoccluded trusted native input, frame typing, same-URL staleness, CSP, shadow input, bounded IPC, nested/detached frames, uncertain timeout, default control names/options/title, canonical portal widgets, inert semantic bootstrap and private click/type routing',
+    'PASS Oya diagnostics: duplicate origins, native frame IDs, eval JSON, overlays, zero-effect mixed and personal view refusals, trusted shielded background click, movement-only partial input, uncovered frame click, frame typing, same-URL staleness, CSP, shadow input, bounded IPC, nested/detached frames, uncertain timeout, default control names/options/title, canonical portal widgets, inert semantic bootstrap and private click/type routing',
   );
+}
+/** A different foreground window must neither receive the click nor lose focus to a shielded main page. */
+async function withOtherWindowFocused(click) {
+  const other = new BrowserWindow({ width: 320, height: 240, show: false, webPreferences: { sandbox: true } });
+  try {
+    await other.loadURL('data:text/html,' + encodeURIComponent('<button>Other page</button>' + events));
+    const focused = once(other, 'focus');
+    other.show();
+    app.focus({ steal: true });
+    other.focus();
+    await focused;
+    assert.equal(win.isFocused(), false);
+    await click();
+    assert.equal(other.isFocused(), true);
+    assert.equal(await other.webContents.executeJavaScript('clicks'), 0);
+  } finally {
+    other.destroy();
+  }
 }
 /** A semantics-only initializer remains inert after body creation; later full analysis still works. */
 async function verifySemanticsOnly() {

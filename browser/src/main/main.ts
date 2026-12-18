@@ -73,12 +73,7 @@ import {
 } from './app/constants.ts';
 import { DesktopDialogs, dialogPresenter } from './dialogs/index.ts';
 import { World, useFramePages, useStockWorld } from './native/index.ts';
-import {
-  useDebugChannel,
-  useDebugApplication,
-  useNativeMouse,
-  inspectDebugMouseSurface,
-} from './browser-debug/index.ts';
+import { useDebugChannel, useDebugApplication, useNativeMouse, debugMouseTarget } from './browser-debug/index.ts';
 import { Observer } from './observe/observer.ts';
 import { DesktopControl } from './control/control-state.ts';
 import { Translator } from './translate/index.ts';
@@ -241,18 +236,7 @@ useDebugApplication({
   version: () => electron.app.getVersion(),
   engine: () => process.versions.electron,
 });
-useNativeMouse(
-  (view) => {
-    const window = electron.BrowserWindow.fromWebContents(view.webContents);
-    if (!window || window.isDestroyed()) throw Error('The owned Oya window is no longer available.');
-    return {
-      window,
-      ...inspectDebugMouseSurface(window, view, ctx.shield?.view ?? null),
-      activate: () => electron.app.focus({ steal: true }),
-    };
-  },
-  path.resolve(__dirname, '../native/owned-pointer.node'),
-);
+useNativeMouse((view) => debugMouseTarget(ctx, view), path.resolve(__dirname, '../native/owned-pointer.node'));
 
 ctx.workers = new WorkerCoverage(ctx, () => app.getPath('userData'));
 ctx.persona = new Persona(ctx);

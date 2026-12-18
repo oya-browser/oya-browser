@@ -94,12 +94,33 @@ export interface LocalResult {
   data: unknown;
   /** Why it failed. */
   error: string | null;
-  /** Only the local tab lookup and ownership checks may categorize a rejected switch. */
-  tabReason?: 'tab_not_found' | 'tab_access_refused';
+  /** Only a verified browsing, address, protection or ownership check can classify a tab failure. */
+  tabReason?:
+    'browser_not_ready' | 'address_rejected' | 'tab_protection_failed' | 'tab_not_found' | 'tab_access_refused';
   /** Only a measured native size mismatch can supply this local classification. */
   captureReason?: 'viewport_mismatch';
   /** Only a completed wait can supply this local classification. */
   waitReason?: 'invalid_input' | 'wait_expired';
+}
+
+/** Tab checks supply a local reason separately from any code the server expects. */
+type Failure =
+  | string
+  | {
+      /** Never copied into a socket or MCP reply. */
+      tabReason: NonNullable<LocalResult['tabReason']>;
+      /** Only a failed protection check needs a remote tab code. */
+      remote?: 'tab_unprotected';
+    };
+
+/** Other commands keep their existing classifications outside browsing mode. */
+const notReady = (action: unknown): Failure | undefined =>
+  action === 'list_tabs' || action === 'open_tab' ? { tabReason: 'browser_not_ready' } : undefined;
+
+/** Exclude all local classifications from the server protocol. */
+function remoteCode(failure?: Failure) {
+  const code = typeof failure === 'string' ? failure : failure?.remote;
+  return RESULT_CODES.has(code) ? { code } : {};
 }
 
 /** The code to send with a failed result: one of ours, or none. */
@@ -183,7 +204,7 @@ export class CommandRunner {
   /** Answers one command. */
   private async runCommand(msg: CommandMessage): Promise<void> {
     const { id, action, params } = msg;
-    if (!this.deps.shell.browsingMode) return this.sendResult(id, false, null, 'Browser not ready');
+    if (!this.deps.shell.browsingMode) return this.sendResult(id, false, null, 'Browser not ready', notReady(action));
     // The command maps look an action up as a key, which would read `["evaluate_raw"]` as the string.
     if (typeof action !== 'string') return this.sendResult(id, false, null, 'action must be a string');
     // A held dialog blocks the renderer: anything that touches the page would sit
@@ -250,19 +271,19 @@ export class CommandRunner {
   }
 
   /** Hands a local command its answer; false when `id` is not a local command. */
-  private answerLocally(id: CommandId | undefined, result: LocalResult, code?: string): boolean {
+  private answerLocally(id: CommandId | undefined, result: LocalResult, code?: Failure): boolean {
     const answer = id === undefined ? undefined : this.localAnswers.get(id);
     if (!answer) return false;
     this.localAnswers.delete(id!);
     if (!result.ok && (code === 'invalid_input' || code === 'wait_expired')) result.waitReason = code;
     if (!result.ok && code === 'viewport_mismatch') result.captureReason = code;
-    if (!result.ok && (code === 'tab_not_found' || code === 'tab_access_refused')) result.tabReason = code;
+    if (!result.ok && typeof code === 'object') result.tabReason = code.tabReason;
     answer(result);
     return true;
   }
 
   /** Sends one result, with any dialog that fired during it, and its code when it has one of ours; drops a late answer already given. */
-  sendResult(id: CommandId | undefined, ok: boolean, data?: unknown, error?: string | null, code?: string): void {
+  sendResult(id: CommandId | undefined, ok: boolean, data?: unknown, error?: string | null, code?: Failure): void {
     if (this.answeredCommands.delete(id)) return;
     // Every command result passes through here, which makes it the one place a
     // dialog that fired mid-action can be reported without editing 40 call sites.
@@ -271,7 +292,7 @@ export class CommandRunner {
     if (this.answerLocally(id, { ok, data: data ?? null, error: error || null }, code)) return;
     if (!this.deps.socket.isOpen()) return;
     this.deps.shell.devLog('out', ok ? 'result: ok' : 'result: error', resultSummary(id, ok, data, error));
-    const coded = RESULT_CODES.has(code) ? { code } : {};
+    const coded = remoteCode(code);
     this.deps.socket.send({ type: 'cmd_result', id, ok, data: data || null, error: error || null, ...coded });
   }
 }

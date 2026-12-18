@@ -218,6 +218,42 @@ describe('LocalMcp', () => {
     }
   });
 
+  it('reports repeated tab failures and an empty list once each without changing the MCP reply', async (t) => {
+    const { CommandRunner } = await import('../../../../src/main/connection/commands.ts');
+    const { TabManager } = await import('../../../../src/main/tabs/tabs.ts');
+    const { mainCtx } = await import('../../support/main-ctx.cjs');
+    const ctx = mainCtx({ tabs: TabManager, commands: CommandRunner });
+    t.mock.method(deps.commands, 'runLocal', ctx.commands.runLocal.bind(ctx.commands));
+    const observations: unknown[] = [];
+    const begin = (_session, tool) => (outcome, reason) => observations.push([tool, outcome, reason]);
+    const prior = deps.localReporting;
+    deps.localReporting = { activity: { begin } };
+    t.after(() => {
+      deps.localReporting = prior;
+    });
+    const call = async (name: string) => {
+      const params = { name, arguments: { url: 'private' } };
+      const response = await post({ ...init, method: 'tools/call', params });
+      return (await response.json()).result;
+    };
+    ctx.shell.browsingMode = false;
+    for (const name of ['list_tabs', 'list_tabs', 'open_tab']) {
+      assert.deepEqual(await call(name), { isError: true, content: [{ type: 'text', text: 'Browser not ready' }] });
+    }
+    ctx.shell.browsingMode = true;
+    const rejected = await call('open_tab');
+    assert.equal(rejected.isError, true);
+    assert.match(rejected.content[0].text, /Only http and https/);
+    assert.deepEqual(await call('list_tabs'), { content: [{ type: 'text', text: '{"tabs":[]}' }] });
+    assert.deepEqual(observations, [
+      ['list_tabs', 'error', 'browser_not_ready'],
+      ['list_tabs', 'error', 'browser_not_ready'],
+      ['open_tab', 'error', 'browser_not_ready'],
+      ['open_tab', 'error', 'address_rejected'],
+      ['list_tabs', 'ok', undefined],
+    ]);
+  });
+
   it('keeps tab and click classifications separate, without trusting page data or retrying partial input', async (t) => {
     const reasons: unknown[] = [];
     const prior = deps.localReporting;
@@ -233,6 +269,12 @@ describe('LocalMcp', () => {
     });
     const failed = { ok: false, error: 'private' };
     const cases = [
+      ['list_tabs', failed, 'browser_error'],
+      ['list_tabs', { ...failed, tabReason: 'address_rejected' }, 'browser_error'],
+      ['list_tabs', { ...failed, tabReason: 'tab_protection_failed' }, 'browser_error'],
+      ['open_tab', failed, 'browser_error'],
+      ['open_tab', { ...failed, tabReason: 'tab_not_found' }, 'browser_error'],
+      ['open_tab', { ...failed, tabReason: 'tab_protection_failed' }, 'tab_protection_failed'],
       ['switch_tab', { ...failed, tabReason: 'tab_not_found' }, 'tab_not_found'],
       ['switch_tab', { ...failed, tabReason: 'tab_access_refused' }, 'tab_access_refused'],
       ['switch_tab', failed, 'browser_error'],

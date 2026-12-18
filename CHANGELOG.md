@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Local MCP reports now show when the browser was not ready for `list_tabs` or `open_tab`. For `open_tab`, they also distinguish rejected addresses from failed tab protection. Reports omit addresses, tab details and error text.
+
 ## [1.0.392](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.392) · 2026-12-18
 
 ### Fixed

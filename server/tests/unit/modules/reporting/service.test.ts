@@ -194,7 +194,11 @@ test('activity checks suppression independently of daily counts and never accept
   const click = { ...event, tool: 'browser_native_click', outcome: 'error', reason: 'partial_input' };
   const invalid = { ...event, tool: 'browser_eval', outcome: 'error', reason: 'invalid_expression' };
   const oversized = { ...invalid, reason: 'json_result_too_large' };
-  const mixed = [event, capture, tabs, click, invalid, oversized];
+  const list = { ...event, tool: 'list_tabs', outcome: 'error', reason: 'browser_not_ready' };
+  const open = { ...list, tool: 'open_tab' };
+  const address = { ...open, reason: 'address_rejected' };
+  const protection = { ...open, reason: 'tab_protection_failed' };
+  const mixed = [event, capture, tabs, click, invalid, oversized, list, open, address, protection];
   await reporter.activity({ ...batch, events: mixed }, proof);
   for (const bad of [
     { ...batch, events: [event, { ...capture, tool: 'click' }] },
@@ -203,6 +207,11 @@ test('activity checks suppression independently of daily counts and never accept
     { ...batch, events: [event, { ...invalid, tool: 'wait_for' }] },
     { ...batch, events: [event, { ...oversized, outcome: 'ok' }] },
     { ...batch, events: [event, { ...invalid, expression: 'private' }] },
+    { ...batch, events: [event, { ...list, tool: tabs.tool }] },
+    { ...batch, events: [event, { ...address, tool: list.tool }] },
+    { ...batch, events: [event, { ...protection, tool: list.tool }] },
+    { ...batch, events: [event, { ...open, outcome: 'refused' }] },
+    { ...batch, events: [event, { ...address, url: 'private' }] },
     { ...batch, events: [{ ...capture, outcome: 'ok' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'private' }] },
     { ...batch, events: [{ ...event, outcome: 'error', reason: 'wait_expired' }] },

@@ -91,6 +91,18 @@ describe('CommandRunner', () => {
     ]);
   });
 
+  it('only marks unavailable tab lists and opens locally, with no new socket fields', async () => {
+    ctx.shell.browsingMode = false;
+    const failure = { ok: false, data: null, error: 'Browser not ready' };
+    for (const action of ['list_tabs', 'open_tab']) {
+      const local = await ctx.commands.runLocal('local', 'lane', action);
+      assert.deepEqual(local, { ...failure, tabReason: 'browser_not_ready' });
+      await ctx.commands.handleCommand({ id: action, action });
+      assert.deepEqual(resultOf(action), [{ type: 'cmd_result', id: action, ...failure }]);
+    }
+    assert.deepEqual(await ctx.commands.runLocal('other', 'lane', 'switch_tab'), failure);
+  });
+
   it('needs an active tab for page actions', async () => {
     await ctx.commands.handleCommand({ id: 'c2', action: 'click' });
     assert.equal(resultOf('c2')[0].error, 'No active tab');
@@ -132,6 +144,17 @@ describe('CommandRunner', () => {
     const [answer] = resultOf('o1');
     assert.deepEqual([answer.ok, answer.code], [false, 'tab_unprotected']);
     assert.match(answer.error, /could not be protected/);
+    assert.equal('tabReason' in answer, false);
+    const local = await ctx.commands.runLocal('local', 'lane', 'open_tab', { url: 'https://b.test/' });
+    assert.deepEqual(local, { ok: false, data: null, error: answer.error, tabReason: 'tab_protection_failed' });
+  });
+
+  it('does not classify an unrelated readiness error by its message or code', async () => {
+    ctx.actions.waitForTabReady = async () => {
+      throw Object.assign(Error('Browser not ready'), { code: 'tab_unprotected' });
+    };
+    const local = await ctx.commands.runLocal('local', 'lane', 'open_tab');
+    assert.deepEqual(local, { ok: false, data: null, error: 'Browser not ready' });
   });
 
   it('turns a thrown action into an error result', async () => {
@@ -146,7 +169,11 @@ describe('CommandRunner', () => {
   it('open_tab opens only http(s) and about:blank, and makes no tab for anything else', async () => {
     for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'view-source:https://x.test']) {
       await ctx.commands.handleCommand({ id: 'f', action: 'open_tab', params: { url } });
+      const local = await ctx.commands.runLocal('local', 'lane', 'open_tab', { url });
+      assert.equal(local.tabReason, 'address_rejected');
+      assert.equal(local.error, resultOf('f')[0].error);
     }
+    assert.ok(resultOf('f').every((result) => !('code' in result) && !('tabReason' in result)));
     assert.equal(ctx.tabs.list.length, 0);
     assert.deepEqual(
       new Set(resultOf('f').map((m) => m.error)),

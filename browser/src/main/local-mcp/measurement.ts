@@ -2,7 +2,7 @@
 import type { LocalResult } from '../connection/commands.ts';
 import { evalFailureReason } from '../browser-debug/index.ts';
 import type { LocalActivity } from './activity.ts';
-import { activityTool, type McpActivity } from './usage.ts';
+import { activityTool, type McpActivity, validTabFailure } from './usage.ts';
 
 /** Narrow the protocol to the only fields used for timing. */
 interface Request {
@@ -42,8 +42,8 @@ function reasonFor(tool: string, outcome: McpActivity['outcome'], reply: Reply |
 /** Accept only the fixed categories that the failing operation can produce. */
 function failureReason(tool: string, reply: Reply | null, reason?: LocalReason) {
   if (tool === 'browser_native_click') return nativeClickFailure(reply);
-  if (tool === 'switch_tab')
-    return reason === 'tab_not_found' || reason === 'tab_access_refused' ? reason : 'browser_error';
+  if (tool === 'list_tabs' || tool === 'open_tab' || tool === 'switch_tab')
+    return reason && validTabFailure(tool, reason) ? reason : 'browser_error';
   if (tool === 'screenshot') return reason === 'viewport_mismatch' ? reason : 'browser_error';
   if (tool === 'wait_for' && (reason === 'invalid_input' || reason === 'wait_expired')) return reason;
   if (reply?.result && Object.hasOwn(reply.result, 'structuredContent'))

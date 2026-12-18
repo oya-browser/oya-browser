@@ -12,7 +12,13 @@ import type { McpActivity } from '../../../../src/main/local-mcp/usage.ts';
 import { debugEvaluate } from '../../../../src/preload/debug-eval.ts';
 import { BROWSER_DEBUG as C } from '../../../../src/shared/browser-debug.ts';
 
-for (const name of ['switch_tab', 'browser_native_click', 'browser_eval']) {
+for (const [name, reason] of [
+  ['list_tabs', 'browser_not_ready'],
+  ['open_tab', 'tab_protection_failed'],
+  ['switch_tab', 'tab_not_found'],
+  ['browser_native_click', undefined],
+  ['browser_eval', undefined],
+] as const) {
   for (const [mark, expected] of [
     ['refused', 'control_refused'],
     ['timeout', 'command_timeout'],
@@ -24,7 +30,7 @@ for (const name of ['switch_tab', 'browser_native_click', 'browser_eval']) {
       const message = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name } };
       const done = measure(activity, 'fixture', message)!;
       const result = { isError: true, structuredContent: { outcome: 'native_input_unavailable' } };
-      done({ result }, mark, name === 'switch_tab' ? 'tab_not_found' : undefined);
+      done({ result }, mark, reason);
       assert.deepEqual(
         finish.mock.calls.map((call) => call.arguments),
         [[mark, expected]],

@@ -9,7 +9,7 @@ import { SHORTCUT_COMMANDS } from './shortcut-commands.ts';
 import { LIBRARY_COMMANDS } from './library-commands.ts';
 import { normalizeDraft } from '../../workflow/index.ts';
 import { isWebAddress, NOT_A_WEB_ADDRESS } from '../tabs/navigation.ts';
-import { whenProtected } from '../tabs/load.ts';
+import { isUnprotected, whenProtected } from '../tabs/load.ts';
 import { sleep } from '../input/timing.ts';
 import type { CommandId } from '../actions/types.ts';
 import type { CommandRunner, CommandDeps, RemoteParams } from './commands.ts';
@@ -111,21 +111,32 @@ async function remoteRun(workspace: ActiveWorkspace, id: CommandId | undefined, 
 }
 
 /** Records the lane's starting tab and opens a new tab in its lane without stealing human focus. */
-function createAgentTab({ tabs, agentTab }: CommandDeps, url: string): number {
+function createAgentTab({ tabs, agentTab }: CommandDeps, url: string) {
   agentTab.noteHome?.();
-  return agentTab.opened(tabs.createTab(url, agentTab.following()));
+  const tabId = agentTab.opened(tabs.createTab(url, agentTab.following()));
+  return { tabId, tab: tabs.list.find((t) => t.id === tabId) };
+}
+
+/** Only a failed protection check can classify a refusal, even if later readiness errors carry the same code. */
+async function protectionRefusal(tab: Parameters<typeof whenProtected>[0]) {
+  try {
+    await whenProtected(tab);
+  } catch (err) {
+    if (tab?.protection !== 'failed' || !isUnprotected(err) || !(err instanceof Error)) throw err;
+    return { tabReason: 'tab_protection_failed', remote: 'tab_unprotected', message: err.message } as const;
+  }
 }
 
 /** Opens a tab on a web address and answers once it is ready; any other address is the caller's way into this machine, and a tab that could not be protected is refused. */
 async function openTab(runner: CommandRunner, id: CommandId | undefined, params?: RemoteParams): Promise<void> {
-  const { tabs, actions } = runner.deps;
   const url = params?.url || 'about:blank';
-  if (!isWebAddress(url)) return runner.sendResult(id, false, null, NOT_A_WEB_ADDRESS);
+  if (!isWebAddress(url))
+    return runner.sendResult(id, false, null, NOT_A_WEB_ADDRESS, { tabReason: 'address_rejected' });
   // With no address it opens on the start page, which the agent drives like a blank one, so a person never sees a bare about:blank.
-  const tabId = createAgentTab(runner.deps, params?.url ? url : HOME_URL);
-  const tab = tabs.list.find((t: ListedTab) => t.id === tabId);
-  await whenProtected(tab);
-  await actions.waitForTabReady(tab);
+  const { tabId, tab } = createAgentTab(runner.deps, params?.url ? url : HOME_URL);
+  const refused = await protectionRefusal(tab);
+  if (refused) return runner.sendResult(id, false, null, refused.message, refused);
+  await runner.deps.actions.waitForTabReady(tab);
   runner.sendResult(id, true, { tab_id: tabId, url });
 }
 
@@ -221,7 +232,7 @@ export const TAB_COMMANDS: Record<string, TabHandler> = {
   open_tab: openTab,
   switch_tab: (runner, id, params) => {
     const refused = tabRefusal(runner.deps, params?.tab_id) ?? switchRefusal(runner.deps, params!.tab_id!);
-    if (refused) return runner.sendResult(id, false, null, refused.message, refused.code);
+    if (refused) return runner.sendResult(id, false, null, refused.message, { tabReason: refused.code });
     const { tabs, agentTab, layout } = runner.deps;
     if (layout.open) layout.openFor(params!.tab_id!); // the panel the person had open follows the agent
     if (agentTab.following()) tabs.activateTab(params!.tab_id!); // found by tabRefusal

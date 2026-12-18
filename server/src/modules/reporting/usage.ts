@@ -41,6 +41,9 @@ export type ToolReason =
   | 'invalid_expression'
   | 'json_result_too_large'
   | 'viewport_mismatch'
+  | 'browser_not_ready'
+  | 'address_rejected'
+  | 'tab_protection_failed'
   | 'tab_not_found'
   | 'tab_access_refused'
   | 'native_input_unavailable'
@@ -88,14 +91,20 @@ function validReason({ reason, outcome, tool }: McpActivity) {
   return outcome === 'error' && validFailure(tool, reason);
 }
 
+/** Use the same tab checks when classifying on the device and validating a batch. */
+export function validTabFailure(tool?: string, reason?: ToolReason) {
+  if (reason === 'browser_not_ready') return tool === 'list_tabs' || tool === 'open_tab';
+  if (reason === 'address_rejected' || reason === 'tab_protection_failed') return tool === 'open_tab';
+  return tool === 'switch_tab' && (reason === 'tab_not_found' || reason === 'tab_access_refused');
+}
+
 /** A rejection is meaningful only for the tool that can verify it. */
 function validFailure(tool?: string, reason?: ToolReason) {
   if (reason === 'invalid_expression' || reason === 'json_result_too_large') return tool === 'browser_eval';
   if (reason === 'viewport_mismatch') return tool === 'screenshot';
-  if (reason === 'tab_not_found' || reason === 'tab_access_refused') return tool === 'switch_tab';
   if (reason === 'native_input_unavailable' || reason === 'partial_input') return tool === 'browser_native_click';
   if (reason === 'wait_expired' || reason === 'invalid_input') return tool === 'wait_for';
-  return reason === 'browser_error' || reason === 'unknown';
+  return reason === 'browser_error' || reason === 'unknown' || validTabFailure(tool, reason);
 }
 
 /** Only the approved fields may cross the wire, even on a failed call. */

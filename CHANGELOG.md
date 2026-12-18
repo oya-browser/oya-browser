@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.391](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.391) · 2026-12-18
+
 ### Fixed
 
 - On macOS, `browser_native_click` now checks the control shield of the window that owns the page, even when another window is selected. A second view covering the page still blocks the click.

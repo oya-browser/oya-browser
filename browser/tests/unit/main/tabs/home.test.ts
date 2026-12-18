@@ -6,15 +6,34 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { isBlank, leaveHomeFor, staysHome, addressOf, contentReady, wireHome } from '../../../../src/main/tabs/home.ts';
+import {
+  isBlank,
+  leaveHomeFor,
+  staysHome,
+  addressOf,
+  contentReady,
+  wireHome,
+  shownViewOf,
+} from '../../../../src/main/tabs/home.ts';
 import { HOME_URL } from '../../../../src/main/tabs/constants.ts';
+import { windowTab } from '../../../../src/main/tabs/popup-tabs.ts';
+import { FakeWindow } from '../../support/main-ctx.cjs';
+
+it('never returns the web contents of an independent popup as an embedded view', () => {
+  assert.equal(shownViewOf(windowTab(1, new FakeWindow())), null);
+});
+
+it('excludes a closing page once Electron has destroyed its contents', () => {
+  const view = { webContents: { isDestroyed: () => true } };
+  assert.equal(shownViewOf({ id: 1, title: '', url: '', view }), null);
+});
 
 describe('the start page tab', () => {
   let tab, host, shown;
   beforeEach(() => {
     shown = 0;
     tab = { id: 1, home: true, url: '', view: { webContents: new EventEmitter() } };
-    host = { activeTabId: 1, showInShell: () => shown++ };
+    host = { shownTabId: 1, showInShell: () => shown++ };
     wireHome(() => host, tab);
   });
   const emit = (name, ...args) => tab.view.webContents.emit(name, ...args);
@@ -49,14 +68,14 @@ describe('the start page tab', () => {
   });
 
   it('shows the view only if the tab is the one on screen', () => {
-    host.activeTabId = 2;
+    host.shownTabId = 2;
     assert.equal(contentReady(tab), true);
     assert.equal(shown, 0);
   });
 
   it('shows the view in the window that owns the tab when it leaves, not the one it was created in', () => {
-    const moved = { activeTabId: 1, showInShell: () => (shown += 10) };
-    host = { activeTabId: 2, showInShell: () => shown++ };
+    const moved = { shownTabId: 1, showInShell: () => (shown += 10) };
+    host = { shownTabId: 2, showInShell: () => shown++ };
     tab = { id: 1, home: true, url: '', view: { webContents: new EventEmitter() } };
     let owner = host;
     wireHome(() => owner, tab);

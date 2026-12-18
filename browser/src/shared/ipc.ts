@@ -127,8 +127,10 @@ export interface TabSummary {
   collection?: import('./library.ts').LibraryKind;
   /** The page's icon as a data URL, once fetched. */
   favicon: string | null;
-  /** Whether this is the tab on screen. */
+  /** Whether commands target this tab, including a selected popup. */
   active: boolean;
+  /** The shell still displays this tab while a separate popup is selected. */
+  shownBehindPopup?: boolean;
   /** Whether the tab is pinned: drawn as its icon in the strip's leading block, with no close button. */
   pinned?: boolean;
   /** Whether the agent drives this tab; the strip marks it while the agent works. */
@@ -236,6 +238,8 @@ export interface ControlState extends Payload {
   interactive?: boolean;
   /** Whether the person may use the tab this window shows: while the agent drives one tab, any other. */
   pageInteractive?: boolean;
+  /** Whether toolbar commands can act on the selection, which may be a separate popup window. */
+  commandInteractive?: boolean;
   /** Whether the person may open a new tab: beside agents' tabs always, under local automation not. */
   newTabInteractive?: boolean;
 }

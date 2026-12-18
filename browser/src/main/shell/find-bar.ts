@@ -95,7 +95,7 @@ export class FindBar {
 
   /** How much room the bar takes above the shown page. */
   height(): number {
-    return this.tabId !== null && this.tabId === this.deps.tabs.activeTabId ? FIND_BAR_HEIGHT : 0;
+    return this.tabId !== null && this.tabId === this.deps.tabs.shownTabId ? FIND_BAR_HEIGHT : 0;
   }
 
   /** Whether a query may run now: the bar is open and its tab is still the person's. */

@@ -19,7 +19,7 @@ function hiddenAgentViews(deps: Deps): BrowserView[] {
   const claimed = deps.agentTab.claimed();
   const shown = deps.tabs.getShownView();
   const views = deps.tabs.list.filter((t) => claimed.includes(t.id) && !t.window).map((t) => t.view as BrowserView);
-  return views.filter((view) => view !== shown && !view.webContents.isDestroyed());
+  return views.filter((view) => view !== shown && view.webContents && !view.webContents.isDestroyed());
 }
 
 /**
@@ -34,27 +34,32 @@ export function mountOnly(win: BrowserWindow, view: BrowserView | null): void {
 }
 
 /** Mounts the agents' views beneath the shown view with its bounds, or takes them off when nothing covers them. */
-export function keepAgentRendering(deps: Deps, win: BrowserWindow): void {
+export function keepAgentRendering(deps: Deps, win: BrowserWindow, shield: BrowserView | null): void {
   const agents = hiddenAgentViews(deps);
-  const shown = deps.tabs.getShownView() as BrowserView | null;
-  if (!shown || deps.overlays.names.size) return agents.forEach((agent) => takeOff(deps, win, agent));
+  const shown = deps.tabs.getShownView();
+  if (!shown || deps.overlays.names.size) {
+    for (const agent of agents) primeView(deps, win, agent);
+    // Released tabs can still be mounted underneath the page that just left.
+    return mountOnly(win, null);
+  }
   for (const agent of agents) agent.setBounds(shown.getBounds());
-  if (agents.length) stackBeneath(win, agents);
+  stackBeneath(win, agents, shown, shield);
 }
 
-/** Takes an agent's view off the window, mounting it once at the page's size first if it never had one. */
-function takeOff(deps: Deps, win: BrowserWindow, agent: BrowserView): void {
+/** Give a new agent view a usable viewport before clearing the stack. */
+function primeView(deps: Deps, win: BrowserWindow, agent: BrowserView): void {
   if (!agent.getBounds().width && deps.layout.page) {
     agent.setBounds(deps.layout.page);
     win.addBrowserView(agent);
   }
-  win.removeBrowserView(agent);
 }
 
-/** Puts `agents` at the bottom of the window's views, the rest above in their order; nothing moves when they already are. */
-function stackBeneath(win: BrowserWindow, agents: BrowserView[]): void {
+/** Retire released views before a resize exposes their old bounds. Keep the page and shield above live claims. */
+function stackBeneath(win: BrowserWindow, agents: BrowserView[], shown: BrowserView, shield: BrowserView | null): void {
   const views = win.getBrowserViews();
+  const front = views.filter((view) => view === shown || view === shield);
+  for (const view of views) if (!front.includes(view) && !agents.includes(view)) win.removeBrowserView(view);
   if (agents.every((agent, i) => views.indexOf(agent) === i)) return;
   for (const agent of agents) if (!views.includes(agent)) win.addBrowserView(agent);
-  for (const view of views.filter((v) => !agents.includes(v))) win.setTopBrowserView(view);
+  for (const view of front) win.setTopBrowserView(view);
 }

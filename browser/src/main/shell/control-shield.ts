@@ -50,8 +50,16 @@ type Deps = Pick<
   | 'tabHealthLog'
 >;
 
-/** What each window's shell was last told about its shown tab. */
-const announced = new WeakMap<object, boolean>();
+/** A popup can receive toolbar commands while the page behind it keeps its own input policy. */
+function tabPermissions({ tabs, agentTab }: Pick<Deps, 'tabs' | 'agentTab'>) {
+  const shown = tabs.shownTabId;
+  const pageInteractive = agentTab.humanMay(shown);
+  const commandInteractive = tabs.activeTabId === shown ? pageInteractive : agentTab.humanMay(tabs.activeTabId);
+  return { pageInteractive, commandInteractive };
+}
+
+/** What each shell was last told about its displayed page and selected command target. */
+const announced = new WeakMap<object, ReturnType<typeof tabPermissions>>();
 
 /**
  * The control state as this window's shell reads it, with whether the person
@@ -60,14 +68,16 @@ const announced = new WeakMap<object, boolean>();
  * per-tab flags, and the shell then treats agent mode as "nothing allowed".
  */
 export function shellState(deps: Pick<Deps, 'agentTab' | 'tabs' | 'shell'>, state: ControlSnapshot): ControlSnapshot {
-  const pageInteractive = deps.agentTab.humanMay(deps.tabs.activeTabId);
-  announced.set(deps.shell, pageInteractive);
-  return { ...state, pageInteractive, newTabInteractive: deps.agentTab.humanMay(null) };
+  const permissions = tabPermissions(deps);
+  announced.set(deps.shell, permissions);
+  return { ...state, ...permissions, newTabInteractive: deps.agentTab.humanMay(null) };
 }
 
-/** Tells the shell when the shown tab became the person's or the agent's (a tab switch, a claim, a release). */
+/** Refresh the toolbar even when selecting a popup leaves the displayed page unchanged. */
 function announcePage(deps: Deps): void {
-  if (announced.get(deps.shell) === deps.agentTab.humanMay(deps.tabs.activeTabId)) return;
+  const last = announced.get(deps.shell);
+  const next = tabPermissions(deps);
+  if (last?.pageInteractive === next.pageInteractive && last.commandInteractive === next.commandInteractive) return;
   deps.shell.send('control-state', shellState(deps, deps.control.snapshot()));
 }
 
@@ -203,7 +213,7 @@ export class ControlShield {
   /** Whether the page should be covered right now. */
   shouldCover(): boolean {
     const { shell, overlays, agentTab, tabs } = this.deps;
-    return shell.browsingMode && !overlays.names.size && !agentTab.humanMay(tabs.activeTabId);
+    return shell.browsingMode && !overlays.names.size && !agentTab.humanMay(tabs.shownTabId);
   }
 
   /**
@@ -215,8 +225,8 @@ export class ControlShield {
     const win: BrowserWindow | null = this.deps.shell.window;
     if (!win || win.isDestroyed()) return;
     announcePage(this.deps);
-    keepAgentRendering(this.deps, win); // covered or not: a second agent's page was left 0x0 under a covered one
-    const view = this.deps.tabs.getShownView() as BrowserView | null; // a tab shown in the window is a BrowserView; popups have windows of their own
+    keepAgentRendering(this.deps, win, this.view);
+    const view = this.deps.tabs.getShownView();
     if (!this.shouldCover() || !view || !liveContents(view)) return this.uncover(win);
     this.cover(win, view, this.prepare());
   }
@@ -249,8 +259,8 @@ export class ControlShield {
   /** A run from the panel ended: the shield lets go of what it was showing, so nothing claims the agent is still at work. */
   runEnded(): void {
     this.stopTracking();
-    const view = this.deps.tabs.getActiveView() as BrowserView | null; // a tab shown in the window is a BrowserView; popups have windows of their own
-    if (this.showing(view)) this.tell(view!, { phase: 'end' });
+    const view = this.deps.tabs.getShownView();
+    if (view) this.tell(view, { phase: 'end' });
   }
 
   /** The agent is acting on the page: the companion says what it is doing, and a target ring locks onto the element it acts on. */
@@ -307,7 +317,7 @@ export class ControlShield {
 
   /** Whether the shield is over `view` right now. */
   private showing(view: BrowserView | null | undefined): boolean {
-    return !!liveContents(this.view) && this.shouldCover() && this.deps.tabs.getActiveView() === view;
+    return !!liveContents(this.view) && this.shouldCover() && this.deps.tabs.getShownView() === view;
   }
 
   /** Hands the shield page one update, when it is over `view`. */

@@ -58,7 +58,7 @@ describe('FindBar', () => {
       { id: 4, home: false, view: { webContents: new FakePage() }, window: {} },
     ];
     deps = {
-      tabs: { activeTabId: 1, find: (id: number) => tabs.find((t) => t.id === id) },
+      tabs: { activeTabId: 1, shownTabId: 1, find: (id: number) => tabs.find((t) => t.id === id) },
       shell: {
         alive: () => true,
         window: { webContents: { focus() {} } },
@@ -161,6 +161,12 @@ describe('FindBar', () => {
     page.emit('did-navigate');
     assert.equal(bar.height(), 0);
     assert.deepEqual(sent('find-bar').at(-1), { open: false, active: 0, total: null });
+  });
+
+  it('keeps space for an open find bar when a popup takes the selection', () => {
+    bar.open();
+    deps.tabs.activeTabId = 4;
+    assert.equal(bar.height(), FIND_BAR_HEIGHT);
   });
 
   it('closes and clears the old page when another tab is shown', () => {

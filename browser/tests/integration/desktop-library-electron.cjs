@@ -44,7 +44,18 @@ app.on('web-contents-created', (_e, wc) =>
     },
   }),
 );
-const timeout = setTimeout(() => app.exit(1), 60000);
+let passed = false;
+let uncaught = false;
+/** The app logs uncaught errors and continues. A regression with any such error must still fail. */
+function fail(error) {
+  uncaught = true;
+  console.error(error);
+}
+process.on('uncaughtExceptionMonitor', fail);
+process.on('unhandledRejection', fail);
+app.once('quit', () => {
+  if (passed && !uncaught) fs.writeFileSync(path.join(profile, 'passed'), '');
+});
 require('../../out/main/index.js');
 /** Bounded native readiness, without fixed startup sleeps. */
 async function until(read) {
@@ -79,6 +90,19 @@ async function search(win, value) {
     ),
   );
 }
+/** Compare against the active shell palette, including computed color-mix values in the light theme. */
+async function libraryBackground(win, theme) {
+  const [scheme, expected, actual] = await win.webContents.executeJavaScript(`(() => {
+    const swatch = document.body.appendChild(document.createElement('span'));
+    swatch.style.backgroundColor = 'var(--bg)';
+    const expected = getComputedStyle(swatch).backgroundColor;
+    swatch.remove();
+    return [getComputedStyle(document.documentElement).colorScheme, expected, getComputedStyle(document.querySelector('.library-page')).backgroundColor];
+  })()`);
+  assert.equal(scheme, theme);
+  assert.equal(actual, expected);
+  return actual;
+}
 /** Wait for the requested collection's data, not the initial template. */
 const collection = (win, kind) =>
   until(() =>
@@ -100,6 +124,8 @@ app
     await call(win, 'enterBrowsing');
     await until(() => win.webContents.executeJavaScript('!!document.querySelector("#launch")?.hidden'));
     win.focus();
+    await until(() => win.webContents.executeJavaScript('!document.querySelector("#start-page").hidden'));
+    await require('./desktop-popup-layout.cjs')({ win, call, until });
     await require('./desktop-downloads.cjs')({ win, call, until, profile });
     const count = BrowserWindow.getAllWindows().length;
     await click(win, '#bookmarks-open');
@@ -110,12 +136,7 @@ app
       await win.webContents.executeJavaScript('document.querySelectorAll(".library-page .page-row").length'),
       50,
     );
-    assert.equal(
-      await win.webContents.executeJavaScript(
-        'getComputedStyle(document.querySelector(".library-page")).backgroundColor',
-      ),
-      'rgb(248, 249, 250)',
-    );
+    const light = await libraryBackground(win, 'light');
     win.webContents.send('control-state', {
       mode: 'agent',
       connected: true,
@@ -188,12 +209,7 @@ app
     await collection(win, 'Bookmarks');
     await until(() => win.webContents.executeJavaScript('document.querySelector("#launch").hidden'));
     await until(() => win.webContents.executeJavaScript('document.documentElement.dataset.theme === "dark"'));
-    assert.equal(
-      await win.webContents.executeJavaScript(
-        'getComputedStyle(document.querySelector(".library-page")).backgroundColor',
-      ),
-      'rgb(18, 18, 17)',
-    );
+    assert.notEqual(await libraryBackground(win, 'dark'), light);
     fs.writeFileSync('/private/tmp/oya-bookmarks-tab-dark.png', (await win.webContents.capturePage()).toPNG());
     await click(win, '#history-open');
     await collection(win, 'History');
@@ -218,11 +234,7 @@ app
     console.log(
       'Oya collection tabs: search, separate tabs, theme, toolbar buttons, profile isolation and transfer passed',
     );
-    clearTimeout(timeout);
-    app.exit(0);
+    passed = true;
   })
-  .catch((error) => {
-    console.error(error);
-    clearTimeout(timeout);
-    app.exit(1);
-  });
+  .catch(fail)
+  .finally(() => setImmediate(() => app.quit()));

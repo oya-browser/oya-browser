@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { TabManager } from '../../../../src/main/tabs/tabs.ts';
 import { HOME_URL, PAGE_BACKGROUND, TAB_PROBE_MS } from '../../../../src/main/tabs/constants.ts';
-import { mainCtx } from '../../support/main-ctx.cjs';
+import { mainCtx, FakeWindow } from '../../support/main-ctx.cjs';
 import { flush } from '../../support/fakes.cjs';
 
 describe('TabManager', () => {
@@ -35,6 +35,41 @@ describe('TabManager', () => {
     ctx = mainCtx({ tabs: TabManager });
   });
   afterEach(() => mock.timers.reset());
+
+  it('preserves the start page behind a popup, with no embedded view to lay out', () => {
+    const home = ctx.tabs.createTab(HOME_URL);
+    const popup = new FakeWindow();
+    const id = ctx.tabs.adoptWindow(popup);
+    assert.equal(ctx.tabs.activeTabId, id);
+    assert.equal(ctx.tabs.getShownView(), null);
+    const strip = ctx.shell.sentOn('tabs-updated').at(-1);
+    assert.equal(strip.find((tab) => tab.active).id, id);
+    assert.ok(strip.some((tab) => tab.id === home && tab.shownBehindPopup && tab.home));
+    popup.emit('closed');
+    assert.equal(ctx.tabs.activeTabId, home);
+  });
+
+  it('mounts the first real page when Home navigates behind a selected popup', () => {
+    const home = ctx.tabs.find(ctx.tabs.createTab(HOME_URL));
+    const popup = new FakeWindow();
+    const id = ctx.tabs.adoptWindow(popup);
+    ctx.tabs.urlChanged(home, 'https://first.test/');
+    assert.deepEqual(ctx.shell.window.getBrowserViews(), [home.view]);
+    assert.equal(ctx.tabs.activeTabId, id);
+    popup.emit('closed');
+  });
+
+  it('never substitutes an unrelated page after the page behind a popup closes', () => {
+    const first = ctx.tabs.createTab('https://first.test/');
+    const second = ctx.tabs.createTab('https://second.test/');
+    const popup = new FakeWindow();
+    const id = ctx.tabs.adoptWindow(popup);
+    ctx.tabs.closeTab(second);
+    assert.equal(ctx.tabs.activeTabId, id);
+    assert.equal(ctx.tabs.getShownView(), null);
+    popup.emit('closed');
+    assert.equal(ctx.tabs.getShownView(), ctx.tabs.find(first).view);
+  });
 
   it('opens a tab in the persona partition on a white page and shows it', () => {
     const id = ctx.tabs.createTab('https://a.test/');

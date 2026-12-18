@@ -6,8 +6,56 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { PanelLayout } from '../../../../src/main/shell/layout.ts';
 import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
+import { setup } from '../../support/browser-windows.ts';
 import { shellLayout } from '../../../../src/main/shell/shell-layout.ts';
 import { BOOKMARKS_BAR_HEIGHT, CHROME_HEIGHT, FIND_BAR_HEIGHT } from '../../../../src/main/shell/constants.ts';
+
+it('resizes the embedded page while the selected popup keeps its own window', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, layout } = primary;
+  const opener = tabs.createTab('https://opener.test/');
+  const page = tabs.getActiveView();
+  const popup = new root.electron.BrowserWindow();
+  const id = tabs.adoptWindow(popup);
+  shell.window.emit('resize');
+  const before = page.getBounds();
+  layout.toggle(true);
+  shell.window.emit('resize');
+  assert.ok(page.getBounds().width < before.width);
+  assert.deepEqual(page.getBounds(), layout.page);
+  assert.equal(tabs.activeTabId, id);
+  assert.equal(tabs.getActiveView().webContents, popup.webContents);
+  assert.deepEqual(shell.window.getBrowserViews(), [page]);
+  popup.close();
+  assert.equal(tabs.activeTabId, opener);
+  assert.equal(layout.open, true);
+  layout.toggle(true);
+  assert.deepEqual(page.getBounds(), before);
+});
+
+it('keeps fullscreen and panel animation on the last page shown behind a reselected popup', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, layout } = primary;
+  const opener = tabs.createTab('https://opener.test/');
+  const original = tabs.getActiveView();
+  const popup = new root.electron.BrowserWindow();
+  const id = tabs.adoptWindow(popup);
+  tabs.createTab('https://second.test/');
+  const second = tabs.getActiveView();
+  tabs.selectTab(id);
+  layout.layoutActiveTab(0.5);
+  assert.ok(second.getBounds().width < original.getBounds().width);
+  shell.window.fullScreen = true;
+  layout.setFullScreen(second.webContents, true);
+  shell.window.emit('enter-full-screen');
+  assert.deepEqual(second.getBounds(), shell.window.getContentBounds());
+  shell.window.fullScreen = false;
+  shell.window.emit('leave-full-screen');
+  assert.deepEqual(second.getBounds(), original.getBounds());
+  popup.close();
+  assert.equal(tabs.activeTabId, opener);
+  assert.deepEqual(shell.window.getBrowserViews(), [original]);
+});
 
 describe('PanelLayout', () => {
   let ctx: any, view: any;
@@ -15,7 +63,7 @@ describe('PanelLayout', () => {
     mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
     ctx = mainCtx({ layout: PanelLayout });
     view = new FakeBrowserView();
-    ctx.tabs = { getActiveView: () => view };
+    ctx.tabs = { shownTabId: null, getShownView: () => view };
   });
   afterEach(() => mock.timers.reset());
 
@@ -142,37 +190,37 @@ describe('PanelLayout', () => {
   });
 
   it('shuts the panel on every tab at sign-out and says so, with no slide left running', () => {
-    ctx.tabs.activeTabId = 1;
+    ctx.tabs.shownTabId = 1;
     ctx.layout.toggle();
-    ctx.tabs.activeTabId = 2;
+    ctx.tabs.shownTabId = 2;
     ctx.layout.toggle(true);
     ctx.layout.closeAll();
     assert.equal(ctx.layout.open, false);
     assert.equal(ctx.layout.progress, 0);
-    ctx.tabs.activeTabId = 1;
+    ctx.tabs.shownTabId = 1;
     assert.equal(ctx.layout.open, false);
     assert.equal(ctx.shell.sentOn('dev-panel-state').at(-1), false);
   });
 
   it('a site tab opened from one with the panel open keeps it open; a start page stays shut', () => {
-    ctx.tabs.activeTabId = 1;
+    ctx.tabs.shownTabId = 1;
     ctx.layout.toggle(true);
     ctx.layout.inherit(2, 'https://a.test/');
     ctx.layout.inherit(3, 'oya:home');
-    ctx.tabs.activeTabId = 2;
+    ctx.tabs.shownTabId = 2;
     assert.equal(ctx.layout.open, true);
-    ctx.tabs.activeTabId = 3;
+    ctx.tabs.shownTabId = 3;
     assert.equal(ctx.layout.open, false);
   });
 
   it('keeps the panel open or shut per tab, so closing it on one tab leaves the others', () => {
-    ctx.tabs.activeTabId = 1;
+    ctx.tabs.shownTabId = 1;
     ctx.layout.toggle(true);
-    ctx.tabs.activeTabId = 2;
+    ctx.tabs.shownTabId = 2;
     ctx.layout.toggle(true);
     ctx.layout.toggle(true);
     assert.equal(ctx.layout.open, false);
-    ctx.tabs.activeTabId = 1;
+    ctx.tabs.shownTabId = 1;
     assert.equal(ctx.layout.open, true);
   });
 });

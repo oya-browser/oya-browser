@@ -152,6 +152,18 @@ describe('the control guard', () => {
     assert.equal(vm.guard(true), 'take', 'recording still needs control of the whole browser');
   });
 
+  it('guards toolbar actions for the selected popup while the mode switch follows the displayed page', async () => {
+    const { fake, vm } = await bar();
+    fake.emit('onControlState', { ...AGENT, pageInteractive: true, commandInteractive: false });
+    assert.equal(modeSwitch(vm.state).human.on, true);
+    assert.equal(vm.guard(false), 'refuse');
+    assert.equal(blockedActions(vm.state).pageBlocked, true);
+    fake.emit('onControlState', { ...AGENT, pageInteractive: false, commandInteractive: true });
+    assert.equal(modeSwitch(vm.state).agent.on, true);
+    assert.equal(vm.guard(false), 'allow');
+    assert.equal(blockedActions(vm.state).pageBlocked, false);
+  });
+
   it("opens a new tab while the person looks at the agent's own tab, where everything else stays refused", async () => {
     const { vm } = await bar({ getControlState: { ...AGENT, pageInteractive: false, newTabInteractive: true } });
     assert.deepEqual([vm.guard(false), vm.guard(false, true)], ['refuse', 'allow']);

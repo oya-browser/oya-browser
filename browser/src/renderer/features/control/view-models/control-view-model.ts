@@ -20,6 +20,8 @@ export interface ControlSnapshot {
   interactive?: boolean;
   /** The person may use the tab this window shows (any but the agent's while it drives one). */
   pageInteractive?: boolean;
+  /** The person may navigate the selected tab, including a popup with its own control owner. */
+  commandInteractive?: boolean;
   /** The person may open a new tab (beside agents' tabs, always). */
   newTabInteractive?: boolean;
   /** A handoff is under way. */
@@ -211,8 +213,9 @@ export function blockedActions(state: ControlState): Blocked {
 const newTabOpen = (state: ControlState): boolean =>
   !!(state.control?.newTabInteractive ?? state.control?.pageInteractive ?? state.control?.interactive);
 
-/** Whether the tab this window shows is the person's: with control, or beside the agent's own tab. */
-const pageOpen = (state: ControlState): boolean => !!(state.control?.pageInteractive ?? state.control?.interactive);
+/** Navigation and reload go to the selection even when the shell still shows another page. */
+const pageOpen = ({ control }: ControlState): boolean =>
+  !!(control?.commandInteractive ?? control?.pageInteractive ?? control?.interactive);
 
 /** The control bar. */
 export class ControlViewModel extends ViewModel<ControlState> {

@@ -305,15 +305,17 @@ describe('IPC handlers', () => {
     assert.equal(answer.state.mode, 'human');
   });
 
-  it('includes per-tab permissions in initial and changed control states while agents work', async () => {
+  it('reports permissions for the displayed page even when a popup is selected', async () => {
     ctx.control.state = { interactive: false, mode: 'agent', mine: true };
-    ctx.tabs.activeTabId = 7;
+    ctx.tabs.activeTabId = 8;
+    ctx.tabs.shownTabId = 7;
     ctx.agentTab.humanMay = (id) => id !== 7;
     ctx.control.change = async () => ctx.control.state;
     const initial = call('get-control-state');
     const changed = (await call('change-control', 'release')).state;
     for (const state of [initial, changed]) {
       assert.equal(state.pageInteractive, false);
+      assert.equal(state.commandInteractive, true);
       assert.equal(state.newTabInteractive, true);
     }
     ctx.agentTab.humanMay = () => true;
@@ -321,7 +323,7 @@ describe('IPC handlers', () => {
   });
 
   it('keeps per-tab permissions when a control change fails', async () => {
-    ctx.tabs.activeTabId = 7;
+    ctx.tabs.shownTabId = 7;
     ctx.agentTab.humanMay = (id) => id === null;
     ctx.control.change = async () => {
       throw new Error('Control unavailable');

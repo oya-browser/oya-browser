@@ -89,8 +89,10 @@ export interface TabSummary {
   collection?: import('../../shared/library.ts').LibraryKind;
   /** Its icon as a data: URL, or null. */
   favicon: string | null;
-  /** Whether it is the one on screen. */
+  /** Whether commands target this tab, including a selected popup. */
   active: boolean;
+  /** The shell still displays this tab while a separate popup is selected. */
+  shownBehindPopup?: boolean;
   /** Whether it is pinned, so the strip draws it as an icon in the leading block. */
   pinned: boolean;
   /** Whether the agent drives it. */
@@ -212,6 +214,22 @@ function rememberClosed(tabs: TabManager, idx: number, keepOne: boolean): void {
   if (reopenable(tab, tabs.privateSession)) tabs.closed.push(tab.url, idx);
 }
 
+/** Tears down the removed page without treating a popup's window as an embedded view. */
+function disposeTab(deps: Deps, tab: Tab): void {
+  deps.recorder.channels.forget(tab.view);
+  if (tab.window) return popups.closeWindowTab(tab);
+  try {
+    deps.shell.window!.removeBrowserView(tab.view as BrowserView);
+  } catch {}
+  destroyTabView(tab.view, !!deps.nativeBrowsing);
+}
+
+/** The tab to return to after a close can itself be a popup, leaving the shell without a page. */
+function selectAfterClose(tabs: TabManager, selection: TabSelection, idx: number): void {
+  tabs.activeTabId = null;
+  tabs.activateTab(selection.previous(tabs.list) ?? tabs.list[Math.min(idx, tabs.list.length - 1)].id);
+}
+
 /** The last tab closed. */
 function closedLast(tabs: TabManager, keepOne: boolean): void {
   tabs.activeTabId = null;
@@ -277,11 +295,16 @@ const tabMarks = (deps: Deps): TabMarks => ({
   sharing: (id) => !!deps.shareIndicator?.has(id),
 });
 
-/** Hidden transfer shells render metadata without owning a second copy of the page. */
+/** Keep selection on the command target while letting the shell retain Home behind a popup. */
 function windowTabSummaries(tabs: TabManager, marks: TabMarks, staged?: Tab) {
   const visible = tabs.list.length ? tabs.list : staged ? [staged] : [];
   const active = tabs.activeTabId ?? staged?.id ?? null;
-  return visible.map((tab) => tabSummary(tab, active, { ...marks, agentTabs: marks.agentTabs ?? [active] }));
+  const shown = tabs.shownTabId;
+  const labels = { ...marks, agentTabs: marks.agentTabs ?? [active] };
+  return visible.map((tab) => ({
+    ...tabSummary(tab, active, labels),
+    ...(tab.id === shown && tab.id !== active ? { shownBehindPopup: true } : {}),
+  }));
 }
 /** The events a new tab is wired to: its window's, when the app has several, else this manager's own. */
 function eventsFor(deps: AppServices, tab: Tab, own: TabEvents): TabEvents {
@@ -297,8 +320,10 @@ export class TabManager {
   private readonly events: TabEvents;
   /** The open tabs, in strip order. */
   list: Tab[] = [];
-  /** The tab on screen, or null. */
+  /** The selected command target, which can be a separate popup window. */
   activeTabId: number | null = null;
+  /** The last tab displayed in this shell, retained while a popup has the selection. */
+  private shellTabId: number | null = null;
   /** The id the next tab gets. */
   nextTabId = 1;
   /** Tabs a person closed, for Reopen closed tab. */
@@ -325,14 +350,21 @@ export class TabManager {
     return this.find(this.activeTabId)?.view || null;
   }
 
-  /** The active tab's view as the window shows it: null while that tab is on the start page. */
-  getShownView(): TabView | null {
-    return shownViewOf(this.find(this.activeTabId));
+  /** Resolves the shell's tab locally so a closed or transferred page cannot retain its controls. */
+  get shownTabId(): number | null {
+    return this.find(this.shellTabId)?.id ?? null;
+  }
+
+  /** The page the shell can size and cover, including while another window is selected. */
+  getShownView(): BrowserView | null {
+    return shownViewOf(this.find(this.shellTabId));
   }
 
   /** Puts a window the page opened on the tab list, so an agent can drive it. */
   adoptWindow(win: BrowserWindow): number | null {
-    return popups.adoptWindow(this, win, this.deps.windows?.allocateTabId());
+    const id = popups.adoptWindow(this, win, this.deps.windows?.allocateTabId());
+    if (id !== null) this.deps.shield.sync();
+    return id;
   }
 
   /** Opens a tab on `url`, loaded with Electron's `loadOptions` (a referrer, a POST body); returns its id. */
@@ -360,8 +392,9 @@ export class TabManager {
     const tab = this.find(id);
     if (!tab || this.activeTabId === id) return;
     this.activeTabId = this.selection.visit(id);
-    if (tab.window) return popups.raiseWindow(this, tab);
-    this.showInShell(tab);
+    if (!tab.window) return this.showInShell(tab);
+    popups.raiseWindow(this, tab);
+    this.deps.shield.sync();
   }
 
   /** A person picked this tab (strip click, Cmd/Ctrl+1-9, Ctrl+Tab): show it and give its page the keyboard. */
@@ -372,6 +405,8 @@ export class TabManager {
 
   /** Mounts a tab's view on the shell window (unless an overlay holds it) and tells the strip what is showing. */
   showInShell(tab: Tab): void {
+    if (tab.window) return;
+    this.shellTabId = tab.id;
     mountTab(this.deps, tab);
   }
 
@@ -403,29 +438,20 @@ export class TabManager {
     if (idx === -1) return;
     const wasActive = this.list[idx].id === this.activeTabId;
     rememberClosed(this, idx, keepOne);
-    this.removeTab(idx);
+    disposeTab(this.deps, this.list.splice(idx, 1)[0]);
     this.selection.forget(id);
     this.afterClose(idx, wasActive, keepOne);
   }
 
-  /** Takes a tab off the window, the list and any recording, and destroys its page. */
-  private removeTab(idx: number): void {
-    const tab = this.list[idx];
-    this.list.splice(idx, 1);
-    this.deps.recorder.channels.forget(tab.view);
-    if (tab.window) return popups.closeWindowTab(tab);
-    try {
-      this.deps.shell.window!.removeBrowserView(tab.view as BrowserView);
-    } catch {}
-    destroyTabView(tab.view, !!this.deps.nativeBrowsing);
-  }
-
-  /** Picks what shows after a close. */
+  /** A popup can stay selected after the page beneath it leaves. Drop its find bar, shield and hidden views immediately. */
   private afterClose(idx: number, wasActive: boolean, keepOne: boolean): void {
     if (this.list.length === 0) return closedLast(this, keepOne);
-    if (!wasActive) return this.sendTabList();
-    this.activeTabId = null;
-    this.activateTab(this.selection.previous(this.list) ?? this.list[Math.min(idx, this.list.length - 1)].id);
+    if (wasActive) selectAfterClose(this, this.selection, idx);
+    else this.sendTabList();
+    if (this.shellTabId === null || this.shownTabId !== null) return;
+    this.shellTabId = null;
+    this.deps.findBar.follow(null);
+    this.deps.layout.layoutActiveTab();
   }
 
   /** Sends the tab strip to the shell. */
@@ -462,10 +488,7 @@ export class TabManager {
     this.deps.shell.send('mode-changed', 'setup');
   }
 
-  /**
-   * A tab for automation (the CDP front door, workflow validation). Outside browsing
-   * mode a tab is never laid out, and a page with a 0x0 viewport is broken and an obvious bot.
-   */
+  /** Automation needs browsing mode so the new tab is laid out with a nonempty viewport. */
   openForAutomation(url: string): number | null {
     if (this.deps.shell.browsingMode) return this.createTab(url, true);
     this.enterBrowsingMode(url);

@@ -21,7 +21,7 @@ describe('logShieldPresses', () => {
     state = { mode: 'paused', mine: false, revision: 3, busy: false, interactive: false };
     deps = {
       control: { snapshot: () => state },
-      tabs: { activeTabId: 1, list: [] },
+      tabs: { activeTabId: 1, shownTabId: 1, list: [] },
       shell: { window: { getBrowserViews: () => ['page', 'shield'] } },
       tabHealthLog: { shieldPress: (press) => presses.push(press) },
     };
@@ -41,11 +41,23 @@ describe('logShieldPresses', () => {
     assert.equal(presses.length, 1);
   });
 
+  it('attributes presses to the covered page once even when popup selection changes', () => {
+    deps.tabs.activeTabId = 2;
+    contents.press();
+    deps.tabs.activeTabId = 1;
+    contents.press();
+    assert.deepEqual(
+      presses.map((press) => press.tab),
+      [1],
+    );
+  });
+
   it('logs again once the control state or the tab changes', () => {
     contents.press();
     state = { ...state, revision: 4 };
     contents.press();
     deps.tabs.activeTabId = 2;
+    deps.tabs.shownTabId = 2;
     contents.press();
     assert.equal(presses.length, 3);
   });

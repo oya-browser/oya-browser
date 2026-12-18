@@ -23,6 +23,17 @@ function start({ busy = false } = {}) {
 }
 
 describe('StartViewModel', () => {
+  it('keeps Home in place when a popup becomes active, without replaying the arrival', () => {
+    const { fake, vm, activeTab } = start();
+    activeTab(true);
+    fake.emit('onTabsUpdated', [
+      { id: 1, active: false, home: true, shownBehindPopup: true, url: '' },
+      { id: 2, active: true, home: false, url: 'about:blank' },
+    ]);
+    assert.equal(vm.state.home, true);
+    assert.equal(vm.state.arrivals, 1);
+  });
+
   it('shows exactly while the active tab is on the start page, and tells the shell', () => {
     const { shell, vm, activeTab } = start();
     activeTab(true);

@@ -8,8 +8,96 @@ import { EventEmitter } from 'node:events';
 import { ControlShield } from '../../../../src/main/shell/control-shield.ts';
 import { inLane } from '../../../../src/main/control/agent-tab.ts';
 import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
+import { setup } from '../../support/browser-windows.ts';
 import { SHIELD_TRACK_MS, SHIELD_TRACK_FOR_MS } from '../../../../src/main/shell/constants.ts';
 import { BRIGHTNESS_JS } from '../../../../src/main/shell/page-tone.ts';
+
+it('protects the displayed page according to its owner while a popup is selected', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, layout, shield } = primary;
+  const opener = tabs.createTab('https://opener.test/');
+  const page = tabs.getActiveView();
+  const popup = new root.electron.BrowserWindow();
+  const id = tabs.adoptWindow(popup);
+  root.control.snapshot = () => ({ connected: true, mode: 'agent', interactive: false, localClients: 0 });
+  root.agentTab.claim(opener);
+  layout.toggle(true);
+  const permissions = () => shell.window.webContents.sentOn('control-state').at(-1);
+  assert.deepEqual(shell.window.getBrowserViews(), [page, shield.view]);
+  assert.deepEqual(shield.view.getBounds(), page.getBounds());
+  assert.equal(permissions().pageInteractive, false);
+  assert.equal(permissions().commandInteractive, true);
+  root.agentTab.claim(id);
+  shell.window.emit('resize');
+  assert.deepEqual(shell.window.getBrowserViews(), [page]);
+  assert.equal(permissions().pageInteractive, true);
+  assert.equal(permissions().commandInteractive, false);
+  popup.close();
+});
+
+it('updates toolbar permission on popup adoption, reselection and close without a resize', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, shield } = primary;
+  const opener = tabs.createTab('https://opener.test/');
+  const popup = new root.electron.BrowserWindow();
+  const allowed = () => shell.window.webContents.sentOn('control-state').at(-1).commandInteractive;
+  root.control.snapshot = () => ({ connected: true, mode: 'agent', interactive: false, localClients: 0 });
+  root.agentTab.claim(opener);
+  shield.sync();
+  const id = tabs.adoptWindow(popup);
+  assert.equal(allowed(), true);
+  tabs.activateTab(opener);
+  assert.equal(allowed(), false);
+  tabs.activateTab(id);
+  assert.equal(allowed(), true);
+  popup.close();
+  assert.equal(allowed(), false);
+});
+
+it('never exposes a former agent page when the displayed tab shrinks or closes under a popup', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, shield } = primary;
+  const hidden = tabs.createTab('https://hidden.test/');
+  const shown = tabs.createTab('https://shown.test/');
+  root.control.snapshot = () => ({ connected: true, mode: 'agent', interactive: false, localClients: 0 });
+  root.agentTab.claim(hidden);
+  const popup = new root.electron.BrowserWindow();
+  const id = tabs.adoptWindow(popup);
+  assert.deepEqual(shell.window.getBrowserViews(), [tabs.find(hidden).view, tabs.find(shown).view]);
+  root.agentTab.release();
+  shield.sync();
+  primary.layout.toggle(true);
+  assert.deepEqual(shell.window.getBrowserViews(), [tabs.find(shown).view]);
+  tabs.closeTab(shown);
+  assert.equal(tabs.activeTabId, id);
+  assert.equal(tabs.shownTabId, null);
+  assert.deepEqual(shell.window.getBrowserViews(), []);
+  shell.window.emit('resize');
+  assert.deepEqual(shell.window.getBrowserViews(), []);
+  popup.close();
+  assert.deepEqual(shell.window.getBrowserViews(), [tabs.find(hidden).view]);
+});
+
+it('removes the shield and hidden agent pages when the page behind a popup leaves the window', (t) => {
+  const { root, primary } = setup(t);
+  const { tabs, shell, shield } = primary;
+  const hidden = tabs.createTab('https://hidden.test/');
+  const shown = tabs.createTab('https://shown.test/');
+  root.control.snapshot = () => ({ connected: true, mode: 'agent', interactive: false, localClients: 0 });
+  inLane('first', () => root.agentTab.claim(hidden));
+  inLane('second', () => root.agentTab.claim(shown));
+  shield.sync();
+  assert.equal(shell.window.getBrowserViews().at(-1), shield.view);
+  const popup = new root.electron.BrowserWindow();
+  const id = tabs.adoptWindow(popup);
+  tabs.releaseTab(shown);
+  assert.deepEqual(shell.window.getBrowserViews(), []);
+  assert.equal(tabs.activeTabId, id);
+  shell.window.emit('resize');
+  assert.deepEqual(shell.window.getBrowserViews(), []);
+  popup.close();
+  assert.equal(tabs.activeTabId, hidden);
+});
 
 /** An isolated world that answers `measure` for every script but the page-brightness read, which it answers with `brightness`. */
 const worldOf = (measure, brightness = null) => ({
@@ -70,7 +158,7 @@ describe('ControlShield', () => {
     let shown = 2;
     ctx.tabs = {
       list: tabs,
-      get activeTabId() {
+      get shownTabId() {
         return shown;
       },
       find: (id) => tabs.find((t) => t.id === id),
@@ -100,7 +188,7 @@ describe('ControlShield', () => {
       ];
       ctx.tabs = {
         list: tabs,
-        get activeTabId() {
+        get shownTabId() {
           return shown;
         },
         find: (id) => tabs.find((t) => t.id === id),
@@ -118,6 +206,20 @@ describe('ControlShield', () => {
       assert.deepEqual(ctx.shell.window.views, [second, page, ctx.shield.view]);
       ctx.shield.sync();
       assert.deepEqual(ctx.shell.window.views, [second, page, ctx.shield.view], 'and leaves the order alone after');
+    });
+
+    it('drops the released background view and keeps the shield on the claimed page', () => {
+      ctx.shield.sync();
+      assert.deepEqual(ctx.shell.window.views, [second, page, ctx.shield.view]);
+      inLane('second', () => ctx.agentTab.release());
+      ctx.shield.sync();
+      assert.deepEqual(ctx.shell.window.views, [page, ctx.shield.view]);
+    });
+
+    it('ignores a disappearing agent view whose contents were destroyed before the tab was removed', () => {
+      second.webContents = undefined;
+      ctx.shield.sync();
+      assert.deepEqual(ctx.shell.window.views, [page, ctx.shield.view]);
     });
 
     it("sizes an agent's page that never showed while the start page is shown, without leaving it over the start page", () => {
@@ -173,7 +275,7 @@ describe('ControlShield', () => {
     assert.equal(item.enabled, false);
     assert.equal(lost.mock.callCount(), 1);
     assert.deepEqual(ctx.shell.sentOn('control-state'), [
-      { ...agent, pageInteractive: false, newTabInteractive: false },
+      { ...agent, pageInteractive: false, commandInteractive: false, newTabInteractive: false },
     ]);
   });
 

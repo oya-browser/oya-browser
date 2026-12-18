@@ -7,12 +7,13 @@
  * the blank page) the start page ends and the view is shown.
  */
 import { HOME_URL } from './constants.ts';
-import type { Tab, TabView } from './types.ts';
+import type { BrowserView } from 'electron';
+import type { Tab } from './types.ts';
 
 /** What the start page needs from the tab manager: which tab is on screen, and a way to show one. */
 export interface HomeHost {
   /** The tab on screen, or null. */
-  activeTabId: number | null;
+  readonly shownTabId: number | null;
   /** Mounts a tab's view on the shell window. */
   showInShell(tab: Tab): void;
 }
@@ -23,8 +24,12 @@ export const isHome = (url: string | undefined): boolean => url === HOME_URL;
 /** Whether `url` is the view's own blank page (or no address yet), not content. */
 export const isBlank = (url: string | undefined): boolean => !url || /^about:blank\b/i.test(String(url));
 
-/** The view a tab shows in the window: its page, or none while it is on the start page. */
-export const shownViewOf = (tab: Tab | undefined): TabView | null => (tab && !tab.home ? tab.view : null);
+/** Only embedded pages have a BrowserView. Home is drawn by the shell and a popup owns a separate window. */
+export function shownViewOf(tab: Tab | undefined): BrowserView | null {
+  if (!tab || tab.home || tab.window) return null;
+  const view = tab.view as BrowserView;
+  return view.webContents && !view.webContents.isDestroyed() ? view : null;
+}
 
 /** The tab is going to `url`: anything but its blank page ends the start page. Answers whether it just left it. */
 export function leaveHomeFor(tab: Tab, url: string): boolean {
@@ -64,7 +69,7 @@ export function contentReady(tab: Tab): boolean {
  */
 export function wireHome(host: () => HomeHost, tab: Tab): void {
   const contents = tab.view.webContents;
-  const show = (): false | void => tab.id === host().activeTabId && host().showInShell(tab);
+  const show = (): false | void => tab.id === host().shownTabId && host().showInShell(tab);
   contents.on('did-start-navigation', (details) => details?.isMainFrame && leaveHomeFor(tab, details.url) && show());
   contents.on('did-navigate', (_e, url) => isBlank(url) && (tab.blankCommitted = true));
   contents.on('dom-ready', () => contentReady(tab) && show());

@@ -14,6 +14,8 @@ const paint = async (win) => {
 /** Every category stays reachable and appearance controls still update the live shared theme. */
 module.exports = async function settings({ win, click, until }) {
   await click(win, '#conn-pill');
+  await until(() => read(win, '!!document.querySelector("#profiles-settings")?.getBoundingClientRect().height'));
+  await click(win, '#profiles-settings');
   await until(() =>
     read(win, '!document.querySelector("#profile-section").hidden && !!document.querySelector(".settings-layout")'),
   );

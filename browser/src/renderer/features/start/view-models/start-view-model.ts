@@ -42,13 +42,15 @@ export class StartViewModel extends ViewModel<StartState> {
   /** Told whether the start page is up. */
   private readonly shell: Pick<ShellViewModel, 'setOnHome'>;
 
-  /** Hidden until a tab list says the active tab is home. */
+  /** Keep Home visible when a popup takes selection without replacing the page in the shell. */
   constructor(deps: StartDeps) {
     super({ home: false, arrivals: 0 });
     this.asker = deps.asker;
     this.shell = deps.shell;
     this.own(
-      deps.bridge.onTabsUpdated((tabs) => this.follow(tabs.some((tab) => tab.active && tab.home && !tab.collection))),
+      deps.bridge.onTabsUpdated((tabs) =>
+        this.follow(tabs.some((tab) => (tab.active || tab.shownBehindPopup) && tab.home && !tab.collection)),
+      ),
     );
   }
 

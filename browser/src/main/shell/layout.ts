@@ -47,12 +47,12 @@ export class PanelLayout {
 
   /** Whether the shown tab's panel is open (or opening). */
   get open(): boolean {
-    return this.openTabs.has(this.deps.tabs.activeTabId ?? null);
+    return this.openTabs.has(this.deps.tabs.shownTabId);
   }
 
   /** Opens or closes the shown tab's panel. */
   set open(value: boolean) {
-    const id = this.deps.tabs.activeTabId ?? null;
+    const id = this.deps.tabs.shownTabId;
     if (value) this.openTabs.add(id);
     else this.openTabs.delete(id);
   }
@@ -74,8 +74,7 @@ export class PanelLayout {
       progress = this.open ? 1 : 0;
     }
     this.progress = progress;
-    const view = this.deps.tabs.getActiveView() as BrowserView | null; // a tab shown in the window is a BrowserView; popups have windows of their own
-    if (this.deps.shell.window) this.apply(view, progress);
+    if (this.deps.shell.window) this.apply(this.deps.tabs.getShownView(), progress);
   }
 
   /** Tells the shell the layout, moves the page, and keeps the shield over it. */

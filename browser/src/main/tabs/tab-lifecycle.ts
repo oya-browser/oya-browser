@@ -1,6 +1,6 @@
 /** Rendering and initial tab records, independent of the manager's selection and lifetime. */
 import { mountOnly } from '../shell/view-stack.ts';
-import type { BrowserView, Session, WebPreferences } from 'electron';
+import type { Session, WebPreferences } from 'electron';
 import type { AppServices } from '../app/services.ts';
 import type { Tab, TabView } from './types.ts';
 import { isHome, shownViewOf, staysHome, leaveHomeFor } from './home.ts';
@@ -52,7 +52,7 @@ export function focusPage(deps: FocusDeps, tab: Tab): void {
 
 /** Mount the owned view without recreating its renderer, cookies or navigation history. */
 export function mountTab(deps: MountDeps, tab: Tab): void {
-  const shown = shownViewOf(tab) as BrowserView | null;
+  const shown = shownViewOf(tab);
   if (!deps.overlays.names.size) mountOnly(deps.shell.window!, shown);
   if (tab.home) deps.shell.window!.webContents.focus();
   deps.findBar.follow(tab.id);
@@ -72,11 +72,11 @@ function announceTab(deps: MountDeps, tab: Tab): void {
 export function updateTabUrl(tabs: AppServices['tabs'], shell: AppServices['shell'], tab: Tab, url: string): void {
   if (staysHome(tab, url)) return;
   tab.url = url;
-  const shown = tab.id === tabs.activeTabId;
-  if (leaveHomeFor(tab, url) && shown) return tabs.showInShell(tab);
-  if (shown) shell.send('url-changed', url);
+  if (leaveHomeFor(tab, url) && tab.id === tabs.shownTabId) return tabs.showInShell(tab);
+  const active = tab.id === tabs.activeTabId;
+  if (active) shell.send('url-changed', url);
   // A new site has its own zoom, and it is already in effect when the address changes.
-  if (shown) sendZoom({ tabs, shell }, false);
+  if (active) sendZoom({ tabs, shell }, false);
   tabs.sendTabList();
 }
 /** Titles update only their owning shell's selected address bar. */

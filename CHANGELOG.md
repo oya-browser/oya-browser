@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Resizing the desktop window or opening its tools while a popup is selected no longer crashes Oya. The page behind the popup resizes with the window and stays protected while an agent controls it.
+
 ## [1.0.391](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.391) · 2026-12-18
 
 ### Fixed

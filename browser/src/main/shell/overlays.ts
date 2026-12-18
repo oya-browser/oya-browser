@@ -38,18 +38,20 @@ export class Overlays {
 
   /** The active tab, when pages are being shown at all. */
   private shownView(): BrowserView | null {
-    const view = this.deps.tabs.getShownView() as BrowserView | null; // a tab shown in the window is a BrowserView; popups have windows of their own
-    return view && this.deps.shell.browsingMode ? view : null;
+    return this.deps.shell.browsingMode ? this.deps.tabs.getShownView() : null;
   }
 
   /** Raises an overlay: freeze the page as a backdrop, then take the view away. */
   async show(name = 'legacy'): Promise<void> {
     if (!OVERLAYS.includes(name)) return;
+    const win = this.deps.shell.window;
     // The start page is the shell's own, so it stays live under the overlay: no frozen backdrop, no view to take away.
     const view = this.shownView();
     if (!this.names.size && view) await this.freeze(view);
+    if (!win || win.isDestroyed() || win !== this.deps.shell.window) return;
     this.names.add(name);
-    if (view) this.deps.shell.window!.removeBrowserView(view);
+    // A popup may have closed while the backdrop painted. Remove the current stack before lifting its shield.
+    mountOnly(win, null);
     this.deps.shield.sync();
   }
 
@@ -90,7 +92,7 @@ export class Overlays {
     this.names.delete(name);
     const view = this.shownView();
     if (view && !this.names.size) {
-      mountOnly(this.deps.shell.window!, view as BrowserView);
+      mountOnly(this.deps.shell.window!, view);
       this.deps.layout.layoutActiveTab();
     }
     if (!this.names.size) this.deps.shell.send('page-backdrop', null);

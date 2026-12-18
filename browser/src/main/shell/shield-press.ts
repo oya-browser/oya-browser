@@ -14,13 +14,13 @@ export type PressDeps = Pick<AppServices, 'control' | 'tabs' | 'shell'> & Partia
 /** What makes two presses the same episode: one control state over one shown tab. */
 function episodeOf(deps: PressDeps): string {
   const { mode, mine, revision, expiresAt, busy } = deps.control.snapshot();
-  return [mode, mine, revision, expiresAt, busy, deps.tabs.activeTabId].join('|');
+  return [mode, mine, revision, expiresAt, busy, deps.tabs.shownTabId].join('|');
 }
 
 /** Writes one press, with the window's views as they are mounted now. */
 function logPress(deps: PressDeps, shield: BrowserView): void {
   const views = deps.shell.window?.getBrowserViews() ?? [];
-  const tab = deps.tabs.activeTabId ?? null;
+  const tab = deps.tabs.shownTabId;
   deps.tabHealthLog?.shieldPress({ tabs: deps.tabs.list, views, shield, control: deps.control.snapshot(), tab });
 }
 

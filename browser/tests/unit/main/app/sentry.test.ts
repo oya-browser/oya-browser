@@ -145,6 +145,9 @@ describe('handled local MCP outcomes', () => {
   });
 
   for (const [tool, reason, title, level] of [
+    ['browser_eval', 'invalid_expression', 'Invalid expression', 'info'],
+    ['browser_eval', 'json_result_too_large', 'JSON result too large', 'info'],
+    ['browser_eval', 'browser_error', 'Browser error', 'error'],
     ['switch_tab', 'tab_not_found', 'Tab not found', 'info'],
     ['switch_tab', 'tab_access_refused', 'Tab access refused', 'info'],
     ['browser_native_click', 'native_input_unavailable', 'Native input unavailable', 'info'],

@@ -6,7 +6,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, exist
 import { tmpdir } from 'node:os';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { once } from 'node:events';
+import { cancelAtMarker } from '../packages/cli/tests/integration/cancel-at-marker.mjs';
+import { FIXTURE_HOLD_MS, FIXTURE_HOLD_SECONDS } from '../packages/cli/tests/integration/constants.js';
 
 const LIB = fileURLToPath(new URL('../deployments/lib.sh', import.meta.url));
 const roots = [];
@@ -88,11 +89,7 @@ describe('deployment smoke', () => {
       env: { PATH: `${root}/bin:/usr/bin:/bin`, OYA_TEST_ROOT: root, OYA_TEST_NODE: process.execPath, OYA_TEST_CANCEL_START: phase === 'start' ? '1' : '', TMPDIR: root }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     child.stdout.resume(); child.stderr.resume();
-    const end = once(child, 'close');
-    for (let attempt = 0; !existsSync(join(root, 'polling')) && attempt < 300; attempt++) await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.ok(existsSync(join(root, 'polling')));
-    child.kill('SIGTERM');
-    const [code] = await end;
+    const code = await cancelAtMarker(child, join(root, phase));
     assert.equal(code, 1);
     assert.ok(existsSync(join(root, 'stopped')));
     assert.ok(!existsSync(join(root, 'alive')));
@@ -173,14 +170,34 @@ if (name === 'kubectl') {
 function writeCancellationFixture(root) {
   const runner = new URL('../packages/cli/src/install/deployment-process.ts', import.meta.url).href;
   writeFileSync(join(root, 'runner.mjs'), `import { runDeploymentScript } from ${JSON.stringify(runner)};\ntry { await runDeploymentScript(${JSON.stringify(join(root, 'smoke.sh'))}, [], ${JSON.stringify(root)}, process.env); } catch { process.exitCode = 1; }\n`);
-  writeFileSync(join(root, 'forward.mjs'), `import fs from 'node:fs';\nfs.writeFileSync(process.env.OYA_TEST_ROOT+'/alive','1');\nprocess.on('SIGTERM',()=>{fs.unlinkSync(process.env.OYA_TEST_ROOT+'/alive');process.exit(0)});\nsetInterval(()=>{},1000);\n`);
-  writeFileSync(join(root, 'smoke.sh'), `#!/bin/bash\nset -euo pipefail\n. ${JSON.stringify(LIB)}\n"$OYA_TEST_NODE" "$OYA_TEST_ROOT/forward.mjs" &\nSMOKE_FORWARD_PID=$!\nwhile [ ! -f "$OYA_TEST_ROOT/alive" ]; do /bin/sleep 0.01; done\nsmoke_test http://fixture.test synthetic-key\n`);
+  writeFileSync(join(root, 'forward.mjs'), `import fs from 'node:fs';
+const marker = process.env.OYA_TEST_ROOT + '/alive', parent = process.ppid;
+process.on('SIGTERM', () => { fs.rmSync(marker, { force: true }); process.exit(0); });
+// Only a real cleanup signal removes the marker. An orphan must still fail the cleanup assertion.
+setTimeout(() => process.exit(1), ${FIXTURE_HOLD_MS});
+setInterval(() => { if (process.ppid !== parent || !fs.existsSync(marker)) process.exit(1); }, 1000);
+fs.writeFileSync(marker, '1');
+`);
+  writeFileSync(join(root, 'smoke.sh'), `#!/bin/bash
+set -euo pipefail
+. ${JSON.stringify(LIB)}
+SMOKE_READY_TIMEOUT_S=${FIXTURE_HOLD_SECONDS}
+SMOKE_CONNECT_TIMEOUT_S=${FIXTURE_HOLD_SECONDS}
+hash -p "$OYA_TEST_ROOT/bin/curl" curl
+"$OYA_TEST_NODE" "$OYA_TEST_ROOT/forward.mjs" &
+SMOKE_FORWARD_PID=$!
+while [ ! -f "$OYA_TEST_ROOT/alive" ]; do
+  [ -d "$OYA_TEST_ROOT" ] && [ "$SECONDS" -lt ${FIXTURE_HOLD_SECONDS} ] && kill -0 "$PPID" 2>/dev/null || exit 1
+  /bin/sleep 0.01
+done
+smoke_test http://fixture.test synthetic-key
+`);
   writeFileSync(join(root, 'bin', 'curl'), `#!${process.execPath}
 const fs = require('node:fs'), root = process.env.OYA_TEST_ROOT, url = process.argv.at(-1);
 if (!fs.existsSync(root + '/alive')) process.exit(7);
 if (url.endsWith('/readyz')) process.exit(0);
 if (url.endsWith('/start')) {
-  if (process.env.OYA_TEST_CANCEL_START) { fs.writeFileSync(root+'/polling','1'); setTimeout(()=>console.log(JSON.stringify({id:'fixture-browser'})),1000); }
+  if (process.env.OYA_TEST_CANCEL_START) { fs.writeFileSync(root+'/start','1'); setTimeout(()=>console.log(JSON.stringify({id:'fixture-browser'})),1000); }
   else console.log(JSON.stringify({id:'fixture-browser'}));
 }
 else if (url.endsWith('/stop')) { fs.writeFileSync(root+'/stopped','1'); console.log(JSON.stringify({ok:true})); }

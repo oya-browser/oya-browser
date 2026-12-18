@@ -6,6 +6,8 @@ import { activityTool, type McpActivity, type ToolReason } from '../local-mcp/in
 const LABELS: Record<ToolReason | 'refused', string> = {
   wait_expired: 'Wait expired',
   invalid_input: 'Invalid input',
+  invalid_expression: 'Invalid expression',
+  json_result_too_large: 'JSON result too large',
   control_refused: 'Control refused',
   refused: 'Refused',
   command_timeout: 'Command timeout',
@@ -26,6 +28,8 @@ const EXPECTED = new Set([
   'native_input_unavailable',
   'wait_expired',
   'invalid_input',
+  'invalid_expression',
+  'json_result_too_large',
   'control_refused',
   'refused',
 ]);

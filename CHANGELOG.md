@@ -6,6 +6,11 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- On macOS, `browser_native_click` now checks the control shield of the window that owns the page, even when another window is selected. A second view covering the page still blocks the click.
+- Local MCP reports now distinguish invalid `browser_eval` expressions and JSON results over 64 KiB from unexpected browser errors. Expressions, results and error messages stay on the device.
+
 ## [1.0.390](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.390) · 2026-12-17
 
 ### Fixed

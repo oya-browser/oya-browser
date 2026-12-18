@@ -68,6 +68,7 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   for (const reason of ['wait_expired', 'invalid_input', 'unknown', 'browser_error']) assert.ok(valid({ reason }));
   assert.ok(valid({ tool: 'screenshot', reason: 'viewport_mismatch' }));
   for (const [tool, reasons] of [
+    ['browser_eval', ['invalid_expression', 'json_result_too_large']],
     ['switch_tab', ['tab_not_found', 'tab_access_refused']],
     ['browser_native_click', ['native_input_unavailable', 'partial_input']],
   ] as const) {

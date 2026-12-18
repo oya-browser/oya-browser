@@ -1,5 +1,5 @@
 /** Browser-neutral isolated document runtime shared by the Electron and WKWebView adapters. */
-import { BROWSER_DEBUG as C, type DebugRequest, type DebugResponse } from '../shared/browser-debug.ts';
+import { BROWSER_DEBUG as C, EvalRejection, type DebugRequest, type DebugResponse } from '../shared/browser-debug.ts';
 import { DebugNodes, debugElement } from './debug-nodes.ts';
 import { DebugOwners } from './debug-owners.ts';
 import { debugHit, debugProject } from './debug-geometry.ts';
@@ -69,6 +69,7 @@ export class DebugDocument {
         document: this.document,
         ok: false,
         error: String((why as Error)?.message ?? why).slice(0, C.MAX_ERROR),
+        ...(request.kind === 'eval' && why instanceof EvalRejection && { evalReason: why.reason }),
       };
     }
   }

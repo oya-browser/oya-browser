@@ -2,11 +2,12 @@
 import { randomUUID } from 'node:crypto';
 import type { IpcMain, IpcMainEvent, WebFrameMain } from 'electron';
 import type { NativePage } from '../native/index.ts';
-import { BROWSER_DEBUG as C, type DebugResponse } from '../../shared/browser-debug.ts';
+import { BROWSER_DEBUG as C, EvalRejection, isEvalReason, type DebugResponse } from '../../shared/browser-debug.ts';
 import { currentDebugScope, requireDebugScope, type DebugScope } from './scope.ts';
 /** A request retains its exact native source until settlement. */
 interface Pending {
   /** Admitted operation. */ scope?: DebugScope;
+  /** Only an evaluation can report an expression or result rejection. */ kind: string;
   /** Owned renderer. */ page: NativePage;
   /** Native frame. */ frame: WebFrameMain;
   /** Preload generation. */ document?: string;
@@ -44,7 +45,11 @@ function validateDebugReply(call: Pending, response: DebugResponse): void {
   requireDebugScope(call.scope);
   requireDebugFrame(call.page, call.frame);
   if (call.document && response.document !== call.document) throw Error('Frame document changed');
-  if (!response.ok) throw Error(response.error || 'The frame could not execute that operation');
+  if (response.ok) return;
+  const message = response.error || 'The frame could not execute that operation';
+  if (call.kind === 'eval' && call.document && response.ok === false && isEvalReason(response.evalReason))
+    throw new EvalRejection(response.evalReason, message);
+  throw Error(message);
 }
 /** Settlement removes the timer and capability together. */
 function clearDebugPending(id: string, call: Pending): void {
@@ -65,16 +70,12 @@ export function debugRequest(
   const id = randomUUID(),
     scope = currentDebugScope();
   return new Promise((resolve, reject) =>
-    startDebugRequest(id, { page, frame, document, scope, resolve, reject }, kind, params),
+    startDebugRequest(id, { page, frame, document, scope, kind, resolve, reject }, params),
   );
 }
 /** Native send and timeout share one cleanup path, including synchronous send failure. */
-function startDebugRequest(
-  id: string,
-  input: Omit<Pending, 'timer'>,
-  kind: string,
-  params: Record<string, unknown>,
-): void {
+function startDebugRequest(id: string, input: Omit<Pending, 'timer'>, params: Record<string, unknown>): void {
+  const { kind } = input;
   const timer = setTimeout(() => expireDebugRequest(id, kind), debugRequestWait(input.scope, kind));
   const call = { ...input, timer };
   pending.set(id, call);

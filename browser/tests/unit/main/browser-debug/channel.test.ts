@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { debugRequest, useDebugChannel } from '../../../../src/main/browser-debug/channel.ts';
-import { BROWSER_DEBUG as C } from '../../../../src/shared/browser-debug.ts';
+import { BROWSER_DEBUG as C, EvalRejection } from '../../../../src/shared/browser-debug.ts';
 /** Correlation callbacks accept untrusted native event and payload values. */
 type Receiver = (event: unknown, reply: unknown) => void;
 let receive: Receiver;
@@ -48,6 +48,22 @@ test('a replacement document cannot authorize a stale operation', async () => {
   const pending = debugRequest({ webContents: contents } as never, frame, 'eval', { expression: '1' }, 'old-document');
   receive({ sender: contents, senderFrame: frame }, { id: request.id, document: 'replacement', ok: true, data: 1 });
   await assert.rejects(pending, /document changed/);
+});
+test('only the exact failed evaluation can supply an allowlisted rejection', async () => {
+  let id: string;
+  const frame: any = { send: (_channel, request) => (id = request.id) };
+  const contents = { isDestroyed: () => false, mainFrame: { framesInSubtree: [frame] } };
+  const page = { webContents: contents } as never;
+  const event = { sender: contents, senderFrame: frame };
+  for (const [kind, document, evalReason] of [
+    ['metadata', 'current', 'invalid_expression'],
+    ['eval', 'replaced', 'json_result_too_large'],
+    ['eval', 'current', 'private'],
+  ]) {
+    const pending = debugRequest(page, frame, kind, {}, 'current');
+    receive(event, { id, document, ok: false, evalReason, error: 'private' });
+    await assert.rejects(pending, (error) => error instanceof Error && !(error instanceof EvalRejection));
+  }
 });
 test('an expired request is removed and a late response cannot revive it', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

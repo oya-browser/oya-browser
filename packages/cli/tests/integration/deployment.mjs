@@ -14,7 +14,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { once } from 'node:events';
+import { cancelAtMarker } from './cancel-at-marker.mjs';
+import { FIXTURE_HOLD_SECONDS } from './constants.js';
 
 const CLI = new URL('../../dist/index.js', import.meta.url).pathname;
 const scratch = [];
@@ -64,7 +65,15 @@ if [ "$1" = "\${OYA_TEST_HOLD:-}" ]; then
   fi
   trap 'if [ -n "\${forward:-}" ] && kill -0 "$forward" 2>/dev/null; then printf available > "$OYA_TEST_ROOT/cleanup-tunnel"; fi; printf stopped > "$OYA_TEST_ROOT/stopped"; exit 0' TERM
   printf ready > "$OYA_TEST_ROOT/started"
-  while true; do /bin/sleep 1; done
+  while [ -d "$OYA_TEST_ROOT" ] && [ "$SECONDS" -lt ${FIXTURE_HOLD_SECONDS} ] && kill -0 "$PPID" 2>/dev/null; do
+    /bin/sleep 1
+  done
+  # Only reached if the wrapper disappeared or never cancelled. Normal TERM must still test its cleanup.
+  if [ -n "\${forward:-}" ]; then
+    kill "$forward" 2>/dev/null || true
+    wait "$forward" 2>/dev/null || true
+  fi
+  exit 1
 fi
 `;
 }
@@ -106,8 +115,48 @@ function install(f, args = [], env = {}) {
   });
 }
 
+/** Keep the real installer's signal handling while only the simulated script pauses. */
+function startHeldInstaller(f, options) {
+  const child = spawn(process.execPath, [CLI, 'install', '--config', f.config], {
+    cwd: f.root,
+    env: { ...f.env, ...options },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stderr.resume();
+  return child;
+}
+
 afterEach(() => {
   for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('deployment fixture cleanup', () => {
+  it('reaps the owned child before reporting a missing phase marker', async () => {
+    const { root, env } = fixture('ecs');
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], { env });
+    let closed = false;
+    child.once('close', () => (closed = true));
+    await assert.rejects(cancelAtMarker(child, join(root, 'missing'), 0), /Timed out waiting for missing/);
+    assert.equal(closed, true);
+    assert.equal(child.signalCode, 'SIGTERM');
+  });
+
+  it('rejects a wrapper that exits with the cancellation code before reaching its phase', async () => {
+    const { root, env } = fixture('ecs');
+    const child = spawn(process.execPath, ['-e', 'process.exitCode = 1'], { env });
+    await assert.rejects(cancelAtMarker(child, join(root, 'started')), /Fixture exited before started \(1\)/);
+  });
+
+  it('releases the held script and its tunnel if the installer dies before handling cancellation', async (t) => {
+    const f = fixture('ecs');
+    const child = startHeldInstaller(f, { OYA_TEST_HOLD: 'smoke', OYA_TEST_TUNNEL: '1' });
+    const kill = child.kill.bind(child);
+    t.mock.method(child, 'kill', () => kill('SIGKILL'));
+    child.stdout.resume();
+    await cancelAtMarker(child, join(f.root, 'started'));
+    assert.equal(child.signalCode, 'SIGKILL');
+    assert.throws(() => process.kill(Number(readFileSync(join(f.root, 'forward-pid'), 'utf8')), 0), { code: 'ESRCH' });
+  });
 });
 
 describe('deployment installer', () => {
@@ -242,22 +291,12 @@ describe('deployment installer', () => {
 
   it('cancels the owned script and never starts smoke, even when its TERM trap exits zero', async () => {
     const f = fixture('ecs');
-    const child = spawn(process.execPath, [CLI, 'install', '--config', f.config], {
-      cwd: f.root,
-      env: { ...f.env, OYA_TEST_HOLD: 'deploy' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = startHeldInstaller(f, { OYA_TEST_HOLD: 'deploy' });
     let output = '';
     child.stdout.on('data', (data) => {
       output += data;
     });
-    child.stderr.resume();
-    const end = once(child, 'close');
-    for (let attempt = 0; !existsSync(join(f.root, 'started')) && attempt < 200; attempt++)
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.ok(existsSync(join(f.root, 'started')), 'fixture must enter the deployment');
-    child.kill('SIGTERM');
-    const [code] = await end;
+    const code = await cancelAtMarker(child, join(f.root, 'started'));
     assert.equal(code, 1);
     assert.ok(existsSync(join(f.root, 'stopped')));
     assert.equal(readFileSync(join(f.root, 'phases'), 'utf8'), 'deploy\n');
@@ -266,19 +305,9 @@ describe('deployment installer', () => {
 
   it('keeps the verification tunnel alive for script cleanup, then removes remaining children', async () => {
     const f = fixture('ecs');
-    const child = spawn(process.execPath, [CLI, 'install', '--config', f.config], {
-      cwd: f.root,
-      env: { ...f.env, OYA_TEST_HOLD: 'smoke', OYA_TEST_TUNNEL: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = startHeldInstaller(f, { OYA_TEST_HOLD: 'smoke', OYA_TEST_TUNNEL: '1' });
     child.stdout.resume();
-    child.stderr.resume();
-    const end = once(child, 'close');
-    for (let attempt = 0; !existsSync(join(f.root, 'started')) && attempt < 200; attempt++)
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.ok(existsSync(join(f.root, 'started')));
-    child.kill('SIGTERM');
-    const [code] = await end;
+    const code = await cancelAtMarker(child, join(f.root, 'started'));
     assert.equal(code, 1);
     assert.equal(readFileSync(join(f.root, 'cleanup-tunnel'), 'utf8'), 'available');
     const pid = Number(readFileSync(join(f.root, 'forward-pid'), 'utf8'));

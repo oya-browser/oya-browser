@@ -1,5 +1,6 @@
 /** Extract fixed metadata only from authenticated requests. Never retain a JSON-RPC body in the reporter. */
 import type { LocalResult } from '../connection/commands.ts';
+import { evalFailureReason } from '../browser-debug/index.ts';
 import type { LocalActivity } from './activity.ts';
 import { activityTool, type McpActivity } from './usage.ts';
 
@@ -13,7 +14,7 @@ interface Request {
 
 /** The result shape exposes no reply text or data. */
 interface Reply {
-  /** Only the protocol error flag and a browser diagnostic's fixed outcome are read. */
+  /** Only the protocol error flag and fixed diagnostic categories are read. */
   result?: {
     /** Tool failure. */ isError?: boolean;
     /** Only the browser diagnostic adapter can set this envelope. */
@@ -45,7 +46,8 @@ function failureReason(tool: string, reply: Reply | null, reason?: LocalReason) 
     return reason === 'tab_not_found' || reason === 'tab_access_refused' ? reason : 'browser_error';
   if (tool === 'screenshot') return reason === 'viewport_mismatch' ? reason : 'browser_error';
   if (tool === 'wait_for' && (reason === 'invalid_input' || reason === 'wait_expired')) return reason;
-  if (reply?.result && Object.hasOwn(reply.result, 'structuredContent')) return 'browser_error';
+  if (reply?.result && Object.hasOwn(reply.result, 'structuredContent'))
+    return tool === 'browser_eval' ? evalFailureReason(reply.result.structuredContent) : 'browser_error';
   return 'unknown';
 }
 

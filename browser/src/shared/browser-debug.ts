@@ -37,6 +37,24 @@ export interface DebugRequest {
   /** Checked operation input. */ params?: Record<string, unknown>;
 }
 
+/** Only the isolated evaluator can verify these rejections independently of page output. */
+export type EvalReason = 'invalid_expression' | 'json_result_too_large';
+
+/** Check the IPC value even when the sender has the expected frame and document. */
+export const isEvalReason = (value: unknown): value is EvalReason =>
+  value === 'invalid_expression' || value === 'json_result_too_large';
+
+/** Keep the caller's diagnostic separate from the fixed reason allowed in a report. */
+export class EvalRejection extends Error {
+  /** Never inferred from a page exception or a result object's properties. */
+  readonly reason: EvalReason;
+
+  constructor(reason: EvalReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
 /** Every reply identifies the actual native sender document. */
 export interface DebugResponse {
   /** Correlates the exact request. */ id: string;
@@ -44,4 +62,5 @@ export interface DebugResponse {
   /** Explicit success. */ ok: boolean;
   /** JSON-safe result. */ data?: unknown;
   /** Bounded error message. */ error?: string;
+  /** Present only on a failed evaluation verified by the isolated preload. */ evalReason?: EvalReason;
 }

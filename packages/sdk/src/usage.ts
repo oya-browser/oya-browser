@@ -38,6 +38,8 @@ const OUTCOMES = new Set(['ok', 'error', 'refused', 'timeout']);
 export type ToolReason =
   | 'wait_expired'
   | 'invalid_input'
+  | 'invalid_expression'
+  | 'json_result_too_large'
   | 'viewport_mismatch'
   | 'tab_not_found'
   | 'tab_access_refused'
@@ -54,7 +56,7 @@ export interface McpActivity {
   /** Elapsed monotonic time on this device. */ duration_ms: number;
   /** The caller-visible result reduced to a category. */ outcome: 'ok' | 'error' | 'refused' | 'timeout';
   /** Present only for tool measurements. */ tool?: string;
-  /** New clients can distinguish expected waits from other failed calls. */ reason?: ToolReason;
+  /** Only a fixed failure category may accompany an unsuccessful tool call. */ reason?: ToolReason;
 }
 
 /** Shared device context for one batch. */
@@ -83,7 +85,12 @@ function exact(value: object, ...keys: string[]) {
 function validReason({ reason, outcome, tool }: McpActivity) {
   if (outcome === 'timeout') return reason === 'command_timeout';
   if (outcome === 'refused') return reason === 'control_refused' && tool !== 'unknown';
-  if (outcome !== 'error') return false;
+  return outcome === 'error' && validFailure(tool, reason);
+}
+
+/** A rejection is meaningful only for the tool that can verify it. */
+function validFailure(tool?: string, reason?: ToolReason) {
+  if (reason === 'invalid_expression' || reason === 'json_result_too_large') return tool === 'browser_eval';
   if (reason === 'viewport_mismatch') return tool === 'screenshot';
   if (reason === 'tab_not_found' || reason === 'tab_access_refused') return tool === 'switch_tab';
   if (reason === 'native_input_unavailable' || reason === 'partial_input') return tool === 'browser_native_click';

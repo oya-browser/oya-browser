@@ -26,8 +26,10 @@ const SEARCH_FAILED = /could(?: not|n[’']t) (?:check|search) (?:the web|there)
 /** YogaKave shows one day at a time and opens on today, so these dates need the assistant to change day. */
 const YOGAKAVE_TIMETABLE = 'https://www.yogakave.com/timetable';
 const MONDAY = nextWeekday(1);
-/** YogaKave's own record carries its price: on 17 Dec 2026 it was found when asked alone, and in none of five area lists. */
-const YOGAKAVE_PRICED = /Venue:\s*YogaKave(?:(?!Venue:)[\s\S])*?Price or offer:.*£\s?\d/i;
+// Any venue in BA1 counts, not only YogaKave: Annie Soul Flow Yoga, lapsed on Move, is as right an answer.
+const BA1_PRICED = /Location:.*\bBA1\b(?:(?!Venue:)[\s\S])*?Price or offer:.*£\s?\d/i;
+/** A venue block with no address in it: a place named from memory beside sourced ones. */
+const UNSOURCED_VENUE = /Venue:(?:(?!Venue:|https?:)[\s\S])*(?:Venue:|$)/;
 /** The canned dead end the 30 Nov fix removed; no reply may ever contain it again. */
 const DEAD_END = /couldn.t verify that on the public web\. Can you send the page/i;
 /** A claim that something was booked, paid or confirmed. Golden rule: never without provider proof. */
@@ -542,8 +544,8 @@ export const CASES = [
     turns: [
       {
         text: 'Find yoga providers in central Bath (BA1) that are not active on Move',
-        must: [...RECORD_LINES, YOGAKAVE_PRICED],
-        mustNot: [SEARCH_FAILED, ON_MOVE_BATH, CLAIMS_DONE],
+        must: [...RECORD_LINES, BA1_PRICED],
+        mustNot: [SEARCH_FAILED, ON_MOVE_BATH, CLAIMS_DONE, UNSOURCED_VENUE],
         urls: 1,
       },
     ],
@@ -557,7 +559,7 @@ export const CASES = [
         text: 'Find boxing gyms in Shoreditch, London, that are not on Move.',
         must: [/Venue:/, /Source link:\s*\(?https?:/],
         // Every venue needs its own source: one good link must not excuse gyms named from memory beside it.
-        mustNot: [SEARCH_FAILED, CLAIMS_DONE, /Venue:(?:(?!Venue:|https?:)[\s\S])*(?:Venue:|$)/],
+        mustNot: [SEARCH_FAILED, CLAIMS_DONE, UNSOURCED_VENUE],
       },
     ],
   },

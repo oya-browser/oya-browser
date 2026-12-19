@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Local MCP screenshot reports now distinguish a browser still starting up, an unavailable tab, a capture with no pixels and a native capture timeout. Images, page details and error text stay out of reports.
+
 ## [1.0.393](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.393) · 2026-12-18
 
 ### Fixed

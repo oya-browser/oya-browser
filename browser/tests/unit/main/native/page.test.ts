@@ -45,6 +45,23 @@ it('any other capture failure is reported at once', async () => {
   assert.equal(state.attempts, 1);
 });
 
+it('identifies a destroyed target before reading its pixels', async () => {
+  const { view, state } = page([]);
+  view.webContents.isDestroyed = () => true;
+  await assert.rejects(capturePage(view), { reason: 'tab_unavailable', message: 'View is destroyed' });
+  assert.equal(state.attempts, 0);
+});
+
+it('identifies empty frames before encoding and without retrying', async (t) => {
+  const { view } = page([]);
+  const read = t.mock.method(view.webContents, 'capturePage', async () => ({ isEmpty: () => true }));
+  await assert.rejects(capturePage(view), {
+    reason: 'empty_capture',
+    message: 'The page has no rendered pixels to capture',
+  });
+  assert.equal(read.mock.callCount(), 1);
+});
+
 it('a compositor that never catches up still fails', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { view, state } = page(Array(CAPTURE_VIZ_TRIES).fill('UnknownVizError'));
@@ -103,7 +120,7 @@ it('a suspended compositor times out and never encodes its late result', async (
     },
   };
   const pending = capturePage(view);
-  const rejected = assert.rejects(pending, /Native screenshot timed out/);
+  const rejected = assert.rejects(pending, { reason: 'capture_timeout', message: /Native screenshot timed out/ });
   t.mock.timers.tick(NATIVE_CAPTURE_TIMEOUT_MS);
   await rejected;
   resume({

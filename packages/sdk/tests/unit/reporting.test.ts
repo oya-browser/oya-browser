@@ -66,8 +66,8 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   const event = { kind: 'tool', tool: 'wait_for', duration_ms: 0, outcome: 'error' } as const;
   const valid = (fields: object) => validActivity({ ...base, events: [event, { ...event, ...fields }] });
   for (const reason of ['wait_expired', 'invalid_input', 'unknown', 'browser_error']) assert.ok(valid({ reason }));
-  assert.ok(valid({ tool: 'screenshot', reason: 'viewport_mismatch' }));
   for (const [tool, reasons] of [
+    ['screenshot', ['viewport_mismatch', 'browser_not_ready', 'tab_unavailable', 'empty_capture', 'capture_timeout']],
     ['browser_eval', ['invalid_expression', 'json_result_too_large']],
     ['list_tabs', ['browser_not_ready']],
     ['open_tab', ['browser_not_ready', 'address_rejected', 'tab_protection_failed']],
@@ -84,8 +84,11 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   assert.ok(valid({ outcome: 'refused', reason: 'control_refused' }));
   for (const fields of [
     { reason: 'raw secret' },
-    { reason: 'viewport_mismatch' },
-    { tool: 'screenshot', reason: 'viewport_mismatch', outcome: 'ok' },
+    { tool: 'screenshot', reason: 'tab_not_found' },
+    { tool: 'screenshot', reason: 'tab_access_refused' },
+    { tool: 'screenshot', reason: 'empty_capture', screenshot: 'private' },
+    { tool: 'screenshot', reason: 'capture_timeout', outcome: 'timeout' },
+    { tool: 'switch_tab', reason: 'tab_unavailable' },
     { tool: 'list_tabs', reason: 'address_rejected' },
     { tool: 'list_tabs', reason: 'tab_protection_failed' },
     { tool: 'switch_tab', reason: 'browser_not_ready' },

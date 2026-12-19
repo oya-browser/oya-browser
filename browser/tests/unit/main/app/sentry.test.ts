@@ -127,7 +127,7 @@ describe('handled local MCP outcomes', () => {
     assert.equal(event.environment, 'desktop');
   });
 
-  it('groups only verified viewport refusals at info and removes extra screenshot data', () => {
+  it('keeps viewport refusals separate from unknown screenshot errors and removes extra data', () => {
     const sdk = fakeSdk();
     startSentry(sdk, SETUP);
     const shot = { ...call, tool: 'screenshot' };
@@ -145,6 +145,10 @@ describe('handled local MCP outcomes', () => {
   });
 
   for (const [tool, reason, title, level] of [
+    ['screenshot', 'browser_not_ready', 'Browser not ready', 'info'],
+    ['screenshot', 'tab_unavailable', 'Target tab unavailable', 'info'],
+    ['screenshot', 'empty_capture', 'Native capture returned no pixels', 'error'],
+    ['screenshot', 'capture_timeout', 'Native capture timeout', 'error'],
     ['browser_eval', 'invalid_expression', 'Invalid expression', 'info'],
     ['browser_eval', 'json_result_too_large', 'JSON result too large', 'info'],
     ['browser_eval', 'browser_error', 'Browser error', 'error'],

@@ -1,5 +1,6 @@
 /** Native browser operations shared by internal callers and external protocol adapters. */
 export {
+  NativeCaptureError,
   ViewportMismatchError,
   evaluatePage,
   capturePage,

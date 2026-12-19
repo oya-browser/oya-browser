@@ -190,6 +190,10 @@ test('activity checks suppression independently of daily counts and never accept
   await reporter.activity(batch, proof);
   await reporter.activity(batch, 'Bearer unverified');
   const capture = { ...event, tool: 'screenshot', outcome: 'error', reason: 'viewport_mismatch' };
+  const shots = ['browser_not_ready', 'tab_unavailable', 'empty_capture', 'capture_timeout'].map((reason) => ({
+    ...capture,
+    reason,
+  }));
   const tabs = { ...event, tool: 'switch_tab', outcome: 'error', reason: 'tab_access_refused' };
   const click = { ...event, tool: 'browser_native_click', outcome: 'error', reason: 'partial_input' };
   const invalid = { ...event, tool: 'browser_eval', outcome: 'error', reason: 'invalid_expression' };
@@ -198,10 +202,13 @@ test('activity checks suppression independently of daily counts and never accept
   const open = { ...list, tool: 'open_tab' };
   const address = { ...open, reason: 'address_rejected' };
   const protection = { ...open, reason: 'tab_protection_failed' };
-  const mixed = [event, capture, tabs, click, invalid, oversized, list, open, address, protection];
+  const mixed = [event, capture, ...shots, tabs, click, invalid, oversized, list, open, address, protection];
   await reporter.activity({ ...batch, events: mixed }, proof);
   for (const bad of [
     { ...batch, events: [event, { ...capture, tool: 'click' }] },
+    { ...batch, events: [event, { ...capture, reason: 'empty_capture', image: 'private' }] },
+    { ...batch, events: [event, { ...capture, reason: 'capture_timeout', outcome: 'timeout' }] },
+    { ...batch, events: [event, { ...tabs, reason: 'tab_unavailable' }] },
     { ...batch, events: [event, { ...tabs, tool: click.tool }] },
     { ...batch, events: [event, { ...click, tool: tabs.tool }] },
     { ...batch, events: [event, { ...invalid, tool: 'wait_for' }] },

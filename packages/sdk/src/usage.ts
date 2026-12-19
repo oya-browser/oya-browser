@@ -41,6 +41,9 @@ export type ToolReason =
   | 'invalid_expression'
   | 'json_result_too_large'
   | 'viewport_mismatch'
+  | 'tab_unavailable'
+  | 'empty_capture'
+  | 'capture_timeout'
   | 'browser_not_ready'
   | 'address_rejected'
   | 'tab_protection_failed'
@@ -98,10 +101,21 @@ export function validTabFailure(tool?: string, reason?: ToolReason) {
   return tool === 'switch_tab' && (reason === 'tab_not_found' || reason === 'tab_access_refused');
 }
 
+/** Only these verified conditions can explain a screenshot failure on the device or in a batch. */
+export function validCaptureFailure(reason?: ToolReason) {
+  return (
+    reason === 'browser_not_ready' ||
+    reason === 'tab_unavailable' ||
+    reason === 'viewport_mismatch' ||
+    reason === 'empty_capture' ||
+    reason === 'capture_timeout'
+  );
+}
+
 /** A rejection is meaningful only for the tool that can verify it. */
 function validFailure(tool?: string, reason?: ToolReason) {
   if (reason === 'invalid_expression' || reason === 'json_result_too_large') return tool === 'browser_eval';
-  if (reason === 'viewport_mismatch') return tool === 'screenshot';
+  if (tool === 'screenshot' && validCaptureFailure(reason)) return true;
   if (reason === 'native_input_unavailable' || reason === 'partial_input') return tool === 'browser_native_click';
   if (reason === 'wait_expired' || reason === 'invalid_input') return tool === 'wait_for';
   return reason === 'browser_error' || reason === 'unknown' || validTabFailure(tool, reason);

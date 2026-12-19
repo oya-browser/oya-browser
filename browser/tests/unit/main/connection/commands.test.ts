@@ -5,7 +5,8 @@
  */
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { ViewportMismatchError } from '../../../../src/main/native/index.ts';
+import { capturePage, ViewportMismatchError } from '../../../../src/main/native/index.ts';
+import { NATIVE_CAPTURE_TIMEOUT_MS, NATIVE_CAPTURE_TIMEOUT_MESSAGE } from '../../../../src/main/native/constants.ts';
 import { ServerMessages } from '../../../../src/main/connection/server-messages.ts';
 import { CommandRunner } from '../../../../src/main/connection/commands.ts';
 import { resultSummary } from '../../../../src/main/connection/result-summary.ts';
@@ -54,6 +55,37 @@ describe('CommandRunner', () => {
     };
     const spoof = await ctx.commands.runLocal('other', 'lane', 'screenshot');
     assert.equal(spoof.captureReason, undefined);
+  });
+
+  it('marks a native capture deadline locally and ignores a matching error message or code', async () => {
+    ctx.tabs.createTab('https://a.test/');
+    const view = ctx.tabs.getActiveView();
+    view.webContents.capturePage = () => new Promise(() => {});
+    ctx.actions.runPageAction = () => capturePage(view);
+    const pending = ctx.commands.runLocal('slow', 'lane', 'screenshot');
+    await flush();
+    mock.timers.tick(NATIVE_CAPTURE_TIMEOUT_MS);
+    const result = await pending;
+    assert.equal(result.captureReason, 'capture_timeout');
+    assert.equal(result.error, NATIVE_CAPTURE_TIMEOUT_MESSAGE);
+    view.webContents.capturePage = async () => {
+      throw Object.assign(Error(NATIVE_CAPTURE_TIMEOUT_MESSAGE), {
+        reason: 'capture_timeout',
+        code: 'capture_timeout',
+      });
+    };
+    assert.equal((await ctx.commands.runLocal('fake', 'lane', 'screenshot')).captureReason, undefined);
+  });
+
+  it('keeps destroyed target reports local to screenshots', async (t) => {
+    const view = { webContents: { isDestroyed: () => true } };
+    t.mock.method(ctx.agentTab, 'drive', () => view);
+    const failure = { ok: false, data: null, error: 'No active tab' };
+    const shot = await ctx.commands.runLocal('local', 'lane', 'screenshot');
+    assert.deepEqual(shot, { ...failure, captureReason: 'tab_unavailable' });
+    assert.deepEqual(await ctx.commands.runLocal('other', 'lane', 'click'), failure);
+    await ctx.commands.handleCommand({ id: 'remote', action: 'screenshot' });
+    assert.deepEqual(resultOf('remote'), [{ type: 'cmd_result', id: 'remote', ...failure }]);
   });
 
   it('keeps the completed wait code on the local path only', async () => {

@@ -3,7 +3,7 @@
  * in, a web page or another host name never does, and each session drives the
  * browser as its own agent, paused like any other in Human Mode.
  */
-import { describe, it, before, after, mock } from 'node:test';
+import { describe, it, before, after, mock, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -218,7 +218,8 @@ describe('LocalMcp', () => {
     }
   });
 
-  it('reports repeated tab failures and an empty list once each without changing the MCP reply', async (t) => {
+  /** Observe actual command results at the authenticated port while keeping tab contents synthetic. */
+  async function observedCommands(t: TestContext) {
     const { CommandRunner } = await import('../../../../src/main/connection/commands.ts');
     const { TabManager } = await import('../../../../src/main/tabs/tabs.ts');
     const { mainCtx } = await import('../../support/main-ctx.cjs');
@@ -231,17 +232,22 @@ describe('LocalMcp', () => {
     t.after(() => {
       deps.localReporting = prior;
     });
-    const call = async (name: string) => {
-      const params = { name, arguments: { url: 'private' } };
+    const call = async (name: string, args = {}) => {
+      const params = { name, arguments: args };
       const response = await post({ ...init, method: 'tools/call', params });
       return (await response.json()).result;
     };
+    return { ctx, call, observations };
+  }
+
+  it('reports repeated tab failures and an empty list once each without changing the MCP reply', async (t) => {
+    const { ctx, call, observations } = await observedCommands(t);
     ctx.shell.browsingMode = false;
     for (const name of ['list_tabs', 'list_tabs', 'open_tab']) {
       assert.deepEqual(await call(name), { isError: true, content: [{ type: 'text', text: 'Browser not ready' }] });
     }
     ctx.shell.browsingMode = true;
-    const rejected = await call('open_tab');
+    const rejected = await call('open_tab', { url: 'private' });
     assert.equal(rejected.isError, true);
     assert.match(rejected.content[0].text, /Only http and https/);
     assert.deepEqual(await call('list_tabs'), { content: [{ type: 'text', text: '{"tabs":[]}' }] });
@@ -251,6 +257,38 @@ describe('LocalMcp', () => {
       ['open_tab', 'error', 'browser_not_ready'],
       ['open_tab', 'error', 'address_rejected'],
       ['list_tabs', 'ok', undefined],
+    ]);
+  });
+
+  it('records each screenshot failure once and returns the next image and viewport without a reason', async (t) => {
+    const { PageDriver } = await import('../../../../src/main/actions/driver.ts');
+    const { ctx, call, observations } = await observedCommands(t);
+    const shot = () => call('screenshot');
+    const failure = (text: string) => ({ isError: true, content: [{ type: 'text', text }] });
+    ctx.shell.browsingMode = false;
+    assert.deepEqual(await shot(), failure('Browser not ready'));
+    ctx.shell.browsingMode = true;
+    assert.deepEqual(await shot(), failure('No active tab'));
+    ctx.tabs.createTab('https://private.test/');
+    const viewport = { width: 800, height: 600, dpr: 1, url: 'https://private.test/' };
+    const sendResult = ctx.commands.sendResult.bind(ctx.commands);
+    ctx.actions = new PageDriver({ worldEval: async () => viewport, sendResult } as any);
+    const contents = ctx.tabs.getActiveView().webContents;
+    contents.capturePage = async () => ({ isEmpty: () => true });
+    const empty = failure('The page has no rendered pixels to capture');
+    assert.deepEqual(await shot(), empty);
+    assert.deepEqual(await shot(), empty);
+    const pixels = Buffer.from('private');
+    contents.capturePage = async () => ({ isEmpty: () => false, toPNG: () => pixels });
+    const { content } = await shot();
+    assert.ok(content[0].text.includes(JSON.stringify(viewport)));
+    assert.deepEqual(content[1], { type: 'image', data: pixels.toString('base64'), mimeType: 'image/png' });
+    assert.deepEqual(observations, [
+      ['screenshot', 'error', 'browser_not_ready'],
+      ['screenshot', 'error', 'tab_unavailable'],
+      ['screenshot', 'error', 'empty_capture'],
+      ['screenshot', 'error', 'empty_capture'],
+      ['screenshot', 'ok', undefined],
     ]);
   });
 
@@ -320,17 +358,21 @@ describe('LocalMcp', () => {
       { ok: true, data: { screenshot: 'pixels' } },
       { ok: false, error: 'resize private page', captureReason: 'viewport_mismatch' },
       { ok: false, error: 'resize private page' },
+      { ok: false, error: 'resize private page', captureReason: 'capture_timeout' },
+      { ok: false, error: 'resize private page', tabReason: 'tab_not_found' },
     ];
     t.mock.method(deps.commands, 'runLocal', async () => responses.shift());
     const params = { name: 'screenshot', arguments: { extra: 'private' } };
     try {
-      for (const id of [1, 2, 3]) {
+      for (const id of [1, 2, 3, 4, 5]) {
         const result = await (await post({ jsonrpc: '2.0', method: 'tools/call', id, params })).json();
         if (id !== 1) assert.equal(result.result.content[0].text, 'resize private page');
       }
       assert.deepEqual(reasons, [
         ['ok', undefined],
         ['error', 'viewport_mismatch'],
+        ['error', 'browser_error'],
+        ['error', 'capture_timeout'],
         ['error', 'browser_error'],
       ]);
     } finally {

@@ -12,6 +12,9 @@ const LABELS: Record<ToolReason | 'refused', string> = {
   refused: 'Refused',
   command_timeout: 'Command timeout',
   viewport_mismatch: 'Viewport exceeds capture area',
+  tab_unavailable: 'Target tab unavailable',
+  empty_capture: 'Native capture returned no pixels',
+  capture_timeout: 'Native capture timeout',
   browser_not_ready: 'Browser not ready',
   address_rejected: 'Address rejected',
   tab_protection_failed: 'Tab protection failed',
@@ -26,6 +29,7 @@ const LABELS: Record<ToolReason | 'refused', string> = {
 /** Expected negative responses stay visible without being labelled as operational errors. */
 const EXPECTED = new Set([
   'viewport_mismatch',
+  'tab_unavailable',
   'browser_not_ready',
   'address_rejected',
   'tab_not_found',

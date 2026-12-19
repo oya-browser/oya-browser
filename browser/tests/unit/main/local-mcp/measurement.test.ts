@@ -13,6 +13,7 @@ import { debugEvaluate } from '../../../../src/preload/debug-eval.ts';
 import { BROWSER_DEBUG as C } from '../../../../src/shared/browser-debug.ts';
 
 for (const [name, reason] of [
+  ['screenshot', 'capture_timeout'],
   ['list_tabs', 'browser_not_ready'],
   ['open_tab', 'tab_protection_failed'],
   ['switch_tab', 'tab_not_found'],

@@ -8,7 +8,7 @@ import { DIALOG_SAFE_ACTIONS, DIALOG_HELD, describeDialog } from '../dialogs/ind
 import type { AppServices } from '../app/services.ts';
 import type { CommandId, CommandParams } from '../actions/types.ts';
 import type { PageView } from '../cdp/cdp.ts';
-import { ViewportMismatchError } from '../native/index.ts';
+import { NativeCaptureError } from '../native/index.ts';
 import { captureSpecifiedTab } from './native-screenshot.ts';
 import { resultSummary } from './result-summary.ts';
 import { TAB_COMMANDS } from './tab-commands.ts';
@@ -97,15 +97,19 @@ export interface LocalResult {
   /** Only a verified browsing, address, protection or ownership check can classify a tab failure. */
   tabReason?:
     'browser_not_ready' | 'address_rejected' | 'tab_protection_failed' | 'tab_not_found' | 'tab_access_refused';
-  /** Only a measured native size mismatch can supply this local classification. */
-  captureReason?: 'viewport_mismatch';
+  /** Only a failed screenshot readiness check or native capture can supply this local classification. */
+  captureReason?: 'browser_not_ready' | NativeCaptureError['reason'];
   /** Only a completed wait can supply this local classification. */
   waitReason?: 'invalid_input' | 'wait_expired';
 }
 
-/** Tab checks supply a local reason separately from any code the server expects. */
+/** Local checks supply a reason separately from any code the server expects. */
 type Failure =
   | string
+  | {
+      /** Capture details stay on the local reporting path. */
+      captureReason: NonNullable<LocalResult['captureReason']>;
+    }
   | {
       /** Never copied into a socket or MCP reply. */
       tabReason: NonNullable<LocalResult['tabReason']>;
@@ -113,19 +117,28 @@ type Failure =
       remote?: 'tab_unprotected';
     };
 
-/** Other commands keep their existing classifications outside browsing mode. */
-const notReady = (action: unknown): Failure | undefined =>
-  action === 'list_tabs' || action === 'open_tab' ? { tabReason: 'browser_not_ready' } : undefined;
+/** A shared page or readiness check must not label other commands as screenshots. */
+const captureFailure = (
+  action: unknown,
+  captureReason: NonNullable<LocalResult['captureReason']>,
+): Failure | undefined => (action === 'screenshot' ? { captureReason } : undefined);
+
+/** Only tools with a readiness category report this check outside browsing mode. */
+function notReady(action: unknown): Failure | undefined {
+  if (action === 'list_tabs' || action === 'open_tab') return { tabReason: 'browser_not_ready' };
+  return captureFailure(action, 'browser_not_ready');
+}
 
 /** Exclude all local classifications from the server protocol. */
 function remoteCode(failure?: Failure) {
+  if (typeof failure === 'object' && 'captureReason' in failure) return {};
   const code = typeof failure === 'string' ? failure : failure?.remote;
   return RESULT_CODES.has(code) ? { code } : {};
 }
 
 /** The code to send with a failed result: one of ours, or none. */
-const codeOf = (err: unknown): string | undefined => {
-  if (err instanceof ViewportMismatchError) return 'viewport_mismatch';
+const codeOf = (err: unknown, action: unknown): Failure | undefined => {
+  if (err instanceof NativeCaptureError) return captureFailure(action, err.reason);
   const code = (err as Partial<NodeJS.ErrnoException> | null | undefined)?.code;
   return RESULT_CODES.has(code) ? code : undefined;
 };
@@ -195,7 +208,7 @@ export class CommandRunner {
    */
   private runSafely(msg: CommandMessage): Promise<null> {
     const failed = (e: unknown): null => {
-      this.sendResult(msg.id, false, null, messageOf(e), codeOf(e));
+      this.sendResult(msg.id, false, null, messageOf(e), codeOf(e, msg.action));
       return null;
     };
     return this.runCommand(msg).then(() => null, failed);
@@ -213,7 +226,7 @@ export class CommandRunner {
     if (this.blockedByDialog(id, action)) return;
     if (action === 'handle_dialog') return this.handleDialog(id, params);
     await this.dispatch(id, action, params).catch((err: unknown) =>
-      this.sendResult(id, false, null, messageOf(err), codeOf(err)),
+      this.sendResult(id, false, null, messageOf(err), codeOf(err, action)),
     );
   }
 
@@ -239,7 +252,8 @@ export class CommandRunner {
     if (Object.hasOwn(TAB_COMMANDS, action)) return TAB_COMMANDS[action](this, id, params);
     // All remaining actions need the agent's page
     const view = this.deps.agentTab.drive();
-    if (!view || view.webContents.isDestroyed()) return this.sendResult(id, false, null, noPage(this.deps));
+    if (!view || view.webContents.isDestroyed())
+      return this.sendResult(id, false, null, noPage(this.deps), captureFailure(action, 'tab_unavailable'));
     await this.runOnPage(id!, action, params, view);
   }
 
@@ -276,8 +290,8 @@ export class CommandRunner {
     if (!answer) return false;
     this.localAnswers.delete(id!);
     if (!result.ok && (code === 'invalid_input' || code === 'wait_expired')) result.waitReason = code;
-    if (!result.ok && code === 'viewport_mismatch') result.captureReason = code;
-    if (!result.ok && typeof code === 'object') result.tabReason = code.tabReason;
+    if (!result.ok && typeof code === 'object' && 'captureReason' in code) result.captureReason = code.captureReason;
+    if (!result.ok && typeof code === 'object' && 'tabReason' in code) result.tabReason = code.tabReason;
     answer(result);
     return true;
   }

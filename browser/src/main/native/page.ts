@@ -56,11 +56,24 @@ export interface CaptureViewport {
   /** Height in native view pixels. */
   height: number;
 }
+
+/** Only checks performed here can classify a capture without interpreting renderer or system error text. */
+export class NativeCaptureError extends Error {
+  /** The failing check, independent of any diagnostic returned to the caller. */
+  readonly reason: 'tab_unavailable' | 'empty_capture' | 'capture_timeout' | 'viewport_mismatch';
+
+  /** Preserve the original local diagnostic while recording a fixed category for the command runner. */
+  constructor(reason: NativeCaptureError['reason'], message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
 /** Capture rendered page pixels, preserving the existing PNG/JPEG data-URL response contract. */
 export async function capturePage(view: NativePage | null, jpegQuality?: number, viewport?: CaptureViewport) {
-  if (!view || view.webContents.isDestroyed()) throw new Error('View is destroyed');
+  if (!view || view.webContents.isDestroyed()) throw new NativeCaptureError('tab_unavailable', 'View is destroyed');
   const image = await boundedFrame(view, viewport);
-  if (image.isEmpty()) throw new Error('The page has no rendered pixels to capture');
+  if (image.isEmpty()) throw new NativeCaptureError('empty_capture', 'The page has no rendered pixels to capture');
   verifyCaptureSize(image, viewport);
   return imageUrl(image, jpegQuality);
 }
@@ -69,7 +82,7 @@ function boundedFrame(view: NativePage, viewport?: CaptureViewport): Promise<Nat
   return withinTime(
     compositorFrame(view.webContents, viewport),
     NATIVE_CAPTURE_TIMEOUT_MS,
-    NATIVE_CAPTURE_TIMEOUT_MESSAGE,
+    () => new NativeCaptureError('capture_timeout', NATIVE_CAPTURE_TIMEOUT_MESSAGE),
   );
 }
 /** Native encoding preserves captured pixels; emulated DPR is reported separately from PNG dimensions. */
@@ -94,8 +107,13 @@ async function compositorFrame(contents: WebContents, viewport?: CaptureViewport
   }
 }
 
-/** Distinguish a measured viewport mismatch from browser failures without parsing text. */
-export class ViewportMismatchError extends Error {}
+/** Retain the specific error type callers use to recognize a measured viewport mismatch. */
+export class ViewportMismatchError extends NativeCaptureError {
+  /** Only a measured clip qualifies for the viewport resize advice. */
+  constructor(message: string) {
+    super('viewport_mismatch', message);
+  }
+}
 
 /** A native compositor can clip requests to its window; never pass that off as a full viewport. */
 function verifyCaptureSize(image: NativeImage, viewport?: CaptureViewport): void {

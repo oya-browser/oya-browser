@@ -1,5 +1,5 @@
 /**
- * Docs: the dashboard: overview, onboarding, live view and settings.
+ * Docs: the dashboard: overview, live view and settings.
  */
 'use client';
 
@@ -38,7 +38,6 @@ function DashboardOverview() {
       <DashboardOverviewPart3 />
       <DashboardOverviewPart4 />
       <DashboardOverviewPart5 />
-      <DashboardOverviewPart6 />
       <DashboardOverviewPart7 />
       <DashboardOverviewPart8 />
       <DashboardOverviewPart9 />
@@ -195,35 +194,6 @@ function DashboardOverviewPart5() {
         You can sign in with an account, or by pasting an API key: a self-hosted deployment with{' '}
         <InlineCode>API_KEYS</InlineCode> and no database has no accounts, and still needs its own UI.
       </p>
-
-      <h3 id="onboarding" className="text-base font-semibold mt-6 mb-2 text-text">
-        Onboarding
-      </h3>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        A key that has not been set up gets a two-step page. Everything it asks is stored against that key, nothing
-        lands in an environment variable, and nothing is inherited from an account.
-      </p>
-    </>
-  );
-}
-
-/** The Dashboard section, continued. */
-function DashboardOverviewPart6() {
-  return (
-    <>
-      <ol className="list-decimal list-inside space-y-1.5 mb-4 text-[15px] leading-relaxed">
-        <li>
-          <strong>Desktop</strong>: one click opens the desktop browser signed in to the project
-        </li>
-        <li>
-          <strong>AI model</strong>: Claude, OpenAI or Gemini and your key, which Ask in the desktop needs. Ask also
-          asks for it inline if it is missing
-        </li>
-      </ol>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Where browsers run, CAPTCHA solving and the model itself are all in Settings, and{' '}
-        <InlineCode>oya init</InlineCode> sets them up in a terminal.
-      </p>
     </>
   );
 }
@@ -313,7 +283,7 @@ function DashboardOverviewPart9() {
   );
 }
 
-/** The dashboard: overview, onboarding, live view and settings. */
+/** The dashboard: overview, live view and settings. */
 export function DashboardDocs() {
   return (
     <>

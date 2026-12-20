@@ -1,5 +1,5 @@
 /**
- * Unit tests for the show-and-copy API key button in Settings and onboarding:
+ * Unit tests for the show-and-copy API key button in Home and Settings:
  * it fetches the open project's key only when asked, copies it, and says so
  * plainly when the person is not the project's owner.
  */

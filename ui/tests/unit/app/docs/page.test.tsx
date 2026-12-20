@@ -93,7 +93,7 @@ describe('DocsPage', () => {
 
   it('renders every section anchor once', () => {
     render(<DocsPage />);
-    for (const id of [...SECTIONS, 'rotation', 'onboarding', 'command-api', 'websocket']) {
+    for (const id of [...SECTIONS, 'rotation', 'command-api', 'websocket']) {
       expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
     }
   });
@@ -179,13 +179,6 @@ describe('DocsPage', () => {
     expect(window.location.hash).toBe('#quickstart');
     await act(() => vi.advanceTimersByTimeAsync(NAV_SCROLL_DELAY_MS));
     expect(scrolled).toHaveBeenCalledWith('quickstart');
-  });
-
-  it('the in-page onboarding link navigates too', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<DocsPage />);
-    await user.click(screen.getByRole('button', { name: 'onboarding' }));
-    expect(window.location.hash).toBe('#onboarding');
   });
 
   it('opens the mobile menu as a dialog that a link closes', async () => {

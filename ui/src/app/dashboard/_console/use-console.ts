@@ -32,18 +32,14 @@ type ProjectHandle = ReturnType<typeof useProject>['handle'];
 
 /** Fields belonging only to the task that opened Settings. */
 const EXIT_SETTINGS = {
-  setupFrom: undefined,
   settingsOrigin: undefined,
   settingsProvider: undefined,
   settingsSection: undefined,
-  showOnboarding: false,
 };
 
 /** A normal navigation away releases the old editor's callbacks. */
 function transition(current: ConsoleView, next: PatchUpdate<ConsoleView>) {
   const change = typeof next === 'function' ? next(current) : next;
-  if (change.tab === 'settings' && current.tab !== 'settings' && current.showOnboarding)
-    return { ...change, setupFrom: current.tab };
   if (current.tab !== 'settings' || !change.tab || change.tab === 'settings') return change;
   return { ...EXIT_SETTINGS, ...change };
 }
@@ -70,12 +66,11 @@ function useConsoleBase() {
 type Base = ReturnType<typeof useConsoleBase>;
 
 /** Every feed, keyed to the credential and project in force. */
-function useData({ apiKey, project, live, patch }: Base) {
-  const setOnboarding = useCallback((show: boolean) => patch({ showOnboarding: show }), [patch]);
+function useData({ apiKey, live }: Base) {
   const browsers = useBrowsers(apiKey, live);
   const fleet = useFleet(apiKey, live);
   const personas = usePersonas(apiKey, live);
-  const config = useKeyConfig(apiKey, project, live, setOnboarding);
+  const config = useKeyConfig(apiKey, live);
   return { ...browsers, ...fleet, ...personas, ...config };
 }
 
@@ -165,10 +160,10 @@ function useShortcutList({ view, patch, filterRef, urlRef }: Base, requestStop: 
   );
 }
 
-/** The console's keyboard shortcuts, live unless there is no credential or the wizard is up. */
+/** The console's keyboard shortcuts, live unless there is no credential. */
 function useConsoleShortcuts(b: Base, requestStop: (ids: string[]) => void) {
   const shortcuts = useShortcutList(b, requestStop);
-  useShortcuts(shortcuts, !!b.apiKey && !b.view.showOnboarding);
+  useShortcuts(shortcuts, !!b.apiKey);
   return shortcuts;
 }
 

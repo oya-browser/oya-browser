@@ -279,18 +279,6 @@
 }
 
 /* Keep every Settings section and its form within the available project width. */
-.settings-rerun {
-  min-height: 44px;
-  color: var(--foreground);
-  font-size: 0.875rem;
-}
-.settings-rerun:hover {
-  color: var(--foreground);
-  text-decoration: underline;
-}
-.settings-rerun:disabled {
-  opacity: 0.5;
-}
 .peer-tabs {
   display: flex;
   flex-wrap: wrap;

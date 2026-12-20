@@ -14,7 +14,6 @@ export interface SettingsProps {
   /** Credential in effect. */ apiKey: string;
   /** Project whose API key may be revealed. */ projectId?: string | null;
   /** Refresh the shell after a confirmed write. */ onSaved: () => void;
-  /** Return to project setup. */ onRerunSetup?: () => void;
   /** The requested section. */ initialSection?: Section;
   /** Provider previewed by the assistant builder. */ initialProvider?: string;
   /** Where the user was when opening settings for a specific task. */ back?: {
@@ -76,11 +75,6 @@ export default function SettingsEditor(props: SettingsProps) {
         {props.back && (
           <button className="btn-ghost" onClick={props.back.go}>
             {props.back.label}
-          </button>
-        )}
-        {props.onRerunSetup && (
-          <button type="button" className="settings-rerun" disabled={editor.saving} onClick={props.onRerunSetup}>
-            Run setup again
           </button>
         )}
       </PageHeading>

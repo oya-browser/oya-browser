@@ -21,17 +21,9 @@ function pushTab(tab: MainTab) {
   window.history.pushState(window.history.state, '', url);
 }
 
-/** A history return to the initiating wizard keeps its unsaved local state mounted. */
-function restoreRoute(view: ConsoleView) {
-  const route = locationView();
-  if (view.tab === 'settings' && view.showOnboarding && view.setupFrom === route.tab)
-    return { ...route, showOnboarding: true };
-  return route;
-}
-
 /** Subscribe to real history changes and restore the initial deep link. */
 function listen(patch: Patch<ConsoleView>) {
-  const restore = () => patch(restoreRoute);
+  const restore = () => patch(locationView());
   restore();
   window.addEventListener('popstate', restore);
   return () => window.removeEventListener('popstate', restore);

@@ -47,22 +47,11 @@ export function usePersonas(apiKey: string, live: Liveness) {
   return { personas, personasStatus, fetchPersonas, resetPersonas };
 }
 
-/** Where the config feed writes; stable while `setOnboarding` is. */
-function useConfigSink(setOnboarding: (show: boolean) => void) {
+/** The key's configuration, loaded whenever the credential changes (a project switch changes it). */
+export function useKeyConfig(apiKey: string, live: Liveness) {
   const [config, setConfig] = useState<KeyConfig | null>(null);
-  const decidedFor = useRef<string | null>(null);
-  const sink = useMemo(() => ({ setConfig, setOnboarding, decidedFor }), [setOnboarding]);
   const resetConfig = useCallback(() => setConfig(null), []);
-  return { config, sink, resetConfig };
-}
-
-/** Opens or closes the setup wizard. */
-type OnboardingSetter = (show: boolean) => void;
-
-/** The key's configuration, loaded whenever the credential or project changes. */
-export function useKeyConfig(apiKey: string, project: string | null, live: Liveness, onboard: OnboardingSetter) {
-  const { config, sink, resetConfig } = useConfigSink(onboard);
-  const fetchConfig = useCallback(() => loadKeyConfig(apiKey, project, live, sink), [apiKey, project, live, sink]);
+  const fetchConfig = useCallback(() => loadKeyConfig(apiKey, live, { setConfig }), [apiKey, live]);
   useEffect(() => void fetchConfig(), [fetchConfig]);
   return { config, fetchConfig, resetConfig };
 }

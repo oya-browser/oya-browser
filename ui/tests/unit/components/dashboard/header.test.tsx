@@ -73,12 +73,11 @@ describe('Header', () => {
     vi.unstubAllGlobals();
   });
 
-  /** Renders the header with a settings spy. */
+  /** Renders the header. */
   function setup() {
     stubHealth('ok');
-    const onOpenSettings = vi.fn();
-    render(<Header destination="Home" apiKey="k" setApiKey={vi.fn()} onOpenSettings={onOpenSettings} />);
-    return { onOpenSettings, avatar: screen.getByRole('button', { name: 'Account menu' }) };
+    render(<Header destination="Home" apiKey="k" setApiKey={vi.fn()} />);
+    return { avatar: screen.getByRole('button', { name: 'Account menu' }) };
   }
 
   it('shows Oya beside the mark linking to dashboard home', () => {
@@ -88,10 +87,9 @@ describe('Header', () => {
     expect(brand.getAttribute('href')).toBe('/dashboard');
   });
 
-  it('the settings button opens settings', async () => {
-    const { onOpenSettings } = setup();
-    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(onOpenSettings).toHaveBeenCalled();
+  it('has no settings shortcut of its own: Settings is in the navigation for every account', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
   it('the account menu names the user and logs out', async () => {

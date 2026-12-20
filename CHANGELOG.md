@@ -6,6 +6,15 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Orca can connect to the Oya Browser desktop app. Install the Oya Browser plugin in Orca, approve the request in Oya's own window, and Orca's agents work in their own tab of the browser on your computer.
+- Downloading Oya Browser from the site now opens a page that starts the download, says what to do next, and links to GitHub, Discord and X.
+
+### Changed
+
+- The web console opens on Home for every account. The setup checklist is gone: connect the desktop app under Settings → Browsers and set the model for Ask under Settings → AI model.
+
 ## [1.0.394](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.394) · 2026-12-19
 
 ### Fixed

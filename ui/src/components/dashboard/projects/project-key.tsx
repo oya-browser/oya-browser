@@ -1,4 +1,4 @@
-/** A project-scoped key field for Home, Settings and onboarding. */
+/** A project-scoped key field for Home and Settings. */
 'use client';
 
 import { Check, KeyRound, Loader2 } from 'lucide-react';

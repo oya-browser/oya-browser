@@ -162,7 +162,6 @@ const NAV_GROUPS: NavGroup[] = [
     links: [
       ['dashboard-overview', 'Overview'],
       ['showcase', 'Showcase'],
-      ['onboarding', 'Onboarding'],
       ['live-view', 'Live View'],
       ['settings', 'Settings'],
     ],

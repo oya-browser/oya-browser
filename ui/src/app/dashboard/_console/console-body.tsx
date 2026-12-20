@@ -124,22 +124,11 @@ function AssistantDestination({ c }: Props) {
 /** Return to a specific task when settings was opened on its behalf. */
 function SettingsDestination({ c }: Props) {
   const { view, patch } = c;
-  const setup = () =>
-    patch({
-      tab: view.setupFrom ?? 'home',
-      showOnboarding: true,
-      settingsOrigin: undefined,
-      settingsProvider: undefined,
-    });
   const origin = view.settingsOrigin;
   const resume = () => {
     patch({ tab: 'assistants', settingsOrigin: undefined, settingsProvider: undefined });
   };
-  const back = origin
-    ? { label: 'Back to ' + origin.label, go: resume }
-    : view.showOnboarding
-      ? { label: 'Back to setup', go: setup }
-      : undefined;
+  const back = origin ? { label: 'Back to ' + origin.label, go: resume } : undefined;
   if (!c.apiKey)
     return (
       <div className="project-frame">
@@ -154,7 +143,6 @@ function SettingsDestination({ c }: Props) {
       initialSection={view.settingsSection}
       initialProvider={view.settingsProvider}
       onSaved={c.fetchConfig}
-      onRerunSetup={setup}
       back={back}
     />
   );
@@ -237,7 +225,7 @@ function SelectedBrowser({ c }: Props) {
   );
 }
 
-/** Everything below the header once onboarding is done. */
+/** Everything below the header. */
 export function ConsoleBody({ c }: Props) {
   return (
     <>

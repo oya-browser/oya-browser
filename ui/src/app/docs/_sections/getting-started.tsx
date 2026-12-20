@@ -5,7 +5,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { browserDownloads } from '@/lib/browser-downloads';
+import { browserDownloads, thanksHref } from '@/lib/browser-downloads';
 import {
   CodeBlock,
   InlineAnchor,
@@ -28,7 +28,7 @@ const DOWNLOAD_ROWS_1: ReactNode[][] = [
       data-track="download_clicked"
       data-track-label="macOS"
       data-track-place="docs"
-      href={browserDownloads[0].href}
+      href={thanksHref(browserDownloads[0])}
       className="text-accent hover:text-accent-hover transition-colors"
     >
       Oya Browser.dmg
@@ -41,7 +41,7 @@ const DOWNLOAD_ROWS_1: ReactNode[][] = [
       data-track="download_clicked"
       data-track-label="Windows"
       data-track-place="docs"
-      href={browserDownloads[1].href}
+      href={thanksHref(browserDownloads[1])}
       className="text-accent hover:text-accent-hover transition-colors"
     >
       Oya Browser.exe
@@ -121,8 +121,8 @@ oya ask "find the pricing page on example.com"`}</CodeBlock>
       <NoteBox>
         Everything belongs to the API key: browsers, personas, cookies, playbooks, settings and usage. One key never
         sees another&apos;s. Choose the default browser provider in <strong>Settings → Browsers</strong>. To connect Oya
-        Desktop and configure the model for Ask, follow{' '}
-        <InlineAnchor onClick={() => navigate('onboarding')}>onboarding</InlineAnchor>.
+        Desktop, choose <strong>Open desktop</strong> in <strong>Settings → Browsers</strong>. Set the model for Ask in{' '}
+        <strong>Settings → AI model</strong>.
       </NoteBox>
     </>
   );
@@ -272,10 +272,10 @@ function Download() {
         already signed in, and the site sees one device returning rather than a fleet sharing an account.
       </p>
       <p className="mb-3 text-[15px] leading-relaxed">
-        In <strong>Settings → Browsers</strong>, choose <strong>Open desktop</strong>. During onboarding, choose{' '}
-        <strong>Connect desktop</strong>. Oya builds an <InlineCode>oya://</InlineCode> link carrying a single-use
-        pairing code, never your API key, because a protocol URL is reachable by any page you visit and lands in OS logs
-        on the way. The app exchanges that code over HTTPS with the server the link names.
+        In <strong>Settings → Browsers</strong>, choose <strong>Open desktop</strong>. Oya builds an{' '}
+        <InlineCode>oya://</InlineCode> link carrying a single-use pairing code, never your API key, because a protocol
+        URL is reachable by any page you visit and lands in OS logs on the way. The app exchanges that code over HTTPS
+        with the server the link names.
       </p>
       <WarnBox>
         The desktop app asks before connecting, naming the destination host, with Cancel as the default. Connecting

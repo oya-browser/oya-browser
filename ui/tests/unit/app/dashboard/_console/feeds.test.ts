@@ -86,21 +86,18 @@ describe('loadPersonas status', () => {
 });
 
 describe('loadKeyConfig', () => {
-  it('decides the wizard once per project, not on later refreshes', async () => {
+  it('shows the configuration of a key that never ran setup, like any other', async () => {
     fakeFetch({ body: { onboarded: false } });
-    const sink = { setConfig: vi.fn(), setOnboarding: vi.fn(), decidedFor: { current: null } };
-    await loadKeyConfig('k', 'prj', live(), sink);
-    await loadKeyConfig('k', 'prj', live(), sink);
-    await loadKeyConfig('k', 'other', live(), sink);
-    expect(sink.setOnboarding.mock.calls).toEqual([[true], [true]]);
-    expect(sink.setConfig).toHaveBeenCalledTimes(3);
+    const sink = { setConfig: vi.fn() };
+    await loadKeyConfig('k', live(), sink);
+    expect(sink.setConfig.mock.calls).toEqual([[{ onboarded: false }]]);
   });
 
   it('clears the config without a credential, and ignores a stale answer', async () => {
     const fn = fakeFetch({ body: { onboarded: true } });
-    const sink = { setConfig: vi.fn(), setOnboarding: vi.fn(), decidedFor: { current: null } };
-    await loadKeyConfig('', null, live(''), sink);
-    await loadKeyConfig('old', null, live('new'), sink);
+    const sink = { setConfig: vi.fn() };
+    await loadKeyConfig('', live(''), sink);
+    await loadKeyConfig('old', live('new'), sink);
     expect(sink.setConfig.mock.calls).toEqual([[null]]);
     expect(fn).toHaveBeenCalledOnce();
   });

@@ -4,7 +4,7 @@
  */
 import type { LlmPreset } from '@/components/dashboard/config';
 
-/** The catalog: the providers onboarding offers, Gemini Enterprise, and their models. */
+/** The catalog: the providers Settings offers, Gemini Enterprise, and their models. */
 export const LLM_CATALOG: LlmPreset[] = [
   ['openai', 'OpenAI', 'gpt-4o-mini', 'sk-...', ['gpt-4o-mini', 'gpt-4.1']],
   ['anthropic', 'Claude', 'claude-opus-5', 'sk-ant-...', ['claude-opus-5', 'claude-sonnet-5']],

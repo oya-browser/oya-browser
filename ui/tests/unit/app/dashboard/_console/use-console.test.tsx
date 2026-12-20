@@ -149,18 +149,26 @@ describe('useConsole', () => {
   });
 });
 
-it('preserves the initiating setup wizard when browser history returns from Settings', async () => {
+it('opens an account that never ran setup on Home, with navigation and shortcuts as for any other', async () => {
+  sessionStorage.clear();
+  history.replaceState(null, '', '/dashboard');
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/browsers')
+      ? new Response(JSON.stringify([]))
+      : new Response(JSON.stringify({ browsers: { commands: 0, errors: 0 }, personas: [], onboarded: false })),
+  );
+  const { result } = renderHook(() => useConsole());
+  act(() => result.current.openProject('cred-new', 'prj-new'));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(result.current.config).toMatchObject({ onboarded: false });
+  expect(result.current.view.tab).toBe('home');
+});
+
+it('leaving Settings for another tab drops what Settings was opened for', async () => {
   const { result } = await setup();
-  act(() => result.current.patch({ showOnboarding: true }));
-  act(() => result.current.patch({ tab: 'settings' }));
-  expect(result.current.view.setupFrom).toBe('browsers');
-  act(() => {
-    history.replaceState(null, '', '/dashboard?browser=a');
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  });
-  expect(result.current.view.showOnboarding).toBe(true);
-  expect(result.current.view.tab).toBe('browsers');
-  act(() => result.current.patch({ tab: 'settings' }));
+  const resume = vi.fn();
+  act(() => result.current.patch({ tab: 'settings', settingsOrigin: { label: 'assistant', resume } }));
   act(() => result.current.patch({ tab: 'routines' }));
-  expect(result.current.view.showOnboarding).toBe(false);
+  expect(result.current.view.settingsOrigin).toBeUndefined();
+  expect(result.current.view.tab).toBe('routines');
 });

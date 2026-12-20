@@ -11,7 +11,7 @@ import PickerPanel from './projects/picker-panel';
 import { useProjectSwitcher } from './projects/use-project-switcher';
 import { triggerLabel } from './projects/view';
 
-/** The open project's key as a show-and-copy button, for Settings and onboarding. */
+/** The open project's key as a show-and-copy button, for Settings. */
 export { default as ProjectKey } from './projects/project-key';
 
 /** The console credential, and how to replace it when the project changes. */

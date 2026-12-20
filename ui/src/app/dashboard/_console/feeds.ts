@@ -123,32 +123,16 @@ export async function loadPersonas(apiKey: string, live: Liveness, sink: Persona
 export interface ConfigSink {
   /** The key's configuration. */
   setConfig: Set<KeyConfig | null>;
-  /** Opens or closes the setup wizard. */
-  setOnboarding: (show: boolean) => void;
-  /**
-   * The wizard decision is made once per project, on first load. Later
-   * refreshes (after Settings, after Skip, after a credential renewal) must
-   * not re-open it.
-   */
-  decidedFor: RefObject<string | null>;
 }
 
-/** Loads the configuration and, once per project, decides whether the wizard shows. */
-export async function loadKeyConfig(apiKey: string, project: string | null, live: Liveness, sink: ConfigSink) {
+/** Loads the configuration. */
+export async function loadKeyConfig(apiKey: string, live: Liveness, sink: ConfigSink) {
   if (!apiKey) return sink.setConfig(null);
   try {
     const cfg = await loadConfig(apiKey);
     if (live.keyRef.current !== apiKey) return;
     sink.setConfig(cfg);
-    decideOnboarding(cfg, project || apiKey, sink);
   } catch {
     /* an invalid key already shows as an empty fleet */
   }
-}
-
-/** Shows the wizard for an un-onboarded key, the first time this scope loads. */
-function decideOnboarding(cfg: KeyConfig, scope: string, sink: ConfigSink) {
-  if (sink.decidedFor.current === scope) return;
-  sink.decidedFor.current = scope;
-  sink.setOnboarding(!cfg.onboarded);
 }

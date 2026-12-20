@@ -77,14 +77,11 @@ export interface ConsoleView {
   filter: FleetFilter;
   /** The persona open in the drawer. */
   openPersona: string | null;
-  /** Whether the setup wizard is showing. */
-  showOnboarding: boolean;
   /** Context kept in memory while configuring an assistant's provider. */
   settingsOrigin?: {
     /** Original control label. */ label: string;
     /** Refresh catalog and restore focus. */ resume: () => void;
   };
-  /** Dashboard location behind the first-run wizard when settings was requested. */ setupFrom?: MainTab;
   /** Provider requested from an assistant form. */ settingsProvider?: string;
   /** The settings section to open at. */
   settingsSection: 'alerts' | undefined;
@@ -113,10 +110,8 @@ export const INITIAL_VIEW: ConsoleView = {
   checked: new Set(),
   filter: NO_FILTER,
   openPersona: null,
-  showOnboarding: false,
   settingsOrigin: undefined,
   settingsProvider: undefined,
-  setupFrom: undefined,
   settingsSection: undefined,
   showStart: false,
   showHelp: false,
@@ -133,7 +128,6 @@ const PROJECT_CLEAR: Partial<ConsoleView> = {
   selected: null,
   settingsOrigin: undefined,
   settingsProvider: undefined,
-  setupFrom: undefined,
   settingsSection: undefined,
   filter: NO_FILTER,
   openPersona: null,

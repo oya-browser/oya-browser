@@ -2,7 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Settings } from 'lucide-react';
 import { OyaWordmark } from '@/components/oya-logo';
 import ThemeToggle from '@/components/theme-toggle';
 import ProjectSwitcher from './project-switcher';
@@ -19,12 +18,10 @@ interface HeaderProps {
   setApiKey: (credential: string, project: string | null) => void;
   /** Current destination for the workspace breadcrumb. */
   destination: string;
-  /** Keeps settings accessible while onboarding replaces navigation. */
-  onOpenSettings?: () => void;
 }
 
 /** The header and selector occupy adjacent grid areas around the workspace. */
-export default function Header({ apiKey, setApiKey, destination, onOpenSettings }: HeaderProps) {
+export default function Header({ apiKey, setApiKey, destination }: HeaderProps) {
   const [showProfile, setShowProfile] = useState(false);
   return (
     <>
@@ -40,11 +37,6 @@ export default function Header({ apiKey, setApiKey, destination, onOpenSettings 
         <HealthBadge />
         <DownloadMenu />
         <ThemeToggle />
-        {onOpenSettings && (
-          <button className="btn-icon" aria-label="Settings" onClick={onOpenSettings}>
-            <Settings />
-          </button>
-        )}
         <UserMenu onOpenProfile={() => setShowProfile(true)} />
       </header>
       <div className="console-project">

@@ -36,7 +36,7 @@ export interface KeyConfig {
   captcha_solver: string;
   /** The solver's credential. */
   captcha_api_key: string;
-  /** "true" once the key has been through onboarding. */
+  /** "true" once `oya init` or the retired setup checklist ran. The console no longer reads it. */
   onboarded: string;
   /** When a desktop browser last connected with this key. */
   desktop_seen_at: string;

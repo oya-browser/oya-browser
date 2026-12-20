@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.396](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.396) · 2026-12-20
+
 ### Fixed
 
 - Release 1.0.395 was tagged but never deployed, because a desktop check failed. This release ships what it listed: the Orca sign-in, the page shown after a download, and the web console opening on Home.

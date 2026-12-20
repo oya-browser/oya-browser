@@ -29,6 +29,8 @@ describe('sitemap', () => {
     const urls = sitemap().map((entry) => entry.url);
     expect(urls).toContain(`${SITE_URL}/`);
     expect(urls).toContain(`${SITE_URL}/pricing`);
+    // A step after a click, not a page to land on.
+    expect(urls).not.toContain(`${SITE_URL}/thanks`);
     expect(urls).toContain(`${SITE_URL}/docs`);
     for (const { slug } of DOC_TOPICS) expect(urls).toContain(`${SITE_URL}/docs/${slug}`);
     for (const { path } of ANSWER_PAGES) expect(urls).toContain(`${SITE_URL}${path}`);

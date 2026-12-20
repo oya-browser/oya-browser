@@ -70,7 +70,10 @@ test('the footer links the downloads and the docs', async ({ page }) => {
   await page.goto('/');
   const downloads = page.locator('#download');
   for (const platform of ['macOS', 'Windows']) {
-    await expect(downloads.getByRole('link', { name: new RegExp(platform) })).toHaveAttribute('href', /\.(dmg|exe)$/);
+    await expect(downloads.getByRole('link', { name: new RegExp(platform) })).toHaveAttribute(
+      'href',
+      /^\/thanks\?platform=(mac|windows)$/,
+    );
   }
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
 });

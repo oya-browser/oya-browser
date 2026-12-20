@@ -3,7 +3,7 @@
  * safe script escaping and published pricing offers so every route agrees on
  * the same organization and software identity.
  */
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, type QA } from './site';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL, type QA } from './site';
 import { PUBLIC_PLANS, type PublicPlan } from '@/app/_home/pricing-content';
 
 /** Breadcrumb positions are 1-based in schema.org ListItem. */
@@ -40,7 +40,7 @@ export const ORGANIZATION_SAME_AS = [
   'https://glama.ai/mcp/servers/OyadotAI/oya-browser',
   'https://www.youtube.com/@oyaAI',
   'https://x.com/oyadotai',
-  'https://x.com/OyaBrowser',
+  X_URL,
   'https://www.linkedin.com/company/oya-browser',
   'https://www.wikidata.org/wiki/Q142416434',
   'https://dev.to/oya-browser',

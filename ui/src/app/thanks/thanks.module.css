@@ -1,0 +1,55 @@
+/** The thank-you page: a next-step line, and the community row as flat columns like the plan row. */
+.next {
+  max-width: 640px;
+  margin-top: var(--space-content) !important;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: var(--space-content);
+}
+.community {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--space-grid);
+  border-block: 1px solid var(--line-strong);
+}
+.place {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: var(--space-content);
+  padding: var(--space-panel);
+}
+.place + .place {
+  border-left: 1px solid var(--line-strong);
+}
+.place h2 {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+.place p {
+  color: var(--muted);
+}
+.place > a {
+  margin-top: auto;
+}
+@media (max-width: 1023px) {
+  .community {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .place + .place {
+    border-top: 1px solid var(--line-strong);
+    border-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  .place > a,
+  .choices > a {
+    width: 100%;
+  }
+}

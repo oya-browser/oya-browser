@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { ANSWER_PAGES } from '../_answers/content';
 import { OyaLogo } from '@/components/oya-logo';
-import { browserDownloads } from '@/lib/browser-downloads';
+import { browserDownloads, thanksHref } from '@/lib/browser-downloads';
 import { PRODUCT_HUNT_BADGE, SAASCITY_BADGE, discord, foundersCall, repository } from './content';
 import { Arrow } from './arrow';
 import {
@@ -58,16 +58,15 @@ function Downloads() {
     <nav className="span-2 footer__col" id="download" aria-label="Browser downloads">
       <h3>Download</h3>
       <ul>
-        {browserDownloads.map(({ platform, href }) => (
-          <li key={platform}>
+        {browserDownloads.map((download) => (
+          <li key={download.platform}>
             <a
               className="footer__download"
-              href={href}
-              download
+              href={thanksHref(download)}
               data-track="download_clicked"
-              data-track-label={platform}
+              data-track-label={download.platform}
             >
-              <Download size={16} aria-hidden="true" /> {platform}
+              <Download size={16} aria-hidden="true" /> {download.platform}
             </a>
           </li>
         ))}

@@ -14,6 +14,9 @@ export const TRUST_CENTER_URL = 'https://enterprise.oyabrowser.com/trust';
 /** Public status of the SOC 2 audit underway, shared by the homepage and project dashboard. */
 export const SOC_2_LABEL = 'SOC 2 Type II audit in progress';
 
+/** The product's account on X. */
+export const X_URL = 'https://x.com/OyaBrowser';
+
 /** The product name shown in titles and structured data. */
 export const SITE_NAME = 'Oya Browser';
 

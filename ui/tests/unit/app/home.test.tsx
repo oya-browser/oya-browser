@@ -405,8 +405,12 @@ describe('landing page', () => {
     for (const id of ['top', 'playbooks', 'steps', 'audit', 'workflows', 'pricing', 'faq', 'contact', 'download'])
       expect(document.getElementById(id)).toBeTruthy();
     const downloads = within(screen.getByRole('navigation', { name: 'Browser downloads' }));
-    for (const { platform, href } of browserDownloads)
-      expect(downloads.getByRole('link', { name: new RegExp(platform) }).getAttribute('href')).toBe(href);
+    for (const { platform, slug } of browserDownloads) {
+      const link = downloads.getByRole('link', { name: new RegExp(platform) });
+      // The link opens the thank-you page, which starts the file; `download` there would save the page itself.
+      expect(link.getAttribute('href')).toBe(`/thanks?platform=${slug}`);
+      expect(link.hasAttribute('download')).toBe(false);
+    }
     // Version-pinned file names went stale and 404ed; only the server's version-free routes stay current.
     expect(browserDownloads.map(({ href }) => href)).toEqual(['/download/mac', '/download/windows']);
   });

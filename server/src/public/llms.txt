@@ -83,10 +83,10 @@ Cookies and personas are scoped to the API key; browsers sharing a persona share
 - [Pricing](https://oyabrowser.com/pricing): free desktop app, free self-hosting up to 5 cloud browsers, Developer ($500/mo), Startup ($2,500/mo), Enterprise with HIPAA BAA
 - [Trust center](https://enterprise.oyabrowser.com/trust): security, HIPAA controls, SOC 2 Type I, subprocessors
 - [BAA and HIPAA mode](https://oyabrowser.com/baa): signed BAAs on Oya Cloud and enterprise self-hosted
-- [Release notes](https://oyabrowser.com/release-notes): changelog across server, desktop app, SDK and CLI
-- [BrowserWars](https://browserwars.ai/): eight agent and infrastructure studies across six hosts, with methods, dates and limitations. Oya publishes the benchmark and participates in it.
-- [Replay benchmark](https://oyabrowser.com/research/replay): ten sites recorded once and replayed with no model and healing off (9/10 replayed every step)
-- [Stealth benchmark](https://oyabrowser.com/research/stealth): headless Chrome bare vs Oya persona on CreepJS (0% headless) and Bot.Sannysoft (31/31)
+- [Release notes](https://oyabrowser.com/release-notes): server, desktop, SDK and CLI
+- [BrowserWars](https://browserwars.ai/): Oya publishes and participates in this six-host browser benchmark.
+- [Replay benchmark](https://oyabrowser.com/research/replay): 9/10 sites replayed every step without a model or healing
+- [Stealth benchmark](https://oyabrowser.com/research/stealth): Oya persona on CreepJS (0% headless) and Bot.Sannysoft (31/31)
 
 ## Guides and comparisons
 
@@ -95,4 +95,4 @@ Cookies and personas are scoped to the API key; browsers sharing a persona share
 - [Best AI browser](https://oyabrowser.com/best-ai-browser)
 - [AI browser](https://oyabrowser.com/ai-browser) and [AI browser for ChatGPT and Claude](https://oyabrowser.com/ai-browser-chatgpt-claude)
 - [Agentic browser](https://oyabrowser.com/agentic-browser)
-- Comparisons: [Oya vs Browserbase](https://oyabrowser.com/vs/browserbase), [Oya vs Steel](https://oyabrowser.com/vs/steel), [Oya vs Anchor](https://oyabrowser.com/vs/anchor), [Oya vs Browser Use](https://oyabrowser.com/vs/browser-use), [Oya vs Playwright MCP](https://oyabrowser.com/vs/playwright-mcp), [Oya vs Chrome DevTools MCP](https://oyabrowser.com/vs/chrome-devtools-mcp), [Oya vs Firecrawl](https://oyabrowser.com/vs/firecrawl), [Oya vs Stagehand](https://oyabrowser.com/vs/stagehand), [Oya vs Skyvern](https://oyabrowser.com/vs/skyvern), [Oya vs Amazon Nova Act](https://oyabrowser.com/vs/amazon-nova-act)
+- Oya compared with [Browserbase](https://oyabrowser.com/vs/browserbase), [Steel](https://oyabrowser.com/vs/steel), [Anchor](https://oyabrowser.com/vs/anchor), [Browser Use](https://oyabrowser.com/vs/browser-use), [Playwright MCP](https://oyabrowser.com/vs/playwright-mcp), [Chrome DevTools MCP](https://oyabrowser.com/vs/chrome-devtools-mcp), [Firecrawl](https://oyabrowser.com/vs/firecrawl), [Stagehand](https://oyabrowser.com/vs/stagehand), [Skyvern](https://oyabrowser.com/vs/skyvern), [Amazon Nova Act](https://oyabrowser.com/vs/amazon-nova-act)

@@ -84,7 +84,7 @@ function back(redirect: string, state: string | null, params: Record<string, str
 }
 
 /** A registration body as JSON, or null. */
-function parse(body: string | null): unknown {
+function parseBody(body: string | null): unknown {
   try {
     return JSON.parse(body ?? '');
   } catch {
@@ -125,7 +125,7 @@ export class LocalOAuth {
 
   /** Registers an app whose return addresses are all on this computer. */
   private async register(req: IncomingMessage): Promise<Reply> {
-    const client = register(parse(await readBody(req, C.OAUTH_MAX_BODY_BYTES)), this.deps.token());
+    const client = register(parseBody(await readBody(req, C.OAUTH_MAX_BODY_BYTES)), this.deps.token());
     return client ? json(C.Status.CREATED, client) : refused('invalid_client_metadata');
   }
 

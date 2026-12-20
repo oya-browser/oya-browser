@@ -257,6 +257,13 @@ export const AGENTIC_BROWSER: AnswerPageContent = {
   ],
 };
 
+/** Only the infrastructure comparisons with measured hosts should offer the separate benchmark. */
+const BENCHMARK_CLOSING: AnswerSection = {
+  ...COMPARISON_CLOSING,
+  body: 'Run a representative workflow, then compare the same Playwright script across six hosts. Oya publishes BrowserWars and participates in the benchmark.',
+  links: [{ label: 'Compare script timings on BrowserWars', href: 'https://browserwars.ai/#script' }],
+};
+
 /** /vs/browserbase: what Oya is next to Browserbase, in facts about Oya only. */
 export const VS_BROWSERBASE: AnswerPageContent = {
   path: '/vs/browserbase',
@@ -286,7 +293,7 @@ export const VS_BROWSERBASE: AnswerPageContent = {
       heading: 'Keep Browserbase as an option where it fits.',
       body: 'Oya can connect to Browserbase for work without PHI, behind the same API. Oya’s HIPAA-mode controls do not automatically extend to that provider; HIPAA mode uses Oya’s own browsers.',
     },
-    COMPARISON_CLOSING,
+    BENCHMARK_CLOSING,
   ],
   faq: [
     {
@@ -337,7 +344,7 @@ export const VS_STEEL: AnswerPageContent = {
       heading: 'Keep Steel as an option where it fits.',
       body: 'Oya can connect to Steel for work without PHI, behind the same API. Oya’s HIPAA-mode controls do not automatically extend to that provider; HIPAA mode uses Oya’s own browsers.',
     },
-    COMPARISON_CLOSING,
+    BENCHMARK_CLOSING,
   ],
   faq: [
     {
@@ -391,7 +398,7 @@ export const VS_ANCHOR: AnswerPageContent = {
       heading: 'Keep Anchor as an option where it fits.',
       body: 'Oya can connect to Anchor for work without PHI, behind the same API. Oya’s HIPAA-mode controls do not automatically extend to that provider; HIPAA mode uses Oya’s own browsers.',
     },
-    COMPARISON_CLOSING,
+    BENCHMARK_CLOSING,
   ],
   faq: [
     {
@@ -443,7 +450,7 @@ export const VS_BROWSER_USE: AnswerPageContent = {
       heading: 'Keep Browser Use as an option where it fits.',
       body: 'Oya can connect to Browser Use for work without PHI, behind the same API. Oya’s HIPAA-mode controls do not automatically extend to that provider; HIPAA mode uses Oya’s own browsers.',
     },
-    COMPARISON_CLOSING,
+    BENCHMARK_CLOSING,
   ],
   faq: [
     {
@@ -1146,7 +1153,7 @@ export const BEST_INFRA: AnswerPageContent = {
         ...INFRA_VENDORS,
       ]),
     },
-    COMPARISON_CLOSING,
+    BENCHMARK_CLOSING,
   ],
   faq: [
     {

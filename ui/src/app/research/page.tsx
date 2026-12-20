@@ -28,6 +28,15 @@ export default function Research() {
             <h1>Research</h1>
             <p className={notes.lead}>What we measured, how, and the raw numbers.</p>
           </Reveal>
+          <section className={notes.release}>
+            <h2>
+              <a href="https://browserwars.ai/">BrowserWars browser benchmarks</a>
+            </h2>
+            <p>
+              Compare first attempts, workflow replay and browser infrastructure across six hosts. Each study includes
+              its method, sample size and limitations. Oya publishes BrowserWars and participates in the benchmarks.
+            </p>
+          </section>
           {RESEARCH_POSTS.map(({ path, title, date, summary }) => (
             <section key={path} className={notes.release}>
               <h2>

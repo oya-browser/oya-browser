@@ -89,6 +89,32 @@ describe('research post pages', () => {
 });
 
 describe('/research', () => {
+  it('links to the public benchmark and identifies Oya as a participant', () => {
+    render(<Research />);
+    const link = screen.getByRole('link', { name: 'BrowserWars browser benchmarks' });
+    expect(link.getAttribute('href')).toBe('https://browserwars.ai/');
+    expect(link.closest('section')?.textContent).toContain('Oya publishes BrowserWars and participates');
+  });
+
+  it('limits the script comparison link to infrastructure pages about measured hosts', () => {
+    const measured = ANSWER_PAGES.filter((page) =>
+      page.sections.some((section) => section.links?.some((link) => link.href === 'https://browserwars.ai/#script')),
+    );
+    expect(measured.map((page) => page.path).sort()).toEqual([
+      '/best-browser-for-ai-agents',
+      '/vs/anchor',
+      '/vs/browser-use',
+      '/vs/browserbase',
+      '/vs/steel',
+    ]);
+  });
+
+  it('points repository readers and text clients to the same report', () => {
+    for (const file of ['README.md', 'docs/why-oya.md', 'server/src/public/llms.txt']) {
+      expect(source(file)).toContain('https://browserwars.ai/');
+    }
+  });
+
   it('links every post', () => {
     render(<Research />);
     for (const { title, path: href } of RESEARCH_POSTS) {

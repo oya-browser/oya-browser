@@ -20,3 +20,10 @@ and you inherit all three.
 | **Proving what happened** | Session logs, as offered | A [hash-chained audit trail](../README.md#provable) the database will not let you rewrite, host allow-listing shared by browser and proxy, and an evidence pack you regenerate |
 
 **6 backends**: Oya Cloud, Browserbase, Steel, Anchor, Browser Use, your own Chrome, behind **4 surfaces**: CDP, MCP, REST and the SDK.
+
+## Compare the same workload
+
+[BrowserWars](https://browserwars.ai/#script) runs the same Playwright script across six browser
+hosts. Compare the time to connect, load the first page and run the steps separately. Check the
+study dates, sample sizes and limits before applying the timings to your own workload. Oya
+publishes the benchmark and participates in it.

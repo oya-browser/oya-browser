@@ -49,7 +49,9 @@ enterprise edition.
 - **Record and replay.** A successful `ask()` is saved with `toPlaybook()` and replayed with
   `play()` using new inputs and no model calls. Each playbook is also exported as a Playwright
   module. In a [ten-site benchmark](docs/replay-benchmark.md), nine sites replayed every recorded
-  step with healing disabled.
+  step with healing disabled. The separate [BrowserWars agent study](https://browserwars.ai/#native)
+  measures how often successful tasks repeat without a model navigating. Oya publishes the
+  benchmark and is one of the participants.
 - **Step repair.** When a recorded step no longer matches the page, the agent completes that step
   and the playbook is updated. Repair can be disabled per call.
 - **Stable browser identity.** Personas bind a fingerprint, cookie store and proxy that persist

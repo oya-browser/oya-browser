@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- A playbook saved from an Ask run no longer leaves out the click that opened a page when that page was slow to load. Since 1.0.397 the agent waits for a page it has just arrived at; on a page still loading when that wait ran out, the click was reported as failed although it had happened, so the playbook was saved without it and its replay stopped on the page before. Playbooks saved on 1.0.397 from slow sites may be missing such a step and need saving again.
+
 ## [1.0.397](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.397) · 2026-12-20
 
 ### Changed

@@ -124,6 +124,12 @@ export const WAIT_FOR_POLL_MS = 250;
 export const NETWORK_QUIET_MS = 500;
 /** How many times wait_for starts again after the page it was watching navigated away. */
 export const WAIT_FOR_TRIES = 3;
+/**
+ * How much longer the server waits for a page-ready probe than the probe itself runs, in ms. Given the same
+ * limit, the server's timer won every time the page stayed busy: the probe's "not ready yet" never arrived,
+ * and the wait ended as a lost command, counted against the browser, instead of as an answer.
+ */
+export const WAIT_ANSWER_GRACE_MS = 2_000;
 /** How many elements find lists. */
 export const FIND_LIMIT = 15;
 /** The most notes the agent keeps for one site; the oldest go first. */

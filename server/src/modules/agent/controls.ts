@@ -62,7 +62,9 @@ const loaded = (browserId, r) =>
  * time (about three seconds there), which the model was spending anyway, and saves the two calls.
  */
 async function uncovered(browserId, covered) {
-  await replayPageReady(browserId, false, COVER_WAIT_MS);
+  // A page still loading when the wait runs out loses the command to its timeout, which throws. The action has
+  // already happened: failing it here told the model its click failed and left the step out of the playbook.
+  await replayPageReady(browserId, false, COVER_WAIT_MS).catch(() => false);
   const r = await analyze(browserId);
   return r.ok ? r : covered;
 }

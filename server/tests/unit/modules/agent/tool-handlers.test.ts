@@ -13,7 +13,7 @@ const recorder = await import('../../../../src/modules/agent/recorder.ts');
 const { forgetPage } = await import('../../../../src/modules/agent/changes.ts');
 const { MAX_ANALYSIS_CHARS, NAVIGATE_TIMEOUT_MS, CLICK_RECHECK_MS, CLICK_RECHECK_POLL_MS } =
   await import('../../../../src/modules/agent/constants.ts');
-const { scriptedBrowser } = await import('../../support/agent.ts');
+const { scriptedBrowser, scriptedOyaBrowser } = await import('../../support/agent.ts');
 
 const BROWSER = 'b-tools';
 const FILE = { file: 'cv.pdf', type: 'application/pdf', b64: 'AAAA' };
@@ -201,6 +201,27 @@ describe('tool handlers', () => {
       assert.deepEqual(asked, ['analyze', 'click', 'analyze', 'run_script', 'analyze']);
       assert.match(said, /Items Ordered: 3/);
       assert.doesNotMatch(said, /Loading/);
+    });
+
+    it('waits for the page-ready probe longer than the probe runs, so a busy page answers instead of timing out', async () => {
+      await land('https://a.test/', 'https://a.test/reviews');
+      const probe = lastCallOf('run_script');
+      const own = JSON.parse(probe.params.script.match(/const w = (\{.*?\});/)[1]).timeout;
+      assert.ok(probe.timeout > own, `${probe.timeout} > ${own}`);
+    });
+
+    it('reports the click as done when the wait for the page it arrived at is lost, the click having happened', async () => {
+      const pages = [page('https://a.test/', 'Dashboard')];
+      browser.disconnect();
+      // Over the socket a lost command throws, as one that timed out does; the scripted driver answers it as a failed result.
+      browser = scriptedOyaBrowser(BROWSER, 'key-a', (action) => {
+        if (action === 'run_script') throw new Error('socket closed');
+        return action === 'analyze'
+          ? pages.shift() || page('https://a.test/customers', 'Customers')
+          : { ok: true, data: {} };
+      });
+      await run('analyze_page');
+      assert.match(await run('click', { element_id: 1 }), /^Clicked.*the page moved to https:\/\/a\.test\/customers/s);
     });
 
     it('answers with the words of a page it has just arrived at, so a total needs no second read', async () => {

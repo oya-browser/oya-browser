@@ -17,6 +17,7 @@ import {
   WAIT_FOR_MAX_MS,
   WAIT_FOR_POLL_MS,
   WAIT_FOR_TRIES,
+  WAIT_ANSWER_GRACE_MS,
 } from './constants.ts';
 
 /**
@@ -83,6 +84,10 @@ async function watchOnce(browserId, plan, limit = plan.timeout + NAVIGATE_TIMEOU
 const navigationInterrupted = (error) =>
   /Native agent frame is detached|Execution context was destroyed/i.test(String(error));
 
+/** One page-ready probe, given longer than it runs so that a busy page answers "not yet" instead of being lost to the timer. */
+const probeReady = (browserId: string, timeout: number, idle: boolean) =>
+  watchOnce(browserId, { ...waitPlan({ timeout }), idle }, timeout + WAIT_ANSWER_GRACE_MS);
+
 /**
  * A replay can reach the next document while its menus are still wiring up.
  * Observe the same bounded load and resource quiet period as wait_for, without
@@ -93,7 +98,7 @@ export async function replayPageReady(browserId: string, loadOnly = false, budge
   for (let attempt = 0; attempt < WAIT_FOR_TRIES; attempt++) {
     const timeout = deadline - Date.now();
     if (timeout <= 0) break;
-    const seen = await watchOnce(browserId, { ...waitPlan({ timeout }), idle: !loadOnly }, timeout);
+    const seen = await probeReady(browserId, timeout, !loadOnly);
     if (!navigationInterrupted(seen.error)) return seen.met === true;
   }
   return false;

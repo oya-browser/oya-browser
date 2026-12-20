@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.397](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.397) · 2026-12-20
+
 ### Changed
 
 - Ask makes fewer model calls on sites whose pages load slowly. After an action that lands on another page, the agent is shown that page once it has loaded, so it no longer waits and reads it a second time. On a fast site the answer to such an action takes about half a second longer.

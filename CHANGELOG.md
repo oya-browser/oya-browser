@@ -8,6 +8,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ### Fixed
 
+- Made Keel usage visible in Admin even when only legacy installations reported activity. Kept desktop opt-in totals separate and put the daily reports first.
+
 - An agent that reads the console or the network before it has a tab of its own, or before the browser is ready, is no longer counted as an error with an unknown cause in our own failure reports. What the agent is told has not changed. Self-hosted reporting receivers need this version before desktops on it report, as `docs/PRODUCTION.md` describes.
 
 ## [1.0.398](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.398) · 2026-12-20

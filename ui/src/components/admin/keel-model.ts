@@ -1,6 +1,6 @@
 /** Formats measured Keel usage without disguising missing reports as zero or verified keys. */
 import { MIN_HOUR_DISPLAY, MS_PER_HOUR, RUNTIME_DECIMALS } from './constants';
-import type { KeelUsage } from './keel-types';
+import type { KeelSnapshot, KeelUsage } from './keel-types';
 
 /** Counts use a stable locale for compact, readable administrative tables. */
 export const keelCount = (count: number) => count.toLocaleString('en-US');
@@ -35,4 +35,13 @@ export function measurementNote(usage: KeelUsage): string {
   if (usage.runtime_reports < usage.reports || usage.project_reports < usage.reports)
     return 'Runtime and project totals include measured reports only. Some reports do not include these measurements.';
   return 'Agent runtime includes tools and approval waits during supervised runs. Concurrent lanes add agent-hours. Idle sessions, verification and automatic commits are excluded.';
+}
+
+/** Rank actual daily reporting above check-ins. The combined response is only for older servers. */
+export function keelSources(snapshot: KeelSnapshot) {
+  const { desktop, legacy } = snapshot;
+  if (!desktop || !legacy) return [{ title: 'Reported usage', data: snapshot, desktop: false }];
+  const modern = { title: 'Desktop opt-in', data: desktop, desktop: true };
+  const older = { title: 'Legacy reports', data: legacy, desktop: false };
+  return !desktop.usage.reports && legacy.usage.reports ? [older, modern] : [modern, older];
 }

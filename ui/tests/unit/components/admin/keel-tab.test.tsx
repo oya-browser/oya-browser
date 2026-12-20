@@ -1,6 +1,6 @@
 /** Verifies independent loading, missing measurements, safe refresh and credential changes in Keel's real view. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { KeelTab } from '@/components/admin/keel-tab';
 import { adminKeel } from '@/lib/api';
 import { KEEL_SNAPSHOT } from './keel-fixture';
@@ -33,7 +33,14 @@ describe('Keel tab', () => {
     expect(screen.getByText(/distinct tool requests, including declined commands/)).toBeTruthy();
     expect(screen.getByText(/0 of 30 days with reports/)).toBeTruthy();
     expect(screen.getByText('Latest desktop receipt · Never')).toBeTruthy();
-    expect(screen.getByText('Legacy reports · 117 installations')).toBeTruthy();
+    const [legacy, desktopRegion] = screen.getAllByRole('region');
+    expect(legacy.getAttribute('aria-label')).toBe('Legacy reports');
+    expect(desktopRegion.getAttribute('aria-label')).toBe('Desktop opt-in');
+    expect(within(legacy).getByText('117 installations seen in total.')).toBeTruthy();
+    expect(within(legacy).getByLabelText('200').closest('details')).toBeNull();
+    expect(within(legacy).getByText('Daily usage').closest('details')).toBeNull();
+    expect(within(legacy).getByText('synthetic-license-id').closest('details')?.open).toBe(false);
+    expect(within(desktopRegion).queryByText('Daily usage')).toBeNull();
   });
 
   it('keeps missing measurements and expired receipts visible when neither cohort is active', async () => {
@@ -42,11 +49,11 @@ describe('Keel tab', () => {
     const legacy = { ...desktop, installs: { ...desktop.installs, list: [{ ...row, license_id: 'earlier-id' }] } };
     vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy });
     render(<KeelTab />);
-    expect(await screen.findByText('No daily reports in this period.')).toBeTruthy();
-    expect(screen.getByText('No reports received in the last 7 days.')).toBeTruthy();
+    expect(await screen.findAllByText('No daily reports in this period.')).toHaveLength(2);
+    expect(screen.getAllByText('No reports received in the last 7 days.')).toHaveLength(2);
     expect(screen.getByText('earlier-id')).toBeTruthy();
-    expect(screen.getByText('Legacy reports · 1 installation')).toBeTruthy();
-    expect(screen.getByText('1 installation seen in total.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Legacy reports' })).toBeTruthy();
+    expect(screen.getAllByText('1 installation seen in total.')).toHaveLength(2);
     expect(screen.getAllByText('Showing 1 of 1 installation')).toHaveLength(2);
     expect(screen.getAllByText('—').length).toBeGreaterThan(3);
   });
@@ -62,7 +69,7 @@ describe('Keel tab', () => {
     expect(screen.getByText(/No license IDs reported/)).toBeTruthy();
   });
 
-  it('separates presence from measured activity and keeps legacy data collapsed', async () => {
+  it('leads with daily usage even when the other source has recent check-ins', async () => {
     const usage = { reports: 0, runtime_reports: 0, project_reports: 0, runtime_ms: null, projects: null, steps: 0 };
     const desktop = { ...KEEL_SNAPSHOT, usage, days: [] };
     vi.mocked(adminKeel).mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: KEEL_SNAPSHOT });
@@ -71,7 +78,10 @@ describe('Keel tab', () => {
     expect(screen.getByText(/0 of 30 days with reports/)).toBeTruthy();
     expect(screen.queryByText(/Awaiting first/)).toBeNull();
     expect(screen.getByText('Older releases may undercount steps.')).toBeTruthy();
-    expect(screen.getByText(/Legacy reports/).closest('details')?.open).toBe(false);
+    const [legacy, desktopRegion] = screen.getAllByRole('region');
+    expect(legacy.getAttribute('aria-label')).toBe('Legacy reports');
+    expect(within(legacy).getByLabelText('1.0 h').closest('details')).toBeNull();
+    expect(within(desktopRegion).getByText('No daily reports')).toBeTruthy();
     expect(screen.getByText(/Latest desktop receipt/)).toBeTruthy();
     expect(screen.getAllByLabelText('Not reported').length).toBeGreaterThanOrEqual(3);
   });
@@ -83,7 +93,11 @@ describe('Keel tab', () => {
       .mockResolvedValueOnce({ ...KEEL_SNAPSHOT, desktop, legacy: KEEL_SNAPSHOT })
       .mockRejectedValueOnce(Object.assign(new Error('Access denied'), { code: 'forbidden' }));
     render(<KeelTab />);
-    expect(await screen.findByText(/1 of 30 days with reports/)).toBeTruthy();
+    expect(await screen.findAllByText(/1 of 30 days with reports/)).toHaveLength(2);
+    const [modern, legacy] = screen.getAllByRole('region');
+    expect(modern.getAttribute('aria-label')).toBe('Desktop opt-in');
+    expect(within(legacy).getByLabelText('200')).toBeTruthy();
+    expect(within(modern).getAllByLabelText('0')).toHaveLength(2);
     expect(screen.getByLabelText('0.0 h')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Keel usage' }));
     await screen.findByRole('alert');
@@ -112,7 +126,9 @@ describe('Keel tab', () => {
       usage: { ...KEEL_SNAPSHOT.usage, runtime_ms: null, projects: null, runtime_reports: 0, project_reports: 0 },
     });
     render(<KeelTab />);
-    expect(await screen.findByText('Reported IDs, not issued keys.')).toBeTruthy();
+    expect(
+      await screen.findByText('These IDs come from reporting installations. Issuance is unverified.'),
+    ).toBeTruthy();
     expect(screen.getAllByLabelText('Not reported').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('None reported')).toBeTruthy();
     expect(screen.queryByText('Unlicensed')).toBeNull();

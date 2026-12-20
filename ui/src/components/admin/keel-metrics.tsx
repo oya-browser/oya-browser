@@ -15,26 +15,16 @@ export function Measurement({
 }
 
 /** Existing admin headline tiles, with reporting and usage windows in their labels. */
-export function KeelMetrics({
-  data,
-  desktop = false,
-}: {
-  /** Independent Keel snapshot. */ data: KeelSnapshot;
-  /** Show voluntary usage rather than the former license measure. */ desktop?: boolean;
-}) {
+export function KeelMetrics({ data }: { /** Measurements for one source. */ data: KeelSnapshot }) {
   const usage = data.usage;
+  const steps = usage.reports ? usage.steps : null;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Kpi
-        label={desktop ? 'Participating desktop installations · 7 days' : 'Active installs · 7 days'}
-        value={keelCount(data.installs.active)}
-        sub={
-          desktop
-            ? `All-time participation · ${keelCount(data.installs.total)}`
-            : `${keelTotal(data.installs.total, 'installation')} seen in total.`
-        }
+        label="Reported steps · 30 days"
+        value={<Measurement value={steps} text={steps === null ? '—' : keelCount(steps)} />}
+        sub={usage.reports ? `Daily reports · ${keelCount(usage.reports)}` : 'No daily reports'}
       />
-      <ActivityMetric data={data} desktop={desktop} />
       <Kpi
         label="Agent runtime · 30 days"
         value={<Measurement value={usage.runtime_ms} text={runtimeText(usage.runtime_ms)} />}
@@ -50,32 +40,11 @@ export function KeelMetrics({
           </>
         }
       />
+      <Kpi
+        label="Installations reporting · 7 days"
+        value={keelCount(data.installs.active)}
+        sub={`${keelTotal(data.installs.total, 'installation')} seen in total.`}
+      />
     </div>
-  );
-}
-
-/** Keep historical license counts out of the opt-in activity summary. */
-function ActivityMetric({
-  data,
-  desktop,
-}: {
-  /** Snapshot. */ data: KeelSnapshot;
-  /** Voluntary cohort. */ desktop: boolean;
-}) {
-  const usage = data.usage;
-  return desktop ? (
-    <Kpi
-      label="Agent steps · 30 days"
-      value={
-        <Measurement value={usage.reports ? usage.steps : null} text={usage.reports ? keelCount(usage.steps) : '—'} />
-      }
-      sub={usage.reports ? `Daily reports · ${keelCount(usage.reports)}` : 'No daily reports'}
-    />
-  ) : (
-    <Kpi
-      label="Reported license IDs · 7 days"
-      value={keelCount(data.licenses.total)}
-      sub="Reported IDs, not issued keys."
-    />
   );
 }

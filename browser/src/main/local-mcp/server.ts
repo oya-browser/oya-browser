@@ -6,7 +6,8 @@
  *
  * Only this machine can reach it, every request needs the token or a verified Keel process, and a request
  * from a web page (it carries an Origin) or for another host name is refused, so
- * a site cannot drive the browser through it.
+ * a site cannot drive the browser through it. An app that cannot be handed the token signs in for
+ * it (oauth.ts), which asks the person in Oya's own window.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -18,23 +19,18 @@ import { inLane } from '../control/agent-tab.ts';
 import type { LocalResult } from '../connection/commands.ts';
 import { KeelChallenges, keelVerifier } from './keel.ts';
 import { ensureToken } from './token.ts';
+import { readBody, type Reply } from './http.ts';
+import { LocalOAuth } from './oauth.ts';
+import { CHALLENGE } from './oauth-metadata.ts';
 import * as C from './constants.ts';
 import { releaseViewport, releaseAllViewports } from '../actions/viewport.ts';
 
-/** What the port uses: the command runner, control, agent tabs, and Electron for the token's keychain. */
-type Deps = Pick<AppServices, 'commands' | 'control' | 'electron' | 'agentTab' | 'localReporting'>;
-
-/** A finished HTTP answer. */
-interface Reply {
-  /** Its status. */
-  status: number;
-  /** Its JSON body, if any. */
-  body?: object;
-  /** Extra headers. */
-  headers?: Record<string, string>;
-  /** Only a successful initialize response counts. */
-  initialized?: boolean;
-}
+/**
+ * What the port uses: the command runner, control, agent tabs, Electron for the token's keychain,
+ * and the app's dialog and window for the sign-in's consent.
+ */
+type Deps = Pick<AppServices, 'commands' | 'control' | 'electron' | 'agentTab' | 'localReporting'> &
+  Partial<Pick<AppServices, 'deepLinks' | 'shell'>>;
 
 /** The MCP port. */
 export class LocalMcp {
@@ -51,6 +47,12 @@ export class LocalMcp {
   private readonly challenges = new KeelChallenges();
   /** Both steps verify the live peer, including on a reused connection. */
   private readonly verifyKeel: ReturnType<typeof keelVerifier>;
+  /** Sign-in for apps that cannot be handed the token. Its dialog is read when asked: the window comes later. */
+  private readonly oauth = new LocalOAuth({
+    token: () => this.token,
+    ask: (options) => this.deps.deepLinks!.ask(options),
+    show: () => this.deps.shell?.window?.show(),
+  });
 
   /** `deps` is the main-process services. */
   constructor(deps: Deps, verifyKeel = keelVerifier()) {
@@ -94,13 +96,19 @@ export class LocalMcp {
       res.once('finish', () => {
         void this.deps.localReporting?.connected();
       });
-    res.end(reply.body ? JSON.stringify(reply.body) : undefined);
+    res.end(reply.text ?? (reply.body ? JSON.stringify(reply.body) : undefined));
   }
 
-  /** Checks where the request comes from and that it carries the token, then answers it. */
+  /** Refuses a web page or another host name before anything else, then answers the sign-in or the MCP endpoint. */
   private async reply(req: IncomingMessage): Promise<Reply> {
+    if (foreign(req)) return { status: C.Status.FORBIDDEN };
+    return (await this.oauth.answer(req)) ?? this.mcp(req);
+  }
+
+  /** Checks that the request carries the token, then answers it. A 401 says where to sign in. */
+  private async mcp(req: IncomingMessage): Promise<Reply> {
     const refused = await this.refusal(req);
-    if (refused) return { status: refused };
+    if (refused) return { status: refused, headers: refused === C.Status.UNAUTHORIZED ? CHALLENGE : undefined };
     if (req.method === 'HEAD' && req.headers.authorization === C.KEEL_SCHEME)
       return { status: C.Status.OK, headers: this.challenges.issue(req.socket) };
     if (req.method === 'DELETE') return this.endSession(req);
@@ -121,8 +129,6 @@ export class LocalMcp {
 
   /** The status that refuses this request, or 0 when it may go on. */
   private async refusal(req: IncomingMessage): Promise<number> {
-    if (req.headers.origin !== undefined) return C.Status.FORBIDDEN; // a web page, never an agent
-    if (!isLocalHost(req.headers.host)) return C.Status.FORBIDDEN; // DNS rebinding
     if (new URL(req.url || '/', 'http://local').pathname !== C.MCP_PATH) return C.Status.NOT_FOUND;
     if (req.headers.authorization === C.KEEL_SCHEME) return this.keelRefusal(req);
     return this.authorized(req.headers.authorization) ? 0 : C.Status.UNAUTHORIZED;
@@ -146,7 +152,7 @@ export class LocalMcp {
 
   /** Reads one JSON-RPC message and answers it as the session's agent. */
   private async rpc(req: IncomingMessage): Promise<Reply> {
-    const body = await readMcpBody(req);
+    const body = await readBody(req, C.MCP_MAX_BODY_BYTES);
     if (body === null) return { status: C.Status.PAYLOAD_TOO_LARGE };
     const message = parse(body);
     const session = sessionOf(req, message);
@@ -196,6 +202,11 @@ function initialized(message: unknown, result: object) {
   );
 }
 
+/** Whether a request comes from a web page (it carries an Origin, an agent never does) or names another host (DNS rebinding). */
+function foreign(req: IncomingMessage): boolean {
+  return req.headers.origin !== undefined || !isLocalHost(req.headers.host);
+}
+
 /** Whether a Host header names this machine's loopback address. */
 function isLocalHost(host: string | undefined): boolean {
   return host === `${C.MCP_HOST}:${C.MCP_PORT}` || host === `localhost:${C.MCP_PORT}`;
@@ -213,18 +224,6 @@ function sessionOf(req: IncomingMessage, message: unknown): string {
   const initializing = (message as Partial<Record<'method', unknown>> | null)?.method === 'initialize';
   if (!initializing && given) return given;
   return randomBytes(C.MCP_SESSION_BYTES).toString('hex');
-}
-
-/** The body as text, or null past the size limit. */
-async function readMcpBody(req: IncomingMessage): Promise<string | null> {
-  let size = 0;
-  const parts: Buffer[] = [];
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > C.MCP_MAX_BODY_BYTES) return null;
-    parts.push(chunk);
-  }
-  return Buffer.concat(parts).toString('utf8');
 }
 
 /** The body as JSON, or a marker the protocol refuses. */

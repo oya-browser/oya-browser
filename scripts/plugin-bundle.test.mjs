@@ -91,3 +91,35 @@ test('the OpenAI ZIP describes the authorization endpoints served by Oya Cloud',
     client: { mode: 'dcr' },
   });
 });
+
+/** The Orca plugin: a manifest that offers the desktop browser's own MCP port to the agents Orca launches. */
+const ORCA_BUNDLE = 'plugins/oya-browser-orca';
+
+/** The keys Orca's manifest format 2 knows; it refuses a manifest with any other. */
+const ORCA_KEYS = [
+  ...['$schema', 'manifestVersion', 'id', 'name', 'version', 'description', 'author', 'homepage'],
+  ...['license', 'icon', 'engines', 'execution', 'contributes'],
+];
+
+test('the Orca manifest offers only the desktop MCP port, with no code and no credential', () => {
+  const manifest = JSON.parse(read(`${ORCA_BUNDLE}/orca-plugin.json`));
+  assert.deepEqual(Object.keys(manifest), ORCA_KEYS);
+  assert.deepEqual([manifest.manifestVersion, manifest.execution], [2, 'declarative']);
+  assert.deepEqual(manifest.contributes, {
+    mcpServers: [{ name: 'oya-browser', url: 'http://127.0.0.1:47321/mcp' }],
+  });
+  assert.match(manifest.id, /^(?!orca-)[a-z0-9]+(-[a-z0-9]+)*$/);
+});
+
+test('the Orca manifest names the port the desktop app listens on, and an Orca that knows MCP servers', () => {
+  const manifest = JSON.parse(read(`${ORCA_BUNDLE}/orca-plugin.json`));
+  const port = /DEFAULT_MCP_PORT = ([\d_]+)/.exec(read('browser/src/main/local-mcp/constants.ts'))[1].replace('_', '');
+  assert.equal(new URL(manifest.contributes.mcpServers[0].url).port, port);
+  assert.equal(manifest.engines.orca, '>=1.4.276');
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+});
+
+test('the Orca bundle ships its icon and says the desktop app must be running', () => {
+  assert.ok(existsSync(`${ORCA_BUNDLE}/${JSON.parse(read(`${ORCA_BUNDLE}/orca-plugin.json`)).icon}`));
+  assert.match(read(`${ORCA_BUNDLE}/README.md`), /installed and running on\s+this computer/);
+});

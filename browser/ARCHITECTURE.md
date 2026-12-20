@@ -1048,6 +1048,17 @@ tab and closes only tabs it opened. For Claude Code, Codex, Cursor
 and VS Code, Connect adds only the `oya-browser` entry through
 the agent's CLI where it has one, and Disconnect removes only that entry.
 
+An app that cannot be handed the bearer signs in for it instead (`oauth.ts`):
+Orca's plugin manifest (`plugins/oya-browser-orca/`) is public and takes no
+headers. A request without the token gets a 401 that names the port's own
+metadata, the app registers (return addresses on a loopback address only), and
+`/authorize` asks the person in a dialog of Oya's own window, Cancel by
+default, one at a time and quiet for a while after an answer. Connect yields a
+single-use, one-minute code that an S256 PKCE verifier exchanges for the same
+bearer. Registrations are not stored: a client id is the app's own claims
+signed with the bearer. The Origin and Host refusals run before every one of
+these routes, so a web page can neither register nor exchange a code.
+
 ### Experimental native CDP compatibility listener
 
 `main/native-front-door/` is a separate, explicitly enabled native-only external

@@ -66,7 +66,9 @@ export const AGENT_LAUNCH_MODE = 0o700;
 export const Status = {
   UNAVAILABLE: 503,
   OK: 200,
+  CREATED: 201,
   ACCEPTED: 202,
+  FOUND: 302,
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
@@ -137,3 +139,16 @@ export const CONTACT = 2;
 export const ACTIVITY_INTERVAL_MS = 2_000;
 /** Room for concurrent actions while the disclosure is open or a send is still pending. */
 export const ACTIVITY_CAPACITY = 240;
+
+/** How long a sign-in code may wait to be exchanged: the app that asked exchanges it within a second. */
+export const OAUTH_CODE_TTL_MS = 60_000;
+/** Random bytes in a sign-in code. */
+export const OAUTH_CODE_BYTES = 32;
+/** The longest return address or `state` an app may give; its own loopback callback is a few dozen characters. */
+export const OAUTH_MAX_URI_LENGTH = 512;
+/** How many return addresses one app may register. */
+export const OAUTH_MAX_REDIRECTS = 4;
+/** The largest registration or token request read; either is a few hundred bytes. */
+export const OAUTH_MAX_BODY_BYTES = 16_384;
+/** How much of an app's self-declared name the consent dialog shows. */
+export const OAUTH_NAME_MAX = 40;

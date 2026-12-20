@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "oya-browser",
+  "name": "Oya Browser",
+  "version": "0.1.0",
+  "description": "Lets your agents browse in Oya Browser, the browser on this computer that is signed in as you. Needs the Oya Browser desktop app running on this computer.",
+  "author": { "name": "OyadotAI", "url": "https://oyabrowser.com" },
+  "homepage": "https://oyabrowser.com",
+  "license": "Apache-2.0",
+  "icon": "icon.png",
+  "engines": { "orca": ">=1.4.276" },
+  "execution": "declarative",
+  "contributes": {
+    "mcpServers": [{ "name": "oya-browser", "url": "http://127.0.0.1:47321/mcp" }]
+  }
+}

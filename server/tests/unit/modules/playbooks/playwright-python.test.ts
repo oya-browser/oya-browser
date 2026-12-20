@@ -52,8 +52,8 @@ const GOLDEN: Array<[string, any, string[], string[]]> = [
   [
     'type',
     { action: 'type', text: 'hi', el: { text: 'Name' } },
-    ['await page.getByLabel("Name").first().fill("hi");'],
-    ['await page.get_by_label("Name").first.fill("hi")'],
+    ['await page.getByLabel("Name").locator("visible=true").first().fill("hi");'],
+    ['await page.get_by_label("Name").locator("visible=true").first.fill("hi")'],
   ],
   [
     'type a variable',
@@ -66,6 +66,23 @@ const GOLDEN: Array<[string, any, string[], string[]]> = [
     { action: 'select_option', option: 'Blue', el: { name: 'color', tag: 'select' } },
     ['await page.locator("select[name=\\"color\\"]").first().selectOption({ label: "Blue" });'],
     ['await page.locator("select[name=\\"color\\"]").first.select_option(label="Blue")'],
+  ],
+  [
+    'select_option on a field whose id and label are made fresh on each load',
+    {
+      action: 'select_option',
+      option: 'Canceled',
+      el: {
+        type: 'select',
+        tag: 'select',
+        text: 'notice-TWMJF88',
+        domId: 'TWMJF88',
+        name: 'status',
+        ariaLabel: 'notice-TWMJF88',
+      },
+    },
+    ['await page.locator("select[name=\\"status\\"]").first().selectOption({ label: "Canceled" });'],
+    ['await page.locator("select[name=\\"status\\"]").first.select_option(label="Canceled")'],
   ],
   [
     'upload_file',
@@ -301,6 +318,25 @@ describe('renderPlaywright in Python', () => {
     assert.match(code, /^ {4}missing = \[key for key in \["user", "pass"\] if vars\.get\(key\) is None\]$/m);
     assert.match(code, / {4}except Exception as error:\n {8}error\.oya_step = step\n {8}raise\n/);
     assert.equal(code.includes('"x"'), false);
+  });
+
+  it('ends by waiting, briefly and without failing, for what the page is still loading, in both languages', () => {
+    const steps = [{ action: 'navigate', url: 'https://a.example/orders' }];
+    const py = renderPlaywright({ name: 'demo', steps }, 'python');
+    assert.match(
+      py,
+      / {8}raise\n {4}try:\n {8}await page\.wait_for_load_state\("networkidle", timeout=5000\)\n {4}except Exception:\n {8}pass\n$/,
+    );
+    const js = renderPlaywright({ name: 'demo', steps }, 'javascript');
+    assert.match(
+      js,
+      / {2}\}\n {2}await page\?\.waitForLoadState\?\.\("networkidle", \{ timeout: 5000 \}\)\?\.catch\(\(\) => \{\}\);\n\}\n$/,
+    );
+  });
+
+  it('does not fail a JavaScript run that closed its last tab, when it comes to wait for the page', () => {
+    const code = renderPlaywright({ name: 'demo', steps: [{ action: 'close_tab', tabUrl: 'https://a.example/x' }] });
+    assert.match(code, /await page\?\.waitForLoadState\?\./);
   });
 
   it('keeps an empty recording a valid module', () => {

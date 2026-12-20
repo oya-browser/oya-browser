@@ -47,12 +47,24 @@ describe('renderPlaywright', () => {
     it('fills a field, finding it by its label text', () => {
       assert.equal(
         lineFor({ action: 'type', text: 'hello', el: { text: 'Name' } }),
-        'await page.getByLabel("Name").first().fill("hello");',
+        'await page.getByLabel("Name").locator("visible=true").first().fill("hello");',
       );
     });
 
     it('fills an empty string when a type step recorded no text', () => {
       assert.match(lineFor({ action: 'type', el: { testId: 't' } }), /\.fill\(""\);$/);
+    });
+
+    it('aims a field whose id and label are made fresh on each load by the name its form submits it under', () => {
+      const el = { type: 'select', tag: 'select', text: 'notice-RPYFHQM', domId: 'RPYFHQM', name: 'status' };
+      assert.equal(
+        lineFor({
+          action: 'select_option',
+          option: 'Canceled',
+          el: { ...el, ariaLabel: 'notice-RPYFHQM', path: '[id="RPYFHQM"]' },
+        }),
+        'await page.locator("select[name=\\"status\\"]").first().selectOption({ label: "Canceled" });',
+      );
     });
 
     it('selects an option by its label', () => {
@@ -138,7 +150,10 @@ describe('renderPlaywright', () => {
       // A link's own target outranks an id: the id may be this render's invention.
       assert.equal(click({ tag: 'a', href: '/x', domId: 'd' }), 'page.locator("a[href=\\"/x\\"]")');
       assert.equal(click({ domId: 'd', ariaLabel: 'a' }), 'page.locator("[id=\\"d\\"]")');
-      assert.equal(click({ ariaLabel: 'a', text: 'x' }), 'page.getByLabel("a", { exact: true })');
+      assert.equal(
+        click({ ariaLabel: 'a', text: 'x' }),
+        'page.getByLabel("a", { exact: true }).locator("visible=true")',
+      );
       assert.equal(
         click({ text: 'Go', name: 'n' }),
         'page.getByText("Go", { exact: true }).or(page.getByTitle("Go", { exact: true })).locator("visible=true")',
@@ -153,7 +168,7 @@ describe('renderPlaywright', () => {
       // Recorded from Amazon's page-2 link. As an attribute selector it matches the
       // visit it was recorded in and nothing after it, so the label takes over.
       const el = { tag: 'a', rawHref: '/s?k=kb&page=2&qid=1789940643&xpid=njio9', ariaLabel: 'Go to page 2' };
-      assert.equal(click(el), 'page.getByLabel("Go to page 2", { exact: true })');
+      assert.equal(click(el), 'page.getByLabel("Go to page 2", { exact: true }).locator("visible=true")');
     });
 
     it('aims a repeated name at the container where it occurs once', () => {
@@ -185,7 +200,7 @@ describe('renderPlaywright', () => {
     it('drops a live count from a label, so a nav link survives a notification', () => {
       assert.equal(
         click({ ariaLabel: 'Messaging, 0 new notifications', tag: 'a' }),
-        'page.getByLabel("Messaging", { exact: true })',
+        'page.getByLabel("Messaging", { exact: true }).locator("visible=true")',
       );
     });
 
@@ -210,7 +225,7 @@ describe('renderPlaywright', () => {
     it('finds a select or checkbox by its label, and other elements by their words', () => {
       assert.equal(
         lineFor({ action: 'select_option', option: 'Two', el: { tag: 'select', text: 'Dropdown' } }),
-        'await page.getByLabel("Dropdown").first().selectOption({ label: "Two" });',
+        'await page.getByLabel("Dropdown").locator("visible=true").first().selectOption({ label: "Two" });',
       );
       assert.equal(
         click({ tag: 'button', text: 'Go' }),

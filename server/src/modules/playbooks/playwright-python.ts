@@ -7,6 +7,7 @@ import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import {
   FIND_ATTEMPTS,
+  SETTLE_WAIT_MS,
   FIND_RETRY_MS,
   HEX_RADIX,
   LAST_SHORT_CODE_POINT,
@@ -131,6 +132,14 @@ const dialogHandler = (m: Module) =>
 /** Hands the number of the step that broke to whoever runs the module. */
 const EXCEPT = [`    except Exception as error:`, `        error.oya_step = step`, `        raise`];
 
+/** After the last step: wait, briefly and without failing, for what the page is still loading. */
+const SETTLE = [
+  `    try:`,
+  `        await page.wait_for_load_state("networkidle", timeout=${SETTLE_WAIT_MS})`,
+  `    except Exception:`,
+  `        pass`,
+];
+
 /**
  * The steps, each announced by its number. Whoever runs the module reads `error.oya_step`
  * to say which step broke and to hand the rest of the task to the agent from there. `start`
@@ -139,7 +148,7 @@ const EXCEPT = [`    except Exception as error:`, `        error.oya_step = step
 function numbered(steps: string[][]) {
   const body = steps.flatMap((lines, i) => [`step = ${i + 1}`, `if start <= ${i + 1}:`, ...indented(lines)]);
   const tried = (body.length ? body : ['pass']).map((line) => `        ${line}`);
-  return [`    step = 0`, `    try:`, ...tried, ...EXCEPT];
+  return [`    step = 0`, `    try:`, ...tried, ...EXCEPT, ...SETTLE];
 }
 
 /** Lines one level deeper. */
@@ -168,7 +177,8 @@ export const python: Dialect = {
   text,
   byTestId: (id) => `page.get_by_test_id(${py(id)})`,
   css: (selector) => `page.locator(${py(selector)})`,
-  byLabel: (parts, exact) => `page.get_by_label(${text(parts)}${exactly(exact)})`,
+  // Visible only, as for byName: a hidden twin with the same label comes first and is never the one meant.
+  byLabel: (parts, exact) => `page.get_by_label(${text(parts)}${exactly(exact)}).locator("visible=true")`,
   byText: (parts, exact) => `page.get_by_text(${text(parts)}${exactly(exact)})`,
   // Visible only: a page's hidden search button carries the same title as the grid's "Search", and comes first.
   byName: (parts) =>

@@ -53,6 +53,7 @@ FINDING THINGS
 - A site's plain search is often fuzzy and returns far too much. Narrow it with the site's advanced search, a category, or an exact phrase, and check that what came back really matches before you use it.
 - When the task says all, every, or asks for a count, go through every page of the list, not just the first: raise the page size, note the total the site reports, and make your answer add up to it.
 - Judge from the page, not from what you expect: check the value you are about to report is the one the page shows, in the row you think it is in.
+- Finish on the page that shows your answer. The replay repeats your steps, not your reasoning, and whoever reads its result sees only the page it ends on. When you worked the answer out across several pages or read it with run_script, make your last actions the filter, search or sort that puts the rows it rests on in view, and do not leave that page afterwards.
 
 FORMS
 - Fill each field the task gives you, in page order, all of one form's fields in a single turn. Never invent a value the task does not provide; leave optional fields empty.

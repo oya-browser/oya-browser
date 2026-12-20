@@ -204,8 +204,9 @@ async function setDate(driver: PageDriver, id: CommandId, view: PageView, { sele
 /** Types into a text field, then reports whether suggestions appeared. */
 async function typeAndReport(driver: PageDriver, id: CommandId, view: PageView, field: FieldText): Promise<void> {
   const { selector, text, handle } = field;
+  const before = await listsShown(driver, view);
   await typeIntoField(driver, view, selector, text);
-  const suggestions = await suggestionsVisible(driver, view);
+  const suggestions = (await suggestionsVisible(driver, view)) > before;
   const extra = { ...(handle ? { handle } : {}), ...shownIfChanged(await fieldValue(driver, view, selector), text) };
   driver.deps.sendResult(id, true, { typed: true, suggestions_visible: suggestions, ...extra });
 }
@@ -214,11 +215,18 @@ async function typeAndReport(driver: PageDriver, id: CommandId, view: PageView, 
 const shownIfChanged = (shown: unknown, text: string): Record<string, string> =>
   typeof shown === 'string' && shown !== text ? { shown } : {};
 
-/** Waits for autocomplete to appear, then reports whether a suggestion list is showing. */
-async function suggestionsVisible(driver: PageDriver, view: PageView): Promise<unknown> {
+/** How many suggestion-like lists the page shows now; none when it cannot be asked. */
+const listsShown = (driver: PageDriver, view: PageView): Promise<number> =>
+  driver.deps
+    .worldEval(view, s.DROPDOWN_JS)
+    .then(Number)
+    .catch(() => 0);
+
+/** Waits for autocomplete to appear, then counts the suggestion-like lists showing. */
+async function suggestionsVisible(driver: PageDriver, view: PageView): Promise<number> {
   await sleep(c.SUGGESTIONS_MS);
   await driver.deps.injectScripts(view);
-  return driver.deps.worldEval(view, s.DROPDOWN_JS).catch(() => false);
+  return listsShown(driver, view);
 }
 
 /** The handler for each server command that has one. */

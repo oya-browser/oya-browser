@@ -36,7 +36,7 @@ const analyze = (browserId) => sendCommand(browserId, 'analyze', { format: PAGE_
  */
 async function settledPage(browserId, expected) {
   let r = await analyze(browserId);
-  if (!expected) return r;
+  if (!expected) return loaded(browserId, r);
   // Counted from after the first read, as the one fixed wait was, so a slow first read still gets another look.
   const deadline = Date.now() + CLICK_RECHECK_MS;
   // The deadline counts the reads too, so a slow page is read fewer times, and never for longer than before.
@@ -44,13 +44,22 @@ async function settledPage(browserId, expected) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(CLICK_RECHECK_POLL_MS, deadline - Date.now())));
     r = await analyze(browserId);
   }
-  return r.ok && coverGrew(browserId, r.data) ? uncovered(browserId, r) : r;
+  return loaded(browserId, r);
 }
+
+/** The read as it stands, or a later one when the page was covered or only just arrived at: a select that navigates arrives too. */
+const loaded = (browserId, r) =>
+  r.ok && (coverGrew(browserId, r.data) || arrivedElsewhere(browserId, r.data)) ? uncovered(browserId, r) : r;
 
 /**
  * The page once what covered it has had time to go: a filter applied to a grid draws a loading mask first,
  * and the model, shown the page under it, read "no records" and went looking elsewhere. A cover that stays
  * (an open menu, a dialog) costs one quiet moment and a second read.
+ * A page just arrived at is waited for too: read at once it is its menu and no more, and the model then
+ * spent two calls on every page it opened, a wait_for and an analyze_page, to see the rest. The wait is for
+ * a quiet network, not the document alone: measured on an admin site, a page whose document had loaded was
+ * still missing its content, and the model went back to waiting and reading. It costs the page's own load
+ * time (about three seconds there), which the model was spending anyway, and saves the two calls.
  */
 async function uncovered(browserId, covered) {
   await replayPageReady(browserId, false, COVER_WAIT_MS);

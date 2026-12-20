@@ -91,7 +91,7 @@ describe('stableId', () => {
       'authWizardNextButton',
       'id_card_number',
       'header1',
-      'SIDEBAR',
+      'sidebar',
       'reviewGrid_filter_detail',
       'customerAccountNavigationLink2',
     ])
@@ -106,6 +106,10 @@ describe('stableId', () => {
       'reviewGrid_filter_created_at3B368ixpU2qYKczuX7brGbbivpY09rO9_from',
       'reviewGrid_filter_created_attBwcaYCEfsgXxOKVhLDBEGntNPlFyHS4_to',
       'IQV8XNN',
+      // Magento's grid filters again, on a load whose token had no digit; a hand-written id in seven
+      // capitals is taken for one, and is found by its name or words instead.
+      'RPYFHQM',
+      'SIDEBAR',
     ])
       assert.equal(stableId(id), false, id);
   });
@@ -158,6 +162,49 @@ describe('a link target across two visits', () => {
 
   it('drops the tracking tags that follow a shared link around', () => {
     assert.equal(stableTarget('/p?id=7&utm_source=x&gclid=y&trk=z'), stableTarget('/p?id=7'));
+  });
+});
+
+describe('a name that only repeats an invented id', () => {
+  const filter = (id: string) => ({
+    type: 'select',
+    tag: 'select',
+    text: `notice-${id}`,
+    domId: id,
+    name: 'status',
+    ariaLabel: `notice-${id}`,
+    path: `[id="${id}"]`,
+  });
+
+  it('is aimed by the name its form submits it under, not by the id or the label made from it', () => {
+    for (const id of ['RPYFHQM', 'TWMJF88'])
+      assert.deepEqual(
+        handlesOf(filter(id)).map((h) => h.kind),
+        ['name', 'path'],
+        id,
+      );
+  });
+
+  it('is the same control on the next load, when the id and the label made from it have changed', () => {
+    assert.equal(contradicts(filter('RPYFHQM'), filter('TWMJF88')), false);
+  });
+
+  it('keeps a name that is the invented-looking id itself: an order number, a word in capitals', () => {
+    assert.deepEqual(
+      handlesOf({ tag: 'a', domId: '1000234', text: '1000234' }).map((h) => h.kind),
+      ['text'],
+    );
+    const kinds = handlesOf({ tag: 'button', domId: 'CONFIRM', text: 'CONFIRM', ariaLabel: 'CONFIRM' }).map(
+      (h) => h.kind,
+    );
+    assert.deepEqual(kinds, ['ariaLabel', 'text']);
+  });
+
+  it('keeps a label that embeds an id a person wrote', () => {
+    const kinds = handlesOf({ tag: 'select', domId: 'status', ariaLabel: 'Filter by status', name: 's' }).map(
+      (h) => h.kind,
+    );
+    assert.deepEqual(kinds, ['domId', 'ariaLabel', 'name']);
   });
 });
 

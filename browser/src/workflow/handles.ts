@@ -29,11 +29,12 @@ export const GENERATED_ID =
   /^(mw[\w-]{1,4}|:r[0-9a-z]+:|_r_[0-9a-z]+_|a-(autoid|popover)-\d+|ember\d+|ext-gen\d+|id_[0-9a-z]{20,}|radix-[\w:-]+|headlessui-[\w-]+|mui-\d+|react-select-\d+|downshift-\d+|[a-f0-9]{8}-[a-f0-9]{4}-)|[0-9]{6,}|(?<![0-9a-z])(?=[0-9a-z]{32,})[a-z]*\d/i;
 
 /**
- * Magento's grid filters get a seven-character id made fresh on each load (`IQV8XNN`, `FTC42Y9`): capitals
- * and digits only, with at least one of each. Apart from GENERATED_ID because that one ignores case, and
- * in lower case this is every seven-letter word with a digit after it.
+ * Magento's grid filters get a seven-character id made fresh on each load (`IQV8XNN`, `RPYFHQM`): capitals
+ * and digits only, and not always a digit. Apart from GENERATED_ID because that one ignores case, and in
+ * lower case this is every seven-letter word. A hand-written id in seven capitals loses its id handle to
+ * this, and is found by its name or words instead.
  */
-const SHORT_TOKEN = /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{7}$/;
+export const SHORT_TOKEN = /^[A-Z0-9]{7}$/;
 
 /** Whether this id will still name the same element after a re-render. */
 export function stableId(domId: unknown): boolean {
@@ -140,6 +141,16 @@ const PLACEHOLDER_TARGET = /^\s*(#!?|javascript:.*)?\s*$/i;
 const sharedTarget = (el: ElementFacts): boolean =>
   Boolean(el.hrefRepeats) || PLACEHOLDER_TARGET.test(String(rawTargetOf(el) ?? ''));
 
+/**
+ * Whether a name is only the element's own invented id written out again. Such a name is new on every
+ * load, so aiming by it finds nothing, and comparing by it calls the same control a different one.
+ */
+const namedByOwnId = (el: ElementFacts, name: unknown): boolean => {
+  const [id, said] = [String(el.domId ?? ''), String(name ?? '')];
+  // A name that is exactly the id is the page's own word for the control (an order number, "CONFIRM"), so it stays.
+  return Boolean(id) && !stableId(id) && said !== id && said.includes(id);
+};
+
 /** One handle: how to read it off an element, and what else must agree for it to mean anything. */
 export interface Handle {
   /** Its name. */
@@ -170,7 +181,12 @@ export const HANDLES: readonly Handle[] = [
   { kind: 'href', of: (el) => (isLink(el) ? targetOf(el) : undefined), scope: 'tag', ambiguous: sharedTarget },
   // An id the page author wrote. One this render invented is not a handle at all.
   { kind: 'domId', of: (el) => (stableId(el.domId) ? el.domId : undefined) },
-  { kind: 'ariaLabel', of: (el) => (el.ariaLabel ? withoutLiveCount(el.ariaLabel) : undefined), scope: 'tag' },
+  // Not a label that only repeats the invented id (Magento's `notice-RPYFHQM`): it changes with the id.
+  {
+    kind: 'ariaLabel',
+    of: (el) => (el.ariaLabel && !namedByOwnId(el, el.ariaLabel) ? withoutLiveCount(el.ariaLabel) : undefined),
+    scope: 'tag',
+  },
   // The same name, inside the nearest container where it is the only one: what the
   // analyzer works out for a name the page repeats. "Delete" in the second row is
   // this, and it is the difference between the right row and the first one.
@@ -184,7 +200,13 @@ export const HANDLES: readonly Handle[] = [
   // when a container could be named, and position is what is left when none could.
   // It is still read for identity, though: a slot whose occupant has lost the name
   // that was recorded is the wrong occupant, repeating name or not.
-  { kind: 'text', of: (el) => el.text, scope: 'type', drifts: true, ambiguous: (el) => Boolean(el.repeats) },
+  {
+    kind: 'text',
+    of: (el) => (namedByOwnId(el, el.text) ? undefined : el.text),
+    scope: 'type',
+    drifts: true,
+    ambiguous: (el) => Boolean(el.repeats),
+  },
   { kind: 'name', of: (el) => el.name, scope: 'tag' },
   { kind: 'placeholder', of: (el) => el.placeholder, scope: 'tag' },
   // Where it sits: all that is left for an element with no name and no target.

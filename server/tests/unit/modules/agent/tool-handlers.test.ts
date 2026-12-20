@@ -187,6 +187,22 @@ describe('tool handlers', () => {
       assert.equal(pages.length, 0);
     });
 
+    it('lets a page it has just arrived at finish loading before reading it, so the model need not wait and read again', async () => {
+      const early = page('https://a.test/order/230', 'Loading');
+      const pages = [page('https://a.test/', 'Dashboard'), early, page('https://a.test/order/230', 'Items Ordered: 3')];
+      const asked = [];
+      answer = (action) => {
+        asked.push(action);
+        if (action === 'run_script') return { ok: true, data: { value: { met: true } } };
+        return action === 'analyze' ? pages.shift() : { ok: true, data: {} };
+      };
+      await run('analyze_page');
+      const said = await run('click', { element_id: 1 });
+      assert.deepEqual(asked, ['analyze', 'click', 'analyze', 'run_script', 'analyze']);
+      assert.match(said, /Items Ordered: 3/);
+      assert.doesNotMatch(said, /Loading/);
+    });
+
     it('answers with the words of a page it has just arrived at, so a total needs no second read', async () => {
       const said = await land('https://a.test/', 'https://a.test/reviews');
       assert.match(said, /Changed: the page moved to https:\/\/a\.test\/reviews/);
@@ -255,7 +271,7 @@ describe('tool handlers', () => {
     it('reports a tab it opened or a slow redraw as soon as it lands', async (t) => {
       const out = await clickWith(t, ['https://a.test/', 'https://a.test/', 'https://new.test/']);
       assert.match(out, /Changed: the page moved to https:\/\/new\.test\//);
-      assert.equal(reads, 3, 'stopped reading once the page moved');
+      assert.equal(reads, 4, 'stopped polling once the page moved, then read the page it landed on once it had loaded');
     });
 
     it('still looks again after a first read that took longer than CLICK_RECHECK_MS', async (t) => {
@@ -264,7 +280,7 @@ describe('tool handlers', () => {
       answer = (action) => {
         if (action !== 'analyze') return { ok: true, data: {} };
         if (pages.length === 2) t.mock.timers.tick(CLICK_RECHECK_MS + 100); // the slow first read after the click
-        return pages.shift();
+        return pages.shift() ?? page('https://new.test/');
       };
       await run('analyze_page');
       let done = false;

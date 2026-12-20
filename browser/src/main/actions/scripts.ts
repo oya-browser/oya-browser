@@ -178,14 +178,18 @@ const CARET_START_JS = `(() => {
 /** Fills CARET_START_JS for one call. */
 export const caretStartJs = (selector: string): string => fill(CARET_START_JS, JSON.stringify(selector));
 
-/** Whether an autocomplete or suggestion list is showing. */
+/**
+ * How many lists that could be autocomplete suggestions are showing. A count, taken before and after typing:
+ * a page with a menu that is always there (an admin's account menu) otherwise reads as suggestions after every key.
+ */
 export const DROPDOWN_JS = `(() => {
         const lists = document.querySelectorAll('[role="listbox"], [role="menu"], [role="list"], .pac-container, [class*="suggest"], [class*="autocomplete"], [class*="dropdown"], [id*="suggest"], [id*="autocomplete"], ul[class*="result"]');
+        let shown = 0;
         for (const l of lists) {
           const r = l.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) return true;
+          if (r.width > 0 && r.height > 0) shown += 1;
         }
-        return false;
+        return shown;
       })()`;
 
 /** The page's viewport size. */

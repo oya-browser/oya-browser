@@ -6,6 +6,17 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Ask makes fewer model calls on sites whose pages load slowly. After an action that lands on another page, the agent is shown that page once it has loaded, so it no longer waits and reads it a second time. On a fast site the answer to such an action takes about half a second longer.
+- Ask is told to finish on the page that shows its answer, so a saved playbook ends where the result can be read.
+
+### Fixed
+
+- A saved playbook no longer aims at an id the site invents on each load, such as Magento's seven-capital ids, or at a label that only repeats one. It uses the field's name instead. This also applies to playbooks already saved. An id a person wrote as seven capital letters or digits is passed over as well.
+- A playbook's Playwright code clicks the visible element when a hidden one carries the same label, and waits briefly at the end for the page to finish loading.
+- Typing into a field is no longer reported as showing autocomplete suggestions when the only list on the page was there before the typing.
+
 ## [1.0.396](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.396) · 2026-12-20
 
 ### Fixed

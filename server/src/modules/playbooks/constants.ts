@@ -58,6 +58,11 @@ export const REPLAY_PAUSE_MS = { min: 350, max: 1200 };
 export const REPLAY_SETTLE_MS = { min: 900, max: 2600 };
 /** How long generated Playwright waits for the page a recorded step loaded, before carrying on without it. */
 export const LEAVE_WAIT_MS = 10_000;
+/**
+ * How long generated Playwright waits, after its last step, for the page's own requests to finish. A grid
+ * that fills in after its page loads was read empty by whoever ran the playbook and looked at the page.
+ */
+export const SETTLE_WAIT_MS = 5_000;
 /** Navigation waits on slow sites. */
 export const NAVIGATE_TIMEOUT_MS = 90_000;
 /** A whole workflow run in the browser (10 minutes). */

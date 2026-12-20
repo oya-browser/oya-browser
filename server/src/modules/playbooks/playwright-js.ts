@@ -3,7 +3,7 @@
  * step table (playwright.ts) reads in JavaScript, and the module written around them.
  */
 import { FILTERS } from '../agent/chat.ts';
-import { FIND_ATTEMPTS, FIND_RETRY_MS } from './constants.ts';
+import { FIND_ATTEMPTS, FIND_RETRY_MS, SETTLE_WAIT_MS } from './constants.ts';
 import { oneLine } from './playwright-comment.ts';
 import type { Dialect, Module, Part } from './playwright.ts';
 
@@ -109,6 +109,12 @@ const dialogHandler = (m: Module) =>
 /** Hands the number of the step that broke to whoever runs the module. */
 const CATCH = [`  } catch (error) {`, `    error.oyaStep = step;`, `    throw error;`, `  }`];
 
+/** After the last step: wait, briefly and without failing, for what the page is still loading. */
+// One line with no try block: no page left (the run closed its last tab) or a page object without the
+// method (a test double) is passed over as well.
+// shortcut: networkidle fires once per document, so rows a last click fetches without navigating are not waited for; wait for the response when a replay is seen to read such a page early.
+const SETTLE = [`  await page?.waitForLoadState?.("networkidle", { timeout: ${SETTLE_WAIT_MS} })?.catch(() => {});`];
+
 /**
  * The steps, each announced by its number. Whoever runs the module reads `error.oyaStep`
  * to say which step broke and to hand the rest of the task to the agent from there. `from`
@@ -116,7 +122,7 @@ const CATCH = [`  } catch (error) {`, `    error.oyaStep = step;`, `    throw er
  */
 function numbered(steps: string[][]) {
   const body = steps.flatMap((lines, i) => [`step = ${i + 1};`, `if (from <= ${i + 1}) {`, ...indented(lines), `}`]);
-  return [`  let step = 0;`, `  try {`, ...body.map((line) => `    ${line}`), ...CATCH];
+  return [`  let step = 0;`, `  try {`, ...body.map((line) => `    ${line}`), ...CATCH, ...SETTLE];
 }
 
 /** Lines one level deeper. */
@@ -142,7 +148,9 @@ export const javascript: Dialect = {
   text,
   byTestId: (id) => `page.getByTestId(${s(id)})`,
   css: (selector) => `page.locator(${s(selector)})`,
-  byLabel: (parts, exact) => `page.getByLabel(${text(parts)}${exact ? ', { exact: true }' : ''})`,
+  // Visible only, as for byName: a hidden twin with the same label comes first and is never the one meant.
+  byLabel: (parts, exact) =>
+    `page.getByLabel(${text(parts)}${exact ? ', { exact: true }' : ''}).locator("visible=true")`,
   byText: (parts, exact) => `page.getByText(${text(parts)}${exact ? ', { exact: true }' : ''})`,
   // Visible only: a page's hidden search button carries the same title as the grid's "Search", and comes first.
   byName: (parts) =>

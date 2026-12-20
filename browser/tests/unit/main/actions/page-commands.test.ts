@@ -202,7 +202,9 @@ describe('page commands', () => {
 
   it('type selects the field, deletes, types and reports suggestions', async () => {
     const view = pageView();
-    const world = (expr) => (expr.includes('el.select()') ? 'select' : expr.includes('listbox') ? true : FOUND);
+    const lists = [0, 1]; // none before typing, one after
+    const world = (expr) =>
+      expr.includes('el.select()') ? 'select' : expr.includes('listbox') ? lists.shift() : FOUND;
     const ctx = await run(view, 'type', { selector: 'i', text: 'hi' }, { world });
     const keys = view.webContents.calls
       .filter((call) => call[0] === 'input' && ['keyDown', 'keyUp'].includes(call[1].type))
@@ -331,6 +333,12 @@ describe('page commands', () => {
       e.includes('el.isContentEditable ? el.innerText') ? 'ada' : e.includes('listbox') ? false : IN_IFRAME;
     const ctx = await run(pageView(), 'type', { selector: 'n', text: 'ada' }, { world });
     assert.deepEqual(results(ctx), [['c1', true, { typed: true, suggestions_visible: false }]]);
+  });
+
+  it('a menu that was showing before the typing is not reported as suggestions', async () => {
+    const world = (expr) => (expr.includes('el.select()') ? 'select' : expr.includes('listbox') ? 1 : FOUND);
+    const ctx = await run(pageView(), 'type', { selector: 'i', text: '10' }, { world });
+    assert.equal(results(ctx)[0][2].suggestions_visible, false);
   });
 
   it('a failed suggestions check reports none', async () => {

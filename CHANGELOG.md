@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- An agent that reads the console or the network before it has a tab of its own, or before the browser is ready, is no longer counted as an error with an unknown cause in our own failure reports. What the agent is told has not changed. Self-hosted reporting receivers need this version before desktops on it report, as `docs/PRODUCTION.md` describes.
+
 ## [1.0.398](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.398) · 2026-12-20
 
 ### Fixed

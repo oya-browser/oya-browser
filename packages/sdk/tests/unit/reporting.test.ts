@@ -72,6 +72,8 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
     ['list_tabs', ['browser_not_ready']],
     ['open_tab', ['browser_not_ready', 'address_rejected', 'tab_protection_failed']],
     ['switch_tab', ['tab_not_found', 'tab_access_refused']],
+    ['read_console', ['browser_not_ready', 'tab_unavailable']],
+    ['read_network', ['browser_not_ready', 'tab_unavailable']],
     ['browser_native_click', ['native_input_unavailable', 'partial_input']],
   ] as const) {
     for (const reason of reasons) {
@@ -89,6 +91,9 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
     { tool: 'screenshot', reason: 'empty_capture', screenshot: 'private' },
     { tool: 'screenshot', reason: 'capture_timeout', outcome: 'timeout' },
     { tool: 'switch_tab', reason: 'tab_unavailable' },
+    { tool: 'click', reason: 'tab_unavailable' },
+    { tool: 'list_tabs', reason: 'tab_unavailable' },
+    { tool: 'read_console', reason: 'tab_not_found' },
     { tool: 'list_tabs', reason: 'address_rejected' },
     { tool: 'list_tabs', reason: 'tab_protection_failed' },
     { tool: 'switch_tab', reason: 'browser_not_ready' },

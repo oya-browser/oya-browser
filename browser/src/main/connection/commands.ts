@@ -94,9 +94,14 @@ export interface LocalResult {
   data: unknown;
   /** Why it failed. */
   error: string | null;
-  /** Only a verified browsing, address, protection or ownership check can classify a tab failure. */
+  /** Only a verified browsing, address, protection, ownership or own-tab check can classify a tab failure. */
   tabReason?:
-    'browser_not_ready' | 'address_rejected' | 'tab_protection_failed' | 'tab_not_found' | 'tab_access_refused';
+    | 'browser_not_ready'
+    | 'tab_unavailable'
+    | 'address_rejected'
+    | 'tab_protection_failed'
+    | 'tab_not_found'
+    | 'tab_access_refused';
   /** Only a failed screenshot readiness check or native capture can supply this local classification. */
   captureReason?: 'browser_not_ready' | NativeCaptureError['reason'];
   /** Only a completed wait can supply this local classification. */
@@ -123,9 +128,12 @@ const captureFailure = (
   captureReason: NonNullable<LocalResult['captureReason']>,
 ): Failure | undefined => (action === 'screenshot' ? { captureReason } : undefined);
 
+/** The tab tools that can name the shell not browsing as their failure; a screenshot names it as a capture failure instead. */
+const READY_TAB_ACTIONS = new Set<unknown>(['list_tabs', 'open_tab', 'read_console', 'read_network']);
+
 /** Only tools with a readiness category report this check outside browsing mode. */
 function notReady(action: unknown): Failure | undefined {
-  if (action === 'list_tabs' || action === 'open_tab') return { tabReason: 'browser_not_ready' };
+  if (READY_TAB_ACTIONS.has(action)) return { tabReason: 'browser_not_ready' };
   return captureFailure(action, 'browser_not_ready');
 }
 

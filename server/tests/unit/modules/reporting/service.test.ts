@@ -202,7 +202,11 @@ test('activity checks suppression independently of daily counts and never accept
   const open = { ...list, tool: 'open_tab' };
   const address = { ...open, reason: 'address_rejected' };
   const protection = { ...open, reason: 'tab_protection_failed' };
-  const mixed = [event, capture, ...shots, tabs, click, invalid, oversized, list, open, address, protection];
+  const reads = ['read_console', 'read_network'].flatMap((tool) => [
+    { ...list, tool },
+    { ...list, tool, reason: 'tab_unavailable' },
+  ]);
+  const mixed = [event, capture, ...shots, tabs, click, invalid, oversized, list, open, address, protection, ...reads];
   await reporter.activity({ ...batch, events: mixed }, proof);
   for (const bad of [
     { ...batch, events: [event, { ...capture, tool: 'click' }] },
@@ -215,6 +219,9 @@ test('activity checks suppression independently of daily counts and never accept
     { ...batch, events: [event, { ...oversized, outcome: 'ok' }] },
     { ...batch, events: [event, { ...invalid, expression: 'private' }] },
     { ...batch, events: [event, { ...list, tool: tabs.tool }] },
+    { ...batch, events: [event, { ...reads[1], tool: click.tool }] },
+    { ...batch, events: [event, { ...reads[1], tool: list.tool }] },
+    { ...batch, events: [event, { ...address, tool: reads[0].tool }] },
     { ...batch, events: [event, { ...address, tool: list.tool }] },
     { ...batch, events: [event, { ...protection, tool: list.tool }] },
     { ...batch, events: [event, { ...open, outcome: 'refused' }] },

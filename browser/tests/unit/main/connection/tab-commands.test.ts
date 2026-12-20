@@ -85,14 +85,14 @@ for (const command of ['read_console', 'read_network']) {
   it(`${command} fails when the lane has no tab, and reads nothing`, () => {
     const { sent, runner: r } = runner(null);
     void TAB_COMMANDS[command](r, 'c1', {});
-    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB]);
+    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB, { tabReason: 'tab_unavailable' }]);
   });
 
   it(`${command} reads nothing for a lane that has not taken a tab yet, though the person's tab is shown`, () => {
     const shown = { webContents: { id: 1, isDestroyed: () => false } };
     const { sent, runner: r } = runner(shown, lane(shown, true, null));
     void TAB_COMMANDS[command](r, 'c1', {});
-    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB]);
+    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB, { tabReason: 'tab_unavailable' }]);
   });
 
   it(`${command}, on the local port, reads the shown tab when this lane opened it`, () => {
@@ -105,7 +105,7 @@ for (const command of ['read_console', 'read_network']) {
   it(`${command}, on the local port, reads nothing when the shown tab is the person's or another agent's`, () => {
     const { sent, runner: r } = runner(MINE, lane(MINE, false, null, []));
     void TAB_COMMANDS[command](r, 'c1', {});
-    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB]);
+    assert.deepEqual(sent[0], ['c1', false, null, NO_TAB, { tabReason: 'tab_unavailable' }]);
   });
 
   it(`${command} fails when the lane's tab is gone`, () => {

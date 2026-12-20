@@ -88,6 +88,25 @@ describe('CommandRunner', () => {
     assert.deepEqual(resultOf('remote'), [{ type: 'cmd_result', id: 'remote', ...failure }]);
   });
 
+  it('marks a read with no tab of its own, or outside browsing mode, locally only', async () => {
+    for (const action of ['read_console', 'read_network']) {
+      const noTab = { ok: false, data: null, error: 'No tab of your own to read. Open one with open_tab first.' };
+      assert.deepEqual(await ctx.commands.runLocal('local', 'lane', action), {
+        ...noTab,
+        tabReason: 'tab_unavailable',
+      });
+      await ctx.commands.handleCommand({ id: action, action });
+      assert.deepEqual(resultOf(action), [{ type: 'cmd_result', id: action, ...noTab }]);
+      ctx.shell.browsingMode = false;
+      const notReady = { ok: false, data: null, error: 'Browser not ready' };
+      assert.deepEqual(await ctx.commands.runLocal('local', 'lane', action), {
+        ...notReady,
+        tabReason: 'browser_not_ready',
+      });
+      ctx.shell.browsingMode = true;
+    }
+  });
+
   it('keeps the completed wait code on the local path only', async () => {
     ctx.tabs.createTab('https://a.test/');
     ctx.actions.runPageAction = async (id) => ctx.commands.sendResult(id, false, null, 'private', 'wait_expired');

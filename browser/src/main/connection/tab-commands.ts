@@ -219,13 +219,13 @@ export const TAB_COMMANDS: Record<string, TabHandler> = {
   },
   read_console: (runner, id, params) => {
     const page = ownPage(runner.deps);
-    if (page === undefined) return runner.sendResult(id, false, null, NO_TAB);
+    if (page === undefined) return runner.sendResult(id, false, null, NO_TAB, { tabReason: 'tab_unavailable' });
     const entries = runner.deps.observer?.readConsole({ ...params, webContentsId: page }) || [];
     runner.sendResult(id, true, { entries });
   },
   read_network: (runner, id, params) => {
     const page = ownPage(runner.deps);
-    if (page === undefined) return runner.sendResult(id, false, null, NO_TAB);
+    if (page === undefined) return runner.sendResult(id, false, null, NO_TAB, { tabReason: 'tab_unavailable' });
     const requests = runner.deps.observer?.readNetwork({ ...params, webContentsId: page }) || [];
     runner.sendResult(id, true, { requests });
   },

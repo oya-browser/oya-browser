@@ -94,9 +94,13 @@ function validReason({ reason, outcome, tool }: McpActivity) {
   return outcome === 'error' && validFailure(tool, reason);
 }
 
+/** A console or network read fails for a nameable cause only when its lane has no tab or the shell is not browsing. */
+const readsTab = (tool?: string) => tool === 'read_console' || tool === 'read_network';
+
 /** Use the same tab checks when classifying on the device and validating a batch. */
 export function validTabFailure(tool?: string, reason?: ToolReason) {
-  if (reason === 'browser_not_ready') return tool === 'list_tabs' || tool === 'open_tab';
+  if (reason === 'browser_not_ready') return tool === 'list_tabs' || tool === 'open_tab' || readsTab(tool);
+  if (reason === 'tab_unavailable') return readsTab(tool);
   if (reason === 'address_rejected' || reason === 'tab_protection_failed') return tool === 'open_tab';
   return tool === 'switch_tab' && (reason === 'tab_not_found' || reason === 'tab_access_refused');
 }

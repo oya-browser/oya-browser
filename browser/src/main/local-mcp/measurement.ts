@@ -48,7 +48,7 @@ function failureReason(tool: string, reply: Reply | null, reason?: LocalReason) 
   if (tool === 'wait_for' && (reason === 'invalid_input' || reason === 'wait_expired')) return reason;
   if (reply?.result && Object.hasOwn(reply.result, 'structuredContent'))
     return tool === 'browser_eval' ? evalFailureReason(reply.result.structuredContent) : 'browser_error';
-  return 'unknown';
+  return reason && validTabFailure(tool, reason) ? reason : 'unknown';
 }
 
 /** Reduce the protocol response to a single category, including refusals before dispatch. */

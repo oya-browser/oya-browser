@@ -17,6 +17,8 @@ for (const [name, reason] of [
   ['list_tabs', 'browser_not_ready'],
   ['open_tab', 'tab_protection_failed'],
   ['switch_tab', 'tab_not_found'],
+  ['read_console', 'tab_unavailable'],
+  ['read_network', 'browser_not_ready'],
   ['browser_native_click', undefined],
   ['browser_eval', undefined],
 ] as const) {

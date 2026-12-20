@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.395](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.395) · 2026-12-20
+
 ### Added
 
 - Orca can connect to the Oya Browser desktop app. Install the Oya Browser plugin in Orca, approve the request in Oya's own window, and Orca's agents work in their own tab of the browser on your computer.

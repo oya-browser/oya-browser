@@ -70,8 +70,8 @@ import { CHATGPT_CALLBACK_PATH } from './modules/config/constants.ts';
 import { validateApiKey, authReady, warnIfNoAdmins } from './modules/auth/service.ts';
 import { registry } from './modules/browsers/registry.ts';
 import { pool } from './modules/gateway/routing.ts';
-import { PUBLIC_DIR, DOWNLOADS_DIR } from './platform/paths.ts';
-import { downloadRoutes } from './modules/downloads/index.ts';
+import { PUBLIC_DIR } from './platform/paths.ts';
+import { downloadFiles, downloadRoutes } from './modules/downloads/index.ts';
 import { Status } from './platform/http-status.ts';
 import { oneLine } from './platform/errors.ts';
 import { addressCap, capRequests } from './app/request-cap.ts';
@@ -215,7 +215,7 @@ app.get(['/health', '/metrics'], apiRouter);
 // Send it to the landing page's per-platform download buttons instead.
 app.get(['/downloads', '/downloads/'], (req, res) => res.redirect(Status.FOUND, '/#download'));
 // Counted on the way out (installers, update checks, updates), then served as plain files.
-app.use('/downloads', trackDownloads, express.static(DOWNLOADS_DIR));
+app.use('/downloads', trackDownloads, downloadFiles());
 // Version-free addresses agents install from; each redirects to the newest file above.
 app.use('/download', downloadRoutes());
 

@@ -365,6 +365,30 @@ describe('the answer page list', () => {
 });
 
 describe('search wording', () => {
+  afterEach(cleanup);
+
+  it('names the BAA and both covered editions in the automation listing', () => {
+    expect(automationMetadata.title).toContain('HIPAA-compliant browser automation with a BAA');
+    expect(automationMetadata.description).toContain('Oya Cloud and the enterprise edition');
+  });
+
+  it('keeps the number of payer tools in the search title consistent with the comparison', () => {
+    const vendors = BEST_PORTAL.sections.find((section) => section.table)!.table!.columns.slice(1);
+    expect(bestPortalMetadata.title).toBe(`${vendors.length} payer portal automation tools compared`);
+    expect(bestPortalMetadata.description).toContain('prior authorization and eligibility checks');
+  });
+
+  it.each([
+    ['Save a playbook', AiBrowser, '/docs/playbooks', 'last month’s invoice'],
+    ['Verify eligibility', PayerPortalAutomation, '/eligibility-verification-automation', 'member ID'],
+    ['Check claim status', PayerPortalAutomation, '/claim-status-automation', 'staff member'],
+  ] as const)('links from the example to “%s”', (label, Page, path, example) => {
+    render(<Page />);
+    const link = screen.getByRole('link', { name: label });
+    expect(link.getAttribute('href')).toBe(path);
+    expect(link.closest('section')?.textContent).toContain(example);
+  });
+
   it('names the payor spelling in both payer portal leads, since buyers search for "payor portal"', () => {
     for (const { lead } of [PAYER_PORTALS, BEST_PORTAL]) expect(lead).toContain('payer (payor) portal');
   });
@@ -461,6 +485,9 @@ describe('the canonical description', () => {
 
 /** The phrase each page is searched by; its visible heading has to say it, not only its title. */
 const SEARCH_PHRASES = [
+  { content: AI_BROWSER, phrase: 'ai browser' },
+  { content: HIPAA_AUTOMATION, phrase: 'hipaa-compliant browser automation' },
+  { content: BEST_PORTAL, phrase: 'payer portal automation tools' },
   { content: HEALTHCARE_BROWSER, phrase: 'browser for healthcare' },
   { content: PAYER_PORTALS, phrase: 'payer portal automation' },
   { content: PRIOR_AUTH, phrase: 'prior authorization automation' },

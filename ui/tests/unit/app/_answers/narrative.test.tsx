@@ -27,8 +27,9 @@ it('preserves the established metadata values across all 29 routes', () => {
   // 2026-11-23 for /vs/amazon-nova-act, with the 28 earlier routes verified unchanged. Recaptured on
   // 2026-12-09 for search wording: the roster title and "payor" in the two payer portal leads.
   // Recaptured again on 2026-12-09: /best-ai-browser compares eight browsers, not six.
+  // On 2026-12-19 only HIPAA automation and the payer tool comparison changed title and lead.
   expect(createHash('sha256').update(JSON.stringify(metadata)).digest('hex')).toBe(
-    'ca224ffcc70c037372beb02ac0dd6d7888527eb7a80e081e8ff51ce3a16c8b0f',
+    '2cb86b90c037bc00061beb0b4ad20606ee7da332c1718205be2a8056df610a09',
   );
 });
 

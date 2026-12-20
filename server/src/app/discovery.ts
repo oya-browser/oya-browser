@@ -11,6 +11,9 @@ import { DISCOVERY_CACHE_CONTROL, DISCOVERY_MAX_AGE_SECONDS } from './constants.
 /** Paths that all serve the single curated llms.txt index. */
 export const LLMS_PATHS = ['/llms.txt', '/llm.txt', '/docs.txt', '/.well-known/llms.txt'];
 
+/** Only the two hosted sites share a canonical index. Self-hosted installations keep their own identity. */
+const HOSTED_SITE = /^(?:enterprise\.)?oyabrowser\.com(?::\d+)?$/i;
+
 /** Static maxAge in milliseconds for /.well-known files. */
 const WELL_KNOWN_MAX_AGE_MS = DISCOVERY_MAX_AGE_SECONDS * MS_PER_SECOND;
 
@@ -40,7 +43,10 @@ export function discoveryRouter(publicDir: string): express.Router {
   const router = express.Router();
   mountWellKnown(router, publicDir);
   /** Serves the curated llms.txt index under all standard crawler aliases. */
-  router.get(LLMS_PATHS, (_req, res) => sendDiscovery(res, publicDir, 'llms.txt', 'text/plain'));
+  router.get(LLMS_PATHS, (req, res) => {
+    if (HOSTED_SITE.test(req.headers.host ?? '')) res.set('Link', '<https://oyabrowser.com/llms.txt>; rel="canonical"');
+    sendDiscovery(res, publicDir, 'llms.txt', 'text/plain');
+  });
   /** Serves the OpenAPI 3.0 specification. */
   router.get('/openapi.json', (_req, res) => sendDiscovery(res, publicDir, 'openapi.json', 'application/json'));
   return router;

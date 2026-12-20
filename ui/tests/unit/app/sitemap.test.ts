@@ -7,8 +7,24 @@ import sitemap from '@/app/sitemap';
 import { SITE_URL } from '@/lib/site';
 import { DOC_TOPICS } from '@/app/docs/_docs/pages';
 import { ANSWER_PAGES } from '@/app/_answers/content';
+import { metadata as api } from '@/app/docs/api/page';
+import { metadata as cli } from '@/app/docs/cli/page';
+import { metadata as sdk } from '@/app/docs/sdk/page';
+import { metadata as privacy } from '@/app/privacy/page';
+import { metadata as anchor } from '@/app/vs/anchor/page';
 
 describe('sitemap', () => {
+  it.each([
+    ['/docs/api', api],
+    ['/docs/cli', cli],
+    ['/docs/sdk', sdk],
+    ['/privacy', privacy],
+    ['/vs/anchor', anchor],
+  ] as const)('lists %s under its own canonical URL on the primary site', (path, metadata) => {
+    expect(metadata.alternates?.canonical).toBe(path);
+    expect(sitemap().map(({ url }) => url)).toContain(SITE_URL + path);
+  });
+
   it('lists canonical HTML routes including /pricing and omits non-canonical or thin files', () => {
     const urls = sitemap().map((entry) => entry.url);
     expect(urls).toContain(`${SITE_URL}/`);

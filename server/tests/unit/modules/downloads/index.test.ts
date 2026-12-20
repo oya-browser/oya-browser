@@ -10,9 +10,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { downloadRoutes, latestInstaller } from '../../../../src/modules/downloads/index.ts';
+import { downloadFiles, downloadRoutes, latestInstaller } from '../../../../src/modules/downloads/index.ts';
+import { Status } from '../../../../src/platform/http-status.ts';
 
 const dirs: string[] = [];
+const linux = 'Oya.Browser-1.0.145-x64.AppImage';
 
 /** A scratch downloads folder holding empty files with these names. */
 function folder(...names: string[]) {
@@ -22,29 +24,85 @@ function folder(...names: string[]) {
   return dir;
 }
 
-/** GETs /download/<platform> from a throwaway app over `dir`; answers the status and Location. */
-async function get(dir: string, platform: string) {
-  const server = express().use('/download', downloadRoutes(dir)).listen(0);
+/** Exercise the public addresses without following redirects to the real website. */
+async function request(dir: string, path: string, method = 'GET') {
+  const server = express().use('/download', downloadRoutes(dir)).use('/downloads', downloadFiles(dir)).listen(0);
   try {
     const port = (server.address() as any).port;
-    const res = await fetch(`http://127.0.0.1:${port}/download/${platform}`, { redirect: 'manual' });
-    return { status: res.status, location: res.headers.get('location') };
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, redirect: 'manual' });
+    return {
+      status: res.status,
+      location: res.headers.get('location'),
+      type: res.headers.get('content-type'),
+      body: await res.text(),
+    };
   } finally {
     server.close();
   }
 }
 
+/** Platform clients follow only the response status and installer address. */
+async function get(dir: string, platform: string) {
+  const { status, location } = await request(dir, `/download/${platform}`);
+  return { status, location };
+}
+
 describe('stable download addresses', () => {
   afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
+  it('sends both bare download paths and link checks to the platform chooser', async () => {
+    const dir = folder();
+    for (const path of ['/download', '/download/', '/download?ref=blog']) {
+      for (const method of ['GET', 'HEAD']) {
+        const res = await request(dir, path, method);
+        assert.equal(res.status, Status.PERMANENT_REDIRECT);
+        assert.equal(res.location, '/#download');
+      }
+    }
+  });
+
+  it('marks a retired Linux installer gone without sending HTML or another installer', async () => {
+    const dir = folder();
+    const res = await request(dir, `/downloads/${linux}`);
+    assert.equal(res.status, Status.GONE);
+    assert.equal(res.location, null);
+    assert.match(res.type ?? '', /^text\/plain/);
+    assert.ok(res.body.includes('https://oyabrowser.com/#download'));
+    assert.equal((await request(dir, `/downloads/${linux}`, 'HEAD')).status, Status.GONE);
+  });
+
+  it('serves retained files and updater feeds before applying the retirement rule', async () => {
+    const dir = folder(linux, 'latest.yml', 'latest-mac.yml');
+    for (const file of [linux, 'latest.yml', 'latest-mac.yml']) {
+      writeFileSync(join(dir, file), 'original bytes');
+      const res = await request(dir, `/downloads/${file}`);
+      assert.equal(res.status, Status.OK);
+      assert.equal(res.body, 'original bytes');
+    }
+  });
+
+  it('leaves unrelated missing files to the normal 404 handler', async () => {
+    const dir = folder();
+    for (const file of ['other.AppImage', 'Oya.Browser-1.0.145-x64.exe', 'latest.yml', `archive/${linux}`])
+      assert.equal((await request(dir, `/downloads/${file}`)).status, Status.NOT_FOUND);
+  });
+
   it('redirects each platform to its newest installer under /downloads', async () => {
-    const dir = folder('Oya.Browser-1.0.222-universal.dmg', 'Oya.Browser-1.0.223-universal.dmg', 'Oya.Browser-1.0.223-x64.exe');
+    const dir = folder(
+      'Oya.Browser-1.0.222-universal.dmg',
+      'Oya.Browser-1.0.223-universal.dmg',
+      'Oya.Browser-1.0.223-x64.exe',
+    );
     assert.deepEqual(await get(dir, 'mac'), { status: 302, location: '/downloads/Oya.Browser-1.0.223-universal.dmg' });
     assert.deepEqual(await get(dir, 'windows'), { status: 302, location: '/downloads/Oya.Browser-1.0.223-x64.exe' });
   });
 
   it('compares versions as numbers, not as text', async () => {
-    const dir = folder('Oya.Browser-1.0.9-universal.dmg', 'Oya.Browser-1.0.223-universal.dmg', 'Oya.Browser-1.0.30-universal.dmg');
+    const dir = folder(
+      'Oya.Browser-1.0.9-universal.dmg',
+      'Oya.Browser-1.0.223-universal.dmg',
+      'Oya.Browser-1.0.30-universal.dmg',
+    );
     assert.equal(await latestInstaller(dir, 'mac'), 'Oya.Browser-1.0.223-universal.dmg');
   });
 

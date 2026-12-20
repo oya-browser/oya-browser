@@ -6,7 +6,7 @@
  * folder, as the release workflow does; dev deploys ship no update manifests.
  */
 import { readdir } from 'node:fs/promises';
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import { notFound, sendError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { DOWNLOADS_DIR } from '../../platform/paths.ts';
@@ -15,6 +15,8 @@ import { DOWNLOADS_DIR } from '../../platform/paths.ts';
 const SUFFIX: Record<string, string> = { mac: '-universal.dmg', windows: '-x64.exe' };
 /** A release file's version, as electron-builder names it. */
 const VERSION = /^Oya\.Browser-(\d+)\.(\d+)\.(\d+)-/;
+/** Only the discontinued Linux desktop installer has no replacement download. */
+const RETIRED_APPIMAGE = /^\/Oya\.Browser-\d+\.\d+\.\d+-x64\.AppImage$/;
 
 /** The version triple in a release file's name, or null for any other file. */
 const versionOf = (name: string) => VERSION.exec(name)?.slice(1).map(Number) ?? null;
@@ -32,7 +34,10 @@ const filesIn = (dir: string) => readdir(dir).catch(() => [] as string[]);
 export async function latestInstaller(dir: string, platform: string): Promise<string | null> {
   if (!Object.hasOwn(SUFFIX, platform)) return null;
   const installers = (await filesIn(dir)).filter((name) => name.endsWith(SUFFIX[platform]) && versionOf(name));
-  return installers.reduce<string | null>((best, name) => (!best || newer(versionOf(name), versionOf(best)) ? name : best), null);
+  return installers.reduce<string | null>(
+    (best, name) => (!best || newer(versionOf(name), versionOf(best)) ? name : best),
+    null,
+  );
 }
 
 /** Redirects a request for a platform to its newest installer in `dir`, or answers 404. */
@@ -44,5 +49,19 @@ const redirectToLatest = (dir: string) => async (req: Request, res: Response) =>
 
 /** The /download routes, reading installers from `dir` (the server's downloads folder unless a test passes its own). */
 export function downloadRoutes(dir = DOWNLOADS_DIR) {
-  return Router({ caseSensitive: true }).get('/:platform', redirectToLatest(dir));
+  return Router({ caseSensitive: true })
+    .get('/', (_req, res) => res.redirect(Status.PERMANENT_REDIRECT, '/#download'))
+    .get('/:platform', redirectToLatest(dir));
+}
+
+/** Serve any retained binaries first. Never redirect a missing Linux installer to HTML or a different platform. */
+export function downloadFiles(dir = DOWNLOADS_DIR) {
+  return Router({ caseSensitive: true })
+    .use(express.static(dir))
+    .get(RETIRED_APPIMAGE, (_req, res) => {
+      res
+        .status(Status.GONE)
+        .type('text')
+        .send('This Linux installer is retired. Get Oya for macOS or Windows at https://oyabrowser.com/#download');
+    });
 }

@@ -48,6 +48,15 @@ export function AnswerSection({
             {section.items && <SectionItems section={section} />}
           </>
         )}
+        {section.links?.length ? (
+          <div className={styles.taskLinks}>
+            {section.links.map(({ label, href }) => (
+              <a key={href} href={href}>
+                {label}
+              </a>
+            ))}
+          </div>
+        ) : null}
         {children}
       </div>
     </section>

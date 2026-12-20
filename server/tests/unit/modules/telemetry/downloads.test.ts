@@ -10,6 +10,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { trackDownloads } from '../../../../src/modules/telemetry/downloads.ts';
 import { track } from '../../../../src/modules/telemetry/service.ts';
+import { Status } from '../../../../src/platform/http-status.ts';
 import { FakeResponse, fakeRequest } from '../../support/browsers.ts';
 
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140 Safari/537.36';
@@ -72,6 +73,7 @@ describe('trackDownloads', () => {
   });
 
   it('counts nothing for a missing file, a later range of a resumed download, or a HEAD', () => {
+    assert.deepEqual(served('/Oya.Browser-1.0.145-x64.AppImage', { status: Status.GONE }), []);
     assert.deepEqual(served('/Oya.Browser-1.0.115-universal.dmg', { status: 404 }), []);
     assert.deepEqual(
       served('/Oya.Browser-1.0.115-universal.dmg', { status: 206, headers: { range: 'bytes=5000-' } }),

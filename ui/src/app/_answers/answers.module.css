@@ -298,6 +298,22 @@
   font-size: 16px;
   line-height: 1.75;
 }
+.taskLinks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin-top: 12px;
+}
+.taskLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .items {
   display: grid;
   gap: 12px;

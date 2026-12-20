@@ -6,7 +6,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { discoveryRouter } from '../../../src/app/discovery.ts';
@@ -41,7 +41,39 @@ after(async () => {
   await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
 });
 
+/** Test the real Host header over loopback even when the proxy supplies a different hostname. */
+function canonical(host: string, path: string, method = 'GET') {
+  const headers = { host, 'x-forwarded-host': 'oyabrowser.com' };
+  return new Promise<string | undefined>((resolveLink, reject) => {
+    const req = request(baseUrl + path, { method, headers }, (res) => {
+      res.resume();
+      if (res.statusCode !== Status.OK) return reject(new Error(`${path} returned ${res.statusCode}`));
+      resolveLink(res.headers.link);
+    });
+    req.on('error', reject).end();
+  });
+}
+
 describe('discoveryRouter', () => {
+  it('identifies the same canonical document on the hosted sites without redirecting agents', async () => {
+    for (const host of ['oyabrowser.com', 'Enterprise.OyaBrowser.com:443']) {
+      for (const path of ['/llms.txt', '/llm.txt', '/docs.txt', '/.well-known/llms.txt']) {
+        for (const method of ['GET', 'HEAD'])
+          assert.equal(await canonical(host, path, method), '<https://oyabrowser.com/llms.txt>; rel="canonical"');
+      }
+    }
+  });
+
+  it('leaves self-hosted aliases alone even when the forwarded hostname names Oya', async () => {
+    for (const host of ['local.example', 'oyabrowser.com.example', 'dev.oyabrowser.com'])
+      assert.equal(await canonical(host, '/.well-known/llms.txt'), undefined);
+  });
+
+  it('keeps unrelated hosted discovery files and OAuth responses independent', async () => {
+    for (const path of ['/openapi.json', '/.well-known/agent.json', '/.well-known/oauth-authorization-server'])
+      assert.equal(await canonical('oyabrowser.com', path), undefined);
+  });
+
   it('serves identical concise llms.txt <= 10 KB across all aliases with public caching', async () => {
     const bodies: string[] = [];
     for (const path of ['/llms.txt', '/llm.txt', '/docs.txt', '/.well-known/llms.txt']) {

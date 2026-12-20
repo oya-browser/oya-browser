@@ -112,6 +112,8 @@ export interface AnswerSection {
   body: string;
   /** Points listed under the paragraph, when there are any. */
   items?: string[];
+  /** Related instructions readers can follow from this particular task. */
+  links?: Pick<StoryAction, 'label' | 'href'>[];
   /** A comparison under the paragraph; a page with one must list its sources. */
   table?: AnswerTable;
   /** Optional side-by-side decision summary rendered directly under the comparison table. */
@@ -476,13 +478,21 @@ export const AI_BROWSER: AnswerPageContent = {
   title: 'What is an AI browser?',
   lead: 'An AI browser is a web browser with an AI agent that can open pages, fill forms and finish tasks in a tab while you watch. Oya Browser is a free AI browser for macOS and Windows: type a task in the Ask panel or connect Claude Code, Codex or Cursor, and take the tab back at any time.',
   hero: {
-    headline: 'Give your next browser chore to an agent.',
+    headline: 'What can an AI browser do for you?',
     paragraphs: [
-      'When a web task interrupts your work, ask Oya to handle it in a separate tab. Watch what happens, take over when needed, and keep successful steps for next time. The desktop app is free on macOS and Windows.',
+      'Ask Oya to find an invoice, compare prices or fill out a form. Watch the agent work in its own tab and take over whenever you need to. The desktop app is free on macOS and Windows.',
     ],
     action: DOWNLOAD_ACTION,
   },
-  sections: [DESKTOP_START, ...DESKTOP_CHAPTERS],
+  sections: [
+    {
+      ...DESKTOP_START,
+      heading: 'Find last month’s invoice.',
+      body: 'Open the Ask panel and type “Find last month’s invoice in my billing portal and tell me the total.” If the portal asks you to sign in, take over the tab. Hand it back to Oya to finish the lookup. Save the steps to use again next month.',
+      links: [{ label: 'Save a playbook', href: '/docs/playbooks' }],
+    },
+    ...DESKTOP_CHAPTERS,
+  ],
   faq: [
     {
       q: 'What is the best AI browser?',
@@ -657,12 +667,12 @@ export const REGULATED_INDUSTRIES: AnswerPageContent = {
 export const HIPAA_AUTOMATION: AnswerPageContent = {
   path: '/hipaa-browser-automation',
   label: 'HIPAA automation',
-  title: 'What is HIPAA-compliant browser automation?',
-  lead: 'HIPAA-compliant browser automation is software, often an AI browser agent, that works on web pages showing PHI under a signed BAA, with access control and an audit trail of every action. Oya runs HIPAA-compliant browser automation on Oya Cloud and the enterprise edition: we sign BAAs, and every agent and person action lands on a tamper-evident audit trail.',
+  title: 'HIPAA-compliant browser automation with a BAA',
+  lead: 'Review access controls, audit trails and human oversight for workflows involving PHI. Oya signs BAAs for Oya Cloud and the enterprise edition.',
   hero: {
-    headline: 'Plan the controls before automating work involving PHI.',
+    headline: 'Plan for HIPAA-compliant browser automation.',
     paragraphs: [
-      'If a browser task touches protected health information (PHI), its deployment matters. Oya’s HIPAA offering covers Oya Cloud and the enterprise edition, with a Business Associate Agreement (BAA) and defined operating boundaries.',
+      'Before a workflow touches protected health information (PHI), decide who can run it, when staff should step in and how to audit each action. Oya signs a Business Associate Agreement (BAA) for Oya Cloud and the enterprise edition.',
     ],
     action: BAA_ACTION,
   },
@@ -756,16 +766,20 @@ export const PAYER_PORTALS: AnswerPageContent = {
   title: 'Payer portal automation for portals with no API',
   lead: 'Payer portal automation does the work revenue-cycle staff do by hand on payer (payor) portals that have no API: prior authorizations, eligibility checks, claim status, denials and appeals. With Oya, an AI agent does the task once on the portal, signed in as your staff, and Oya saves it as a playbook that runs the next ones with no model. On Oya Cloud and the enterprise edition this runs under a BAA.',
   hero: {
-    headline: 'Build payer portal automation from work your team repeats.',
+    headline: 'Payer portal automation for revenue-cycle teams.',
     paragraphs: [
-      'For revenue-cycle teams, authorizations, eligibility checks and claim lookups often repeat the same browser steps. Start with one task and build a workflow your team can inspect.',
+      'Check coverage before a visit or look up a claim after billing, even when the payer portal has no API. Show Oya the steps once, then repeat them with new inputs.',
     ],
     action: DEMO_ACTION,
   },
   sections: [
     {
-      heading: 'Start with a task your staff can show.',
-      body: 'Choose one authorization, eligibility check or claim lookup your staff already performs. Identify its steps and inputs, then watch an agent attempt it.',
+      heading: 'Verify eligibility before a visit.',
+      body: 'Search the payer portal with the member ID and date of service. Read the coverage and copay the portal shows. If the search returns several matches or no clear answer, pause for a staff member to review it.',
+      links: [
+        { label: 'Verify eligibility', href: '/eligibility-verification-automation' },
+        { label: 'Check claim status', href: '/claim-status-automation' },
+      ],
       layout: 'flow',
     },
     ...PAYER_PORTAL_CHAPTERS,
@@ -1167,12 +1181,12 @@ export const BEST_INFRA: AnswerPageContent = {
 export const BEST_PORTAL: AnswerPageContent = {
   path: '/best-payer-portal-automation',
   label: 'Best portal automation',
-  title: 'Best payer portal automation in 2026, compared',
-  lead: 'For revenue-cycle teams that want payer (payor) portal work automated without handing it to a black box, Oya Browser is the one to pick in 2026. Of the five compared below, it is the only one whose own pages state a BAA, an edition in your own infrastructure, and replay of each task with no model as Playwright code you keep. On Oya Cloud and the enterprise edition it runs under a BAA.',
+  title: '5 payer portal automation tools compared',
+  lead: 'Compare five payer (payor) portal automation tools for prior authorization and eligibility checks. See what each vendor says about BAAs, hosting and replay.',
   hero: {
-    headline: 'Choose automation for the portal work your team repeats.',
+    headline: 'Compare five payer portal automation tools.',
     paragraphs: [
-      'For revenue-cycle teams, start with a representative task. Compare how vendors approach reusable workflows, deployment and regulated data before choosing how to automate it.',
+      'Compare Oya, Skyvern, CloudCruise, QuickIntell and Champ AI for the same eligibility check or prior authorization. See where each tool runs, how it repeats the work and what the vendor says about a Business Associate Agreement (BAA).',
     ],
     action: DEMO_ACTION,
   },

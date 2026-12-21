@@ -8,6 +8,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ### Fixed
 
+- A crash in a web page's own process no longer sends its crash dump with the desktop app's error reports. Those processes hold pages, cookies and what was typed; one the reporter could not name was let through. Only the app's main process and its own window may report a native crash now, and a stuck page you recover with Reload is counted without any of the page attached.
+
+- Cloud browsers start faster when sessions arrive back to back. Oya's cloud now keeps three browsers ready instead of one, so a second session no longer waits two or three seconds for a replacement to boot.
+
 - Made Keel usage visible in Admin even when only legacy installations reported activity. Kept desktop opt-in totals separate and put the daily reports first.
 
 - An agent that reads the console or the network before it has a tab of its own, or before the browser is ready, is no longer counted as an error with an unknown cause in our own failure reports. What the agent is told has not changed. Self-hosted reporting receivers need this version before desktops on it report, as `docs/PRODUCTION.md` describes.

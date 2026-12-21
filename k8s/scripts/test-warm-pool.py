@@ -137,7 +137,7 @@ def check_rotation(env):
     assert runtime["data"]["OYA_K8S_WORKER_ROUTE_SECRET"] == route["metadata"]["name"]
     assert "OYA_WORKER_SERVICE_IP" not in runtime["data"]
     assert invoke(env, "private", True)[0]["metadata"]["name"] != route["metadata"]["name"]
-    for mode, provider, size in [("activate", "k8s", "1"), ("drain", "daytona", "0")]:
+    for mode, provider, size in [("activate", "k8s", "3"), ("drain", "daytona", "0")]:
         [secret] = invoke(env, mode, True)
         assert secret["data"] == dict(OYA_CLOUD_RUNTIME=provider, OYA_K8S_WARM_POOL_SIZE=size,
                                       OYA_K8S_NAMESPACE=NAMESPACE, OYA_CLOUD_IMAGE=env["OYA_CLOUD_IMAGE"],

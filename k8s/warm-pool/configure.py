@@ -10,7 +10,7 @@ import sys
 
 APP = "oya-browser"
 WORKERS = "oya-browsers"
-MODES = {"activate": ("k8s", "1"), "private": ("k8s", "1"), "drain": ("daytona", "0")}
+MODES = {"activate": ("k8s", "3"), "private": ("k8s", "3"), "drain": ("daytona", "0")}
 SERVICE_RANGE = ipaddress.ip_network("34.118.224.0/20")
 
 

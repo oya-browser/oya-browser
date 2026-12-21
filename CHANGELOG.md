@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.399](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.399) · 2026-12-21
+
 ### Fixed
 
 - A crash in a web page's own process no longer sends its crash dump with the desktop app's error reports. Those processes hold pages, cookies and what was typed; one the reporter could not name was let through. Only the app's main process and its own window may report a native crash now, and a stuck page you recover with Reload is counted without any of the page attached.

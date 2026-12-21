@@ -67,7 +67,7 @@ it('keeps a path readable but not whose it is: the home folder becomes ~', () =>
 });
 
 it("sends no native crash of a page, the network or the GPU: their memory is the person's browsing", () => {
-  for (const process of ['renderer', 'utility', 'Network Service', 'gpu'])
+  for (const process of ['renderer', 'utility', 'Network Service', 'gpu', 'unknown', 'Zygote', undefined])
     assert.equal(
       scrub({ type: undefined, platform: 'native', tags: { 'event.process': process } } as any),
       null,

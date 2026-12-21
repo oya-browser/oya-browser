@@ -79,19 +79,36 @@ const PRIVACY: SentryOptions = {
 /** A fatal error waits briefly for its report, and the app's own uncaught-error handler stays in charge after it. */
 const FATAL: SentryOptions = { shutdownTimeout: REPORT_FLUSH_MS, onFatalError: () => {} };
 
-/** Preserve Sentry's deduplication outside MCP. Identical tool calls are independent attempts. */
+/**
+ * What a person's Reload of a stuck page sends (tabs/tab-recovery.ts): fixed words and no dump, so nothing of the page
+ * rides along. The renderer's own crash dump stays home (sentry-scrub.ts), so this is how a hang is counted at all.
+ */
+const RECOVERY: Parameters<SentrySdk['captureEvent']>[0] = {
+  message: 'Hung page, recovered by Reload',
+  level: 'warning',
+  fingerprint: ['hung_page_recovered'],
+  tags: { area: 'tabs', reason: 'hung_page_recovered' },
+};
+
+/** Events that are counts: two alike are two occurrences, so dedupe must not fold them. */
+const counted = (event: Parameters<typeof isMcpIssue>[0]): boolean =>
+  isMcpIssue(event) || event.tags?.reason === RECOVERY.tags?.reason;
+
+/** Preserve Sentry's deduplication outside counts. Identical tool calls and recoveries are independent attempts. */
 function integration(sdk: SentrySdk, name: (typeof INTEGRATIONS)[number]) {
   const item = sdk[name]();
   if (name !== 'dedupeIntegration' || !item.processEvent) return item;
   const process = item.processEvent.bind(item);
-  item.processEvent = (event, hint, client) => (isMcpIssue(event) ? event : process(event, hint, client));
+  item.processEvent = (event, hint, client) => (counted(event) ? event : process(event, hint, client));
   return item;
 }
 
 /**
  * How the SDK reaches the shell. Classic IPC registers no privileged scheme, so the shell's CSP stays as it is, and
  * only the default session (the shell's) gets the SDK's preload. onFatalError keeps the app's own uncaught-error
- * handler in charge: without it the SDK shows a modal box for every swallowed error.
+ * handler in charge: without it the SDK shows a modal box for every swallowed error. A page's renderer is named
+ * 'renderer', never left unnamed: the SDK tags an unnamed one 'unknown', which the rule that keeps page memory at home
+ * (sentry-scrub.ts) does not recognise, and its crash dump was uploaded.
  */
 function wiring(sdk: SentrySdk, setup: ReportingSetup): SentryOptions {
   return {
@@ -99,7 +116,7 @@ function wiring(sdk: SentrySdk, setup: ReportingSetup): SentryOptions {
     integrations: INTEGRATIONS.map((name) => integration(sdk, name)),
     ipcMode: sdk.IPCMode.Classic,
     getSessions: () => [setup.shellSession()],
-    getRendererName: (contents) => (contents.session === setup.shellSession() ? 'shell' : undefined),
+    getRendererName: (contents) => (contents.session === setup.shellSession() ? 'shell' : 'renderer'),
     ...FATAL,
   };
 }
@@ -140,6 +157,18 @@ export function reportMcpIssue(activity: McpActivity): void {
   try {
     const event = mcpIssue(activity);
     if (event) started.captureEvent(event);
+  } catch {
+    // A failed transport cannot be reported through itself.
+  }
+}
+
+/**
+ * Counts one stuck page a person recovered with Reload. Never throws: ending the stuck renderer must not wait on, or
+ * fail with, the report of it.
+ */
+export function reportRecovery(): void {
+  try {
+    started?.captureEvent({ ...RECOVERY });
   } catch {
     // A failed transport cannot be reported through itself.
   }

@@ -8,6 +8,7 @@
  * never loads). Only a person's click comes here; an agent's reload never does.
  */
 import type { WebContents } from 'electron';
+import { reportRecovery } from '../app/sentry.ts';
 import type { AppServices } from '../app/services.ts';
 import { ANALYZER_WORLD_ID, runInWorld } from '../native/index.ts';
 import { isNativeEngine } from '../native-policy/index.ts';
@@ -72,6 +73,7 @@ function stillThePersons(deps: RecoveryDeps, tab: Tab): boolean {
 function endRenderer(deps: RecoveryDeps, tab: Tab): void {
   deps.tabHealthLog?.record(tab, 'probe-failed');
   tab.recovering = true;
+  reportRecovery();
   tab.view.webContents.forcefullyCrashRenderer();
 }
 

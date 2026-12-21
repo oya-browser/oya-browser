@@ -4,7 +4,14 @@
  */
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { reportMcpIssue, reportError, reporting, sentryOptions, startSentry } from '../../../../src/main/app/sentry.ts';
+import {
+  reportMcpIssue,
+  reportError,
+  reportRecovery,
+  reporting,
+  sentryOptions,
+  startSentry,
+} from '../../../../src/main/app/sentry.ts';
 
 /** A stand-in SDK that records init() and captureException(), and names each integration it makes. */
 function fakeSdk(): any {
@@ -60,13 +67,42 @@ describe('desktop error reporting', () => {
     assert.deepEqual(options.getSessions(), [SHELL]);
     assert.deepEqual(
       [options.getRendererName({ session: SHELL }), options.getRendererName({ session: {} })],
-      ['shell', undefined],
+      ['shell', 'renderer'],
     );
     assert.equal(options.defaultIntegrations, false);
     const names = options.integrations.map((i: any) => i.name);
     for (const banned of ['rendererEventLoopBlock', 'electronBreadcrumbs', 'electronNet', 'console', 'screenshots'])
       assert.ok(!names.includes(banned), banned);
     assert.ok(names.includes('sentryMinidump'));
+  });
+
+  it('sends no crash dump of a page as the SDK tags it live, and still sends the shell’s', () => {
+    const options: any = sentryOptions(sdk, SETUP);
+    const crash = (contents: unknown) =>
+      options.beforeSend({ platform: 'native', tags: { 'event.process': options.getRendererName(contents) } });
+    assert.equal(crash({ session: {} }), null);
+    assert.notEqual(crash({ session: SHELL }), null);
+  });
+
+  it('counts every recovered stuck page, even two alike, and says nothing while reporting is off', () => {
+    reportRecovery();
+    assert.equal(sdk.captured.length, 0);
+    startSentry(sdk, SETUP);
+    reportRecovery();
+    reportRecovery();
+    const dedupe = sdk.inits[0].integrations.find((i: any) => i.name === 'dedupe');
+    assert.deepEqual(
+      sdk.captured.map((event: any) => dedupe.processEvent(sdk.inits[0].beforeSend(event)).message),
+      ['Hung page, recovered by Reload', 'Hung page, recovered by Reload'],
+    );
+  });
+
+  it('ends a stuck renderer even when the report of it cannot be sent', () => {
+    startSentry(sdk, SETUP);
+    sdk.captureEvent = () => {
+      throw Error('unavailable');
+    };
+    assert.doesNotThrow(reportRecovery);
   });
 
   it('collects nothing personal and keeps the app’s own handler for uncaught errors', () => {

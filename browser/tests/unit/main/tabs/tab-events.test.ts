@@ -6,6 +6,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { TabManager } from '../../../../src/main/tabs/tabs.ts';
+import { startSentry } from '../../../../src/main/app/sentry.ts';
 import { VIEW_SOURCE_LIGHT } from '../../../../src/main/tabs/tab-events.ts';
 import { mainCtx, FakeBrowserView, FakePageContents } from '../../support/main-ctx.cjs';
 import { flush } from '../../support/fakes.cjs';
@@ -213,6 +214,26 @@ describe('tab events', () => {
     assert.deepEqual(events, [
       ['probe-failed', undefined],
       ['gone', 'killed'],
+    ]);
+  });
+
+  it('counts a stuck page the person recovered once, in fixed words, and not a page that answered', async () => {
+    const captured = [];
+    const base = { init() {}, captureEvent: (event) => captured.push(event), IPCMode: { Classic: 1 } };
+    const sdk = new Proxy(base, { get: (target, key) => target[key] ?? (() => ({ name: key })) });
+    const setup = { dsn: 'https://key@o1.ingest.sentry.io/2', env: {}, release: '1', shellSession: () => ({}) };
+    startSentry(sdk, setup);
+    await ctx.tabs.reloadActivePage();
+    assert.equal(captured.length, 0, 'an answering page is only reloaded');
+    await reloadHung();
+    startSentry(sdk, { ...setup, dsn: '' });
+    assert.deepEqual(captured, [
+      {
+        message: 'Hung page, recovered by Reload',
+        level: 'warning',
+        fingerprint: ['hung_page_recovered'],
+        tags: { area: 'tabs', reason: 'hung_page_recovered' },
+      },
     ]);
   });
 

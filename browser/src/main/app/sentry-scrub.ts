@@ -18,8 +18,12 @@ const ADDRESS = /\b(?:https?|wss?|file):\/\/\S+/gi;
 const HOME = /(?:[A-Za-z]:[\\/]Users|\/Users|\/home)[\\/][^\\/\s'"]+/g;
 /** Placeholder for the home folder in a path, which keeps the rest of the path readable. */
 const HOME_FOLDER = '~';
-/** Native crashes of these processes are not sent: their memory holds pages, cookies and what was typed. */
-const PRIVATE_PROCESSES = /renderer|utility|network|gpu/i;
+/**
+ * The only processes whose native crash may be sent: the main process and the shell's own renderer. Every other one
+ * (a page's renderer, utility, network, GPU, or one the SDK could not name and tags 'unknown') holds pages, cookies
+ * and what was typed. An allow-list, so a process type nobody thought of stays home.
+ */
+const REPORTABLE_PROCESSES = /^(browser|shell)$/;
 /** Placeholder for a value that was removed. */
 const REDACTED = '[redacted]';
 /** Breadcrumb categories never sent: console lines echo whatever was logged; navigation is history. */
@@ -40,7 +44,7 @@ export const clean = (text?: string): string | undefined =>
  * renderer is named 'shell' (main/app/sentry.ts), so its crashes still report.
  */
 export const mayLeave = (event: ErrorEvent): boolean =>
-  !(event.platform === 'native' && PRIVATE_PROCESSES.test(String(event.tags?.['event.process'] ?? '')));
+  event.platform !== 'native' || REPORTABLE_PROCESSES.test(String(event.tags?.['event.process'] ?? ''));
 
 /** Drops every address a context carries: Electron's contexts name the page a renderer was on (url, crashed_url). */
 function dropContextUrls(event: ErrorEvent): void {

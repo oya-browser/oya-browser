@@ -7,6 +7,7 @@ import { control, hash } from '../../control/service.ts';
 import { registry } from '../registry.ts';
 import { metrics } from '../../../platform/metrics.ts';
 import * as usage from '../../../platform/usage.ts';
+import { browserLimit } from '../../../platform/limits.ts';
 import { track, versionOf, UNKNOWN_VERSION } from '../../telemetry/index.ts';
 import { isInternal } from '../../../drivers/vocabulary.ts';
 import * as keyConfig from '../../config/service.ts';
@@ -18,7 +19,6 @@ import {
   CloseCode,
   DEFAULT_PROVIDER,
   MAX_ANNOUNCED_ACTIONS,
-  MAX_BROWSERS_PER_KEY,
   SERVER_RUN,
 } from './constants.ts';
 import { releaseBrowser } from './release.ts';
@@ -76,7 +76,8 @@ export async function adopt(reg: Registration, provider: string) {
     provider,
     persona: reg.persona.id,
     personaLimit: reg.persona.maxConcurrent,
-    maxConcurrent: MAX_BROWSERS_PER_KEY,
+    // An unread plan holds no browser back: this may be a paying customer's, reconnecting.
+    maxConcurrent: await browserLimit(reg.apiKey, 0),
   });
 }
 

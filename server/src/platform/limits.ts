@@ -44,6 +44,7 @@ import {
   DEFAULT_SANDBOXES_PER_HOUR,
   LIMIT_SWEEP_MS,
   MS_PER_MINUTE,
+  PLAN_READ_MS,
   SECONDS_PER_MINUTE,
 } from './constants.ts';
 
@@ -124,6 +125,49 @@ export const QUOTAS = {
   sandboxesPerHour: num('OYA_QUOTA_SANDBOXES_HOUR', DEFAULT_SANDBOXES_PER_HOUR),
 };
 
+/** Reads how many browsers a key's plan runs at once, 0 for no paid plan. Injected: platform cannot import billing. */
+let planLimit: (key: string) => Promise<number> = async () => 0;
+
+/** Installs how a key's plan limit is read, from the composition root. */
+export function setPlanLimit(read: (key: string) => Promise<number>) {
+  planLimit = read;
+  planReads.clear();
+}
+
+/** Plan reads still running, by key: a stalled one holds a database connection, so a polling caller must not add more. */
+const planReads = new Map<string, Promise<number>>();
+
+/** The key's plan limit, joining a read already running for it. */
+function readPlan(key: string) {
+  const read = planReads.get(key) ?? planLimit(key).finally(() => planReads.delete(key));
+  planReads.set(key, read);
+  return read;
+}
+
+/** The key's plan limit, or a rejection once it has taken too long; the read itself runs on for later callers. */
+function planInTime(key: string) {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('it took too long')), PLAN_READ_MS);
+  });
+  return Promise.race([readPlan(key), late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * How many browsers this key's project may hold: the host's limit, raised to what its owner's plan
+ * sells; 0 for no limit. A plan that cannot be read, or not in time, answers `unread`, so a passing
+ * storage failure is never an error here.
+ */
+export async function browserLimit(key: string, unread = QUOTAS.browsers) {
+  if (!QUOTAS.browsers) return 0;
+  try {
+    return Math.max(QUOTAS.browsers, await planInTime(key));
+  } catch (e) {
+    console.warn(`[limits] could not read a plan's browser limit: ${e.message}`);
+    return unread;
+  }
+}
+
 const buckets = new Map(); // `${limit}:${key}` -> { tokens, updated }
 
 /** Tops a bucket up for the time since it was last touched, capped at its burst. */
@@ -172,8 +216,7 @@ function refuse(name, key, cfg, shortfall) {
  * reach into the registry and create a cycle.
  * @returns {{allowed: boolean, quota: number, current: number}}
  */
-export function checkQuota(name, key, current) {
-  const quota = QUOTAS[name];
+export function checkQuota(name, key, current, quota = QUOTAS[name]) {
   if (!quota) return { allowed: true, quota: 0, current };
   const allowed = current < quota;
   if (!allowed) {
@@ -267,12 +310,12 @@ function tooManyRequests(res, name, result) {
   });
 }
 
-/** What this key is currently allowed, without consuming anything. */
-export function status(key) {
+/** What this key is currently allowed, without consuming anything; `browsers` is its own limit, from `browserLimit`. */
+export function status(key, browsers = QUOTAS.browsers) {
   const now = Date.now();
   const out = {};
   for (const [name, cfg] of Object.entries(LIMITS)) out[name] = limitStatus(name, key, cfg, now);
-  return { limits: out, quotas: QUOTAS };
+  return { limits: out, quotas: { ...QUOTAS, browsers } };
 }
 
 /** One limit's standing for a key: its rate, burst and tokens left, or disabled. */

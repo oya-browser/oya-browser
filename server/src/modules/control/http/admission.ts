@@ -7,7 +7,7 @@ import { managedConfigured } from '../managed.ts';
 import { control } from '../service.ts';
 import { browserCdpUrl } from '../../browsers/index.ts';
 import { registry } from '../../browsers/registry.ts';
-import { QUOTAS } from '../../../platform/limits.ts';
+import { browserLimit, QUOTAS } from '../../../platform/limits.ts';
 import { Status } from '../../../platform/http-status.ts';
 
 /** Providers whose browsers this server runs itself. */
@@ -28,11 +28,11 @@ function providerOptions(key, provider) {
 }
 
 /** Persists the reservation for this request. */
-export function reserve(key, req, provider, target: StartTarget = {}) {
+export async function reserve(key, req, provider, target: StartTarget = {}) {
   return control().reserve(key, {
     ...providerOptions(key, provider),
     inheritedPolicies: req.recoveryPolicies || [],
-    ...limits(target),
+    ...(await limits(key, target)),
     request: req.body || {},
     idempotencyKey: req.get('Idempotency-Key'),
   });
@@ -63,11 +63,11 @@ export interface StartTarget {
 }
 
 /** The persona and quota limits the reservation is held to. */
-const limits = ({ persona, personaChoices }: StartTarget) => ({
+const limits = async (key, { persona, personaChoices }: StartTarget) => ({
   persona: persona?.id,
   personaLimit: persona?.maxConcurrent,
   personaChoices: personaChoices ?? null,
-  maxConcurrent: QUOTAS.browsers,
+  maxConcurrent: await browserLimit(key),
   hourlyLimit: QUOTAS.sandboxesPerHour,
 });
 

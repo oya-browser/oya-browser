@@ -122,10 +122,22 @@ export class Entitlements {
    */
   async freeMinutes(key: string) {
     if (!hosted() || this.deps.ownsModel(key)) return 0;
+    return (await this.planOf(key)) === 'free' ? FREE_HOSTED_MINUTES : 0;
+  }
+
+  /**
+   * The browsers a key's owner pays to run at once, or 0 without a paid plan, for the project's own limit to rise to.
+   * Late payment keeps it: `admitCloud` refuses new starts then, and running browsers must be able to reconnect.
+   */
+  async planConcurrency(key: string) {
+    const plan = hosted() ? await this.planOf(key) : null;
+    return plan && plan !== 'free' ? PLANS[plan].concurrent : 0;
+  }
+
+  /** The plan of a key's owner, or null for a key nobody owns. Reads only: nothing is billed or refused. */
+  async planOf(key: string) {
     const userId = await this.deps.ownerOf(key);
-    if (!userId) return 0;
-    const { plan } = standingOf(userId, await this.deps.find(userId), this.deps.now());
-    return plan === 'free' ? FREE_HOSTED_MINUTES : 0;
+    return userId ? standingOf(userId, await this.deps.find(userId), this.deps.now()).plan : null;
   }
 
   /** A key nobody has claimed runs a day's trial of agent steps; past it, the way on is a free account. */

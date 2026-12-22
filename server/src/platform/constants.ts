@@ -168,6 +168,8 @@ export const DEFAULT_CHAT_TOKENS_PER_HOUR = 2_000_000;
 export const DEFAULT_SANDBOXES_PER_HOUR = 500;
 /** How often idle, full rate-limit buckets are reclaimed. */
 export const LIMIT_SWEEP_MS = 600_000;
+/** How long a browser's admission waits for its owner's plan: well inside a reconnecting browser's lease. */
+export const PLAN_READ_MS = 2_000;
 
 // ── Metrics ──
 

@@ -7,7 +7,7 @@ import { control } from '../control/service.ts';
 import * as keyConfig from '../config/service.ts';
 import { acquire as acquireProvider } from '../../drivers/providers.ts';
 import { metrics } from '../../platform/metrics.ts';
-import { QUOTAS } from '../../platform/limits.ts';
+import { browserLimit } from '../../platform/limits.ts';
 import { Status } from '../../platform/http-status.ts';
 import * as profiles from './profiles.ts';
 import { acquireNative } from './native-provider.ts';
@@ -43,10 +43,10 @@ export async function acquireBrowser(start: Start) {
 }
 
 /** The control-plane reservation: admission, quota and the profile's persona limit. */
-function reserve(start: Start) {
+async function reserve(start: Start) {
   return control().reserve(start.token, {
     provider: 'gateway',
-    maxConcurrent: QUOTAS.browsers,
+    maxConcurrent: await browserLimit(start.token),
     request: { profile: start.profileName },
     persona: start.profileName ? `profile:${start.profileName}` : null,
     personaLimit: 1,

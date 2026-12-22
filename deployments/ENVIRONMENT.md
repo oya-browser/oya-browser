@@ -121,7 +121,7 @@ Defaults are what the server uses when the variable is unset. For limits and quo
 | `OYA_LIMIT_CONNECT_PER_MIN`, `OYA_LIMIT_CONNECT_BURST` | `120`, `60` | CDP gateway connections. |
 | `OYA_LIMIT_AGENT_CHALLENGES_PER_MIN` | `10` | Signup puzzles per caller address per replica. One minute of burst capacity, at least one puzzle when enabled. A 429 includes Retry-After in seconds. |
 | `OYA_LIMIT_AGENT_SIGNUPS_PER_DAY` | `3` | Self-service agent keys per caller address per day. |
-| `OYA_QUOTA_MAX_BROWSERS` | `5` | Concurrent browsers per project, shared across credentials. Lower project or profile limits still apply. Set `0` or `false` to disable the host cap. |
+| `OYA_QUOTA_MAX_BROWSERS` | `5` | Concurrent browsers per project, shared across credentials. Lower project or profile limits still apply. Set `0` or `false` to disable the host cap. On Oya Cloud a paid plan raises it to the plan's own limit. |
 | `OYA_QUOTA_SANDBOXES_HOUR` | `500` | Cloud browsers one key may start per hour. |
 | `OYA_QUOTA_CHAT_TOKENS_HOUR` | `2000000` | LLM tokens one key may use per hour; `false` turns it off. |
 

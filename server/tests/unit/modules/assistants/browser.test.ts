@@ -83,6 +83,7 @@ afterEach(() => {
 });
 
 it('reads the page on a standard cloud browser reserved under its own fresh identity, then stops it', async () => {
+  mock.method(container.billing.entitlements, 'planConcurrency', async () => 25);
   const reserve = mock.method(control(), 'reserve');
   const cancel = mock.method(control(), 'cancel');
   commands({ url: PAGE, markdown: 'Yoga 18:30', elements: [] });
@@ -92,6 +93,7 @@ it('reads the page on a standard cloud browser reserved under its own fresh iden
   assert.equal(asked.provider, 'oya-cloud');
   assert.equal(asked.persona, publicPersonaId(asked.id));
   assert.equal(asked.request.governed, undefined);
+  assert.equal(asked.maxConcurrent, 25);
   const spec = fake.create.mock.calls[0].arguments[1];
   assert.match(JSON.stringify(spec), new RegExp(asked.id));
   assert.equal(cancel.mock.calls[0].arguments[1], asked.id);

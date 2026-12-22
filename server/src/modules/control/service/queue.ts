@@ -26,9 +26,11 @@ function expire(tx, x, p) {
 
 /**
  * A queue entry can outlive a host configuration change. Honor both enabled
- * ceilings so an old reservation cannot bypass a lower cap after a restart.
+ * ceilings so an old reservation cannot bypass a lower cap after a restart,
+ * except one its owner's plan raised.
  */
-function queuedCap(saved) {
+function queuedCap({ hostCap: saved, planCap }) {
+  if (planCap && DEFAULT_MAX_CONCURRENT) return saved;
   if (!saved || !DEFAULT_MAX_CONCURRENT) return saved || DEFAULT_MAX_CONCURRENT;
   return Math.min(saved, DEFAULT_MAX_CONCURRENT);
 }
@@ -39,8 +41,8 @@ function fits(x, p, sessions) {
   if (x.budgetUsd != null && rate === undefined) return false;
   const budget = p.settings.budgetUsd;
   if (budget != null && (rate === undefined || spentUsd(sessions, p) + rate / MINUTES_PER_HOUR > budget)) return false;
-  const { hostCap, persona, personaLimit } = x;
-  return !atCapacity(sessions, p, { maxConcurrent: queuedCap(hostCap), persona, personaLimit });
+  const { persona, personaLimit } = x;
+  return !atCapacity(sessions, p, { maxConcurrent: queuedCap(x), persona, personaLimit });
 }
 
 /** Still-queued sessions, highest priority first, FIFO within one. */

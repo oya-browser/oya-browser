@@ -25,7 +25,10 @@ import { container } from '../../../../../src/app/container.ts';
 const B = 'b-fleet';
 
 describe('fleet', () => {
-  afterEach(() => disconnectBrowser(B));
+  afterEach(() => {
+    disconnectBrowser(B);
+    mock.restoreAll();
+  });
 
   it('publishes how many browsers this replica holds', () => {
     connectBrowser(B);
@@ -111,19 +114,31 @@ describe('fleet', () => {
     assert.equal(registry.get(B), replacement);
   });
 
-  it('counts the key’s own browsers against its quota', () => {
+  it('counts the key’s own browsers against its quota', async () => {
     connectBrowser(B, 'fleet-key');
-    const quota = browserQuota('fleet-key');
+    const quota = await browserQuota('fleet-key');
     assert.deepEqual(quota, { allowed: 1 < QUOTAS.browsers, quota: QUOTAS.browsers, current: 1 });
   });
 
-  it('refuses once the key holds its quota', () => {
+  it('lets a paid plan’s key hold more than the host’s limit', async () => {
+    const saved = QUOTAS.browsers;
+    QUOTAS.browsers = 1;
+    mock.method(container.billing.entitlements, 'planConcurrency', async () => 25);
+    try {
+      connectBrowser(B, 'fleet-paid');
+      assert.deepEqual(await browserQuota('fleet-paid'), { allowed: true, quota: 25, current: 1 });
+    } finally {
+      QUOTAS.browsers = saved;
+    }
+  });
+
+  it('refuses once the key holds its quota', async () => {
     const saved = QUOTAS.browsers;
     QUOTAS.browsers = 1;
     try {
       connectBrowser(B, 'fleet-full');
-      assert.equal(browserQuota('fleet-full').allowed, false);
-      assert.equal(quotaBody(browserQuota('fleet-full')).error, 'Browser quota reached (1)');
+      assert.equal((await browserQuota('fleet-full')).allowed, false);
+      assert.equal(quotaBody(await browserQuota('fleet-full')).error, 'Browser quota reached (1)');
     } finally {
       QUOTAS.browsers = saved;
     }

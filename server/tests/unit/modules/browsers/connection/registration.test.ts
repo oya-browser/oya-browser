@@ -5,6 +5,7 @@ import { ownDataDir } from '../../../support/data-dir.ts';
 ownDataDir();
 const { control, hash } = await import('../../../../../src/modules/control/service.ts');
 const { adopt, checkEnrolment } = await import('../../../../../src/modules/browsers/connection/registration.ts');
+const { container } = await import('../../../../../src/app/container.ts');
 const { publicPersonaId } = await import('../../../../../src/modules/personas/index.ts');
 it('rejects missing and substituted identities before a public browser can use the project default', async () => {
   const id = 'public-test-session';
@@ -18,13 +19,30 @@ it('rejects missing and substituted identities before a public browser can use t
   assert.equal(await checkEnrolment(id, 'test-enroll', persona), true);
 });
 
+/** Adopts a desktop browser of `apiKey`'s. */
+const register = (apiKey: string, browserId: string) =>
+  adopt(
+    { apiKey, authToken: apiKey, browserId, ws: null, persona: { id: browserId, maxConcurrent: 1 } },
+    'oya-desktop',
+  );
+
+/** Reads the owner's plan limit with `read` from now on. */
+const plan = (t, read: () => Promise<number>) => t.mock.method(container.billing.entitlements, 'planConcurrency', read);
+
 it('allows five registered browsers and refuses the sixth across profiles', async () => {
-  const apiKey = 'registration-limit';
-  const connect = (browserId) =>
-    adopt(
-      { apiKey, authToken: apiKey, browserId, ws: null, persona: { id: browserId, maxConcurrent: 1 } },
-      'oya-desktop',
-    );
-  for (let i = 0; i < 5; i++) await connect('desktop-' + i);
-  await assert.rejects(connect('desktop-overflow'), { status: 429, code: 'quota_exceeded' });
+  for (let i = 0; i < 5; i++) await register('registration-limit', 'desktop-' + i);
+  await assert.rejects(register('registration-limit', 'desktop-overflow'), { status: 429, code: 'quota_exceeded' });
+});
+
+it('registers a paid project’s sixth browser, and refuses it once the plan has ended', async (t) => {
+  plan(t, async () => 25);
+  for (let i = 0; i < 6; i++) await register('registration-paid', 'paid-' + i);
+  plan(t, async () => 0);
+  await assert.rejects(register('registration-paid', 'paid-late'), { status: 429, code: 'quota_exceeded' });
+});
+
+it('turns no browser away while its plan cannot be read', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  plan(t, async () => Promise.reject(new Error('storage down')));
+  for (let i = 0; i < 6; i++) await register('registration-unread', 'unread-' + i);
 });

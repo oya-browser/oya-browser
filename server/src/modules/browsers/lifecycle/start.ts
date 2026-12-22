@@ -23,13 +23,13 @@ export async function startBrowser(req, res) {
   if (refuseBadName(res, req.body?.name)) return;
   const wanted = String(req.body?.provider || keyConfig.providerFor(key));
   const resolved = resolvePersona(res, key, req.body?.profile || req.body?.persona, Status.BAD_REQUEST);
-  if (!resolved || overQuota(res, key)) return;
+  if (!resolved || (await overQuota(res, key))) return;
   await launch({ req, res, key, wanted, persona: resolved.persona });
 }
 
 /** Answers 429 when the key holds its quota of browsers already. */
-function overQuota(res, key) {
-  const quota = browserQuota(key);
+async function overQuota(res, key) {
+  const quota = await browserQuota(key);
   if (!quota.allowed) res.status(Status.TOO_MANY_REQUESTS).json(quotaBody(quota));
   return !quota.allowed;
 }

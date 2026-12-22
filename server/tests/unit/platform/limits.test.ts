@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
   LIMITS,
   QUOTAS,
+  browserLimit,
   checkHourly,
   checkQuota,
   consume,
@@ -16,11 +17,12 @@ import {
   heldBuckets,
   limitRequests,
   reset,
+  setPlanLimit,
   status,
   sweepNow,
 } from '../../../src/platform/limits.ts';
 import * as usage from '../../../src/platform/usage.ts';
-import { LIMIT_SWEEP_MS, MS_PER_HOUR, MS_PER_MINUTE } from '../../../src/platform/constants.ts';
+import { LIMIT_SWEEP_MS, MS_PER_HOUR, MS_PER_MINUTE, PLAN_READ_MS } from '../../../src/platform/constants.ts';
 import { FakeResponse, fakeRequest } from '../support/browsers.ts';
 
 /** Spends every token `key` has on the command limit. */
@@ -92,6 +94,64 @@ describe('consume', () => {
   });
 });
 
+describe('browserLimit', () => {
+  const host = QUOTAS.browsers;
+  afterEach(() => {
+    QUOTAS.browsers = host;
+    setPlanLimit(async () => 0);
+    mock.restoreAll();
+  });
+
+  it('is the host’s limit for a key with no paid plan', async () => {
+    assert.equal(await browserLimit('k'), host);
+  });
+
+  it('is whichever is higher, the plan’s or the host’s', async () => {
+    setPlanLimit(async () => host + 20);
+    assert.equal(await browserLimit('k'), host + 20);
+    QUOTAS.browsers = host + 50;
+    assert.equal(await browserLimit('k'), host + 50);
+  });
+
+  it('stays off where the host turned it off, whatever the plan', async () => {
+    QUOTAS.browsers = 0;
+    setPlanLimit(async () => 25);
+    assert.equal(await browserLimit('k'), 0);
+  });
+
+  it('answers the host’s limit, or the caller’s fallback, when the plan cannot be read', async () => {
+    const warned = mock.method(console, 'warn', () => {});
+    setPlanLimit(async () => Promise.reject(new Error('storage down')));
+    assert.equal(await browserLimit('k'), host);
+    assert.equal(await browserLimit('k', 0), 0);
+    assert.match(warned.mock.calls[0].arguments[0], /storage down/);
+  });
+
+  it('stops waiting for a stalled plan read, and starts no second one until it settles', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.mock.method(console, 'warn', () => {});
+    let settle: (limit: number) => void;
+    const read = t.mock.fn(() => new Promise<number>((resolve) => (settle = resolve)));
+    setPlanLimit(read);
+    const waiting = Promise.all(Array.from({ length: 20 }, () => browserLimit('k', 0)));
+    t.mock.timers.tick(PLAN_READ_MS);
+    assert.deepEqual(new Set(await waiting), new Set([0]));
+    const joined = browserLimit('k');
+    assert.equal(read.mock.callCount(), 1);
+    settle(host + 20);
+    assert.equal(await joined, host + 20);
+    const next = browserLimit('k');
+    assert.equal(read.mock.callCount(), 2);
+    settle(host + 1);
+    assert.equal(await next, host + 1);
+  });
+
+  it('is what a key’s standing reports as its browser quota', () => {
+    assert.equal(status('k', 25).quotas.browsers, 25);
+    assert.equal(status('k').quotas.browsers, host);
+  });
+});
+
 describe('quotas', () => {
   beforeEach(() => usage.reset());
 
@@ -103,6 +163,12 @@ describe('quotas', () => {
     const out = checkQuota('browsers', 'kq', QUOTAS.browsers);
     assert.equal(out.allowed, false);
     assert.equal(usage.current('kq').quota_denied, 1);
+  });
+
+  it('holds a key to the limit it is given instead of the host’s', () => {
+    const limit = QUOTAS.browsers + 1;
+    assert.equal(checkQuota('browsers', 'k', QUOTAS.browsers, limit).allowed, true);
+    assert.equal(checkQuota('browsers', 'k', limit, limit).allowed, false);
   });
 
   it('allows anything for a quota that is not configured', () => {
@@ -240,7 +306,7 @@ describe('status', () => {
     const out = status('fresh');
     assert.equal(out.limits.command.remaining, LIMITS.command.burst);
     assert.equal(status('fresh').limits.command.remaining, LIMITS.command.burst);
-    assert.equal(out.quotas, QUOTAS);
+    assert.deepEqual(out.quotas, QUOTAS);
   });
 
   it('reports what a key has left after spending', () => {

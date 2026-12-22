@@ -15,7 +15,7 @@ import { acquireSession, addCdpBrowser, claimSession, refusal, releaseQuietly } 
 /** Attaches the caller's CDP browser; answers 201, 400 for a bad name, 429 over quota, or the failure. */
 export async function connectCdp(req, res) {
   const key = getKey(req);
-  if (refuseBadName(res, req.body?.name) || refuseOverQuota(req, res, key)) return;
+  if (refuseBadName(res, req.body?.name) || (await refuseOverQuota(req, res, key))) return;
   const provider = String(req.body?.provider || 'cdp');
   const browserId = req.controlSession?.id || randomUUID();
   const acquired = await acquire(req, res, key, provider, browserId);
@@ -24,8 +24,8 @@ export async function connectCdp(req, res) {
 }
 
 /** Answers 429 when the key is at its browser quota; truthy when it answered. */
-function refuseOverQuota(req, res, key) {
-  const quota = browserQuota(key);
+async function refuseOverQuota(req, res, key) {
+  const quota = await browserQuota(key);
   if (!quota.allowed) overQuota(req, res, key, quota);
   return !quota.allowed;
 }

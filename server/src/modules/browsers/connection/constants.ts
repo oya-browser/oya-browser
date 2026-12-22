@@ -40,8 +40,6 @@ export const NAVIGATE_TIMEOUT_MS = 90_000;
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000;
 /** OYA_COMMAND_TIMEOUT_MS, or the default. */
 export const COMMAND_TIMEOUT_MS = Number(process.env.OYA_COMMAND_TIMEOUT_MS) || DEFAULT_COMMAND_TIMEOUT_MS;
-/** Registration shares its host ceiling with API and gateway admission. */
-export { BROWSER_QUOTA as MAX_BROWSERS_PER_KEY } from '../../../platform/quota.ts';
 
 /** Local commands the desktop may hold open at once; beyond that it is misbehaving. */
 export const MAX_LOCAL_COMMANDS = 1024;

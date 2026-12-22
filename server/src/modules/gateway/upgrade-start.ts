@@ -9,7 +9,7 @@ import { registry } from '../browsers/registry.ts';
 import { metrics } from '../../platform/metrics.ts';
 import { fingerprint } from '../../platform/audit.ts';
 import * as usage from '../../platform/usage.ts';
-import { checkQuota } from '../../platform/limits.ts';
+import { browserLimit, checkQuota } from '../../platform/limits.ts';
 import { Status } from '../../platform/http-status.ts';
 import * as profiles from './profiles.ts';
 import * as recorder from './recorder.ts';
@@ -28,7 +28,7 @@ async function draining() {
 export async function startSession(ctx: Upgrade) {
   if (await draining()) return ctx.deny(Status.UNAVAILABLE, 'Server draining');
   const start: Start = { ...ctx, profileName: ctx.url.searchParams.get('profile'), owner: fingerprint(ctx.token) };
-  if (!lockProfile(start) || !withinQuota(start)) return;
+  if (!lockProfile(start) || !(await withinQuota(start))) return;
   const session = await launch(start);
   if (session) accept(start, (client) => started(start, session, client));
 }
@@ -58,9 +58,10 @@ function auditProfileBusy(start: Start) {
 }
 
 /** Whether the key may run another browser; refused with a 429 when not. */
-function withinQuota(start: Start) {
+async function withinQuota(start: Start) {
+  const limit = await browserLimit(start.token);
   const mine = [...sessions.values()].filter((s) => s.apiKey === start.token).length;
-  const quota = checkQuota('browsers', start.token, mine);
+  const quota = checkQuota('browsers', start.token, mine, limit);
   if (quota.allowed) return true;
   unlockProfile(start);
   refuse(start, 'quota', Status.TOO_MANY_REQUESTS, `Browser quota reached (${quota.quota})`);

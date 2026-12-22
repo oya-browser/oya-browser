@@ -265,6 +265,27 @@ describe('Entitlements', () => {
     assert.equal(await e.freeMinutes('k-u'), 0);
   });
 
+  it('raises a project’s browser limit to its owner’s paid plan, a granted one included, billing nothing', async () => {
+    const rows = { d: paid('developer'), s: paid('startup'), g: { user_id: 'g', admin_plan: 'startup' } };
+    const { e, billed } = fixture({ rows });
+    assert.equal(await e.planConcurrency('k-d'), PLANS.developer.concurrent);
+    assert.equal(await e.planConcurrency('k-s'), PLANS.startup.concurrent);
+    assert.equal(await e.planConcurrency('k-g'), PLANS.startup.concurrent);
+    assert.deepEqual(billed, []);
+  });
+
+  it('keeps the paid limit while a payment is late, and drops it once the plan ends', async () => {
+    const { e } = fixture({ rows: { l: paid('developer', 'past_due'), c: paid('developer', 'canceled') } });
+    assert.equal(await e.planConcurrency('k-l'), PLANS.developer.concurrent);
+    assert.equal(await e.planConcurrency('k-c'), 0);
+  });
+
+  it('raises no limit for a Free person or a key nobody owns', async () => {
+    const { e } = fixture();
+    assert.equal(await e.planConcurrency('k-u'), 0);
+    assert.equal(await e.planConcurrency('env-key'), 0);
+  });
+
   it('runs the hosted model only on models it prices, whatever the plan', async () => {
     const { e, model, ownModel } = fixture({ rows: { u: paid('startup') } });
     model.name = 'o1-pro';
@@ -323,6 +344,11 @@ describe('Entitlements', () => {
       const { e } = fixture({ hostedDeployment: false });
       await e.admitCloud('k-u', 5);
       await assert.rejects(e.admitCloud('k-u'), { code: 'license_required' });
+    });
+
+    it('raises no browser limit, and reads no owner to say so', async () => {
+      const { e } = fixture({ hostedDeployment: false });
+      assert.equal(await e.planConcurrency(DOWN), 0);
     });
 
     it('has no plans to hold agents or proxies to', async () => {

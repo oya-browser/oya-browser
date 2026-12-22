@@ -45,6 +45,7 @@ import { consoleUrl } from '../modules/slack/service.ts';
 import * as keyConfig from '../modules/config/service.ts';
 import { runtimeConfig } from '../platform/runtime-config.ts';
 import * as usage from '../platform/usage.ts';
+import { setPlanLimit } from '../platform/limits.ts';
 import * as license from '../platform/license/index.ts';
 import { audit } from '../platform/audit.ts';
 import * as profiles from '../modules/gateway/profiles.ts';
@@ -197,7 +198,9 @@ const startPromptRun: DemoDeps['startRun'] = async (key, browserId, prompt, data
 /** Account services share composition without sharing provider-owned subscription state. */
 function accountServices(personas: PersonaService) {
   const reporting = new Reporting(reportingRows, Date.now, track);
-  return { billing: billing(), erasure: erasure(personas), marketplace: marketplace(), reporting };
+  const plans = billing();
+  setPlanLimit((key) => plans.entitlements.planConcurrency(key));
+  return { billing: plans, erasure: erasure(personas), marketplace: marketplace(), reporting };
 }
 
 /** The services the composition root provides. */

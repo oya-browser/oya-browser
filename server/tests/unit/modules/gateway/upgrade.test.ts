@@ -23,6 +23,7 @@ process.env.OYA_ALLOW_LEGACY_QUERY_KEYS = 'true';
 const { handleUpgrade, sessions } = await import('../../../../src/modules/gateway/service.ts');
 const { pool } = await import('../../../../src/modules/gateway/routing.ts');
 const profiles = await import('../../../../src/modules/gateway/profiles.ts');
+const { container } = await import('../../../../src/app/container.ts');
 const { registry } = await import('../../../../src/modules/browsers/registry.ts');
 const { control } = await import('../../../../src/modules/control/service.ts');
 const { HttpError } = await import('../../../../src/platform/errors.ts');
@@ -194,6 +195,15 @@ describe('a new session', () => {
     const key = newKey();
     await connect(`token=${key}`);
     assert.equal((await connect(`token=${key}`)).status, 429);
+  });
+
+  it('lets a paid plan’s key open more browsers than the host’s limit, reserving under the plan’s', async (t) => {
+    t.mock.method(container.billing.entitlements, 'planConcurrency', async () => 25);
+    const reserve = t.mock.method(control(), 'reserve');
+    const key = newKey();
+    await connect(`token=${key}`);
+    assert.ok((await connect(`token=${key}`)).ws);
+    assert.equal(reserve.mock.calls.at(-1).arguments[1].maxConcurrent, 25);
   });
 
   it('refuses while the server drains, with a 503', async () => {

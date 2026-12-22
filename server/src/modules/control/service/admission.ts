@@ -226,6 +226,8 @@ function queueFields(o) {
     priority: ['low', 'normal', 'high'].includes(o.request.priority) ? o.request.priority : 'normal',
     queuedRequest: sealedRequest(o),
     hostCap: o.maxConcurrent,
+    // Above the host's limit only when the owner's plan raised it.
+    planCap: o.maxConcurrent > DEFAULT_MAX_CONCURRENT,
     personaLimit: o.personaLimit,
   };
 }

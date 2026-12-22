@@ -5,7 +5,7 @@
 import { registry } from '../registry.ts';
 import { invalid, sendError } from '../../../platform/errors.ts';
 import { metrics } from '../../../platform/metrics.ts';
-import { checkQuota } from '../../../platform/limits.ts';
+import { browserLimit, checkQuota } from '../../../platform/limits.ts';
 import { MAX_NAME, OPERATOR_CLOSE } from '../constants.ts';
 import { releaseBrowser } from '../connection/release.ts';
 import type { CDPDriver } from '../../../drivers/cdp.ts';
@@ -43,9 +43,10 @@ export function forgetDriver(browserId: string) {
 }
 
 /** The browser quota for `key`, counting the browsers it already holds here. */
-export function browserQuota(key) {
+export async function browserQuota(key) {
+  const limit = await browserLimit(key);
   const mine = [...registry.browsers.values()].filter((b) => b.apiKey === key).length;
-  return checkQuota('browsers', key, mine);
+  return checkQuota('browsers', key, mine, limit);
 }
 
 /** The 429 body for a reached browser quota. */

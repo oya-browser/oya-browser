@@ -9,6 +9,7 @@ import { ownDataDir } from '../../../support/data-dir.ts';
 
 ownDataDir('oya-control-http-admission-');
 const { registry } = await import('../../../../../src/modules/browsers/registry.ts');
+const { container } = await import('../../../../../src/app/container.ts');
 const { FakeSocket } = await import('../../../support/fakes.ts');
 const { control } = await import('../../../../../src/modules/control/service.ts');
 const { answerReplay, persistOutcome, reserve, starting } =
@@ -44,6 +45,14 @@ describe('reserve', () => {
     assert.equal((await start('independent-project')).state, 'provisioning');
     await control().complete(key, held[0].id, 400, {});
     assert.equal((await start(other)).state, 'provisioning');
+  });
+
+  it('admits a paid project up to its plan’s limit, and refuses the one past it', async (t) => {
+    t.mock.method(container.billing.entitlements, 'planConcurrency', async () => 25);
+    const start = () => reserve('paid-project', request(), 'cdp');
+    const held = await Promise.all(Array.from({ length: 25 }, start));
+    assert.ok(held.every((x) => x.state === 'provisioning'));
+    await assert.rejects(start(), { status: 429, code: 'quota_exceeded' });
   });
 
   it('reserves for the request, marking a server-run provider managed', async () => {

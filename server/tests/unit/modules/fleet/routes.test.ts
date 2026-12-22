@@ -8,6 +8,7 @@ import { ownDataDir } from '../../support/data-dir.ts';
 
 ownDataDir();
 const { router } = await import('../../../../src/modules/fleet/routes.ts');
+const { container } = await import('../../../../src/app/container.ts');
 const { registry } = await import('../../../../src/modules/browsers/registry.ts');
 const { audit, drain: drainAudit, fingerprint } = await import('../../../../src/platform/audit.ts');
 const { MAX_AUDIT_LIMIT } = await import('../../../../src/modules/fleet/constants.ts');
@@ -86,6 +87,13 @@ describe('fleet routes', () => {
     const res = await as('GET', '/usage');
     assert.equal(res.body.browsers.connected, 1);
     assert.ok(Array.isArray(res.body.history));
+  });
+
+  it('reports a paid plan’s browser limit the same way everywhere it is shown', async (t) => {
+    t.mock.method(container.billing.entitlements, 'planConcurrency', async () => 25);
+    const { body } = await as('GET', '/usage');
+    assert.deepEqual([body.browsers.quota, body.quotas.browsers], [25, 25]);
+    assert.equal((await as('GET', '/fleet')).body.quotas.browsers, 25);
   });
 
   it('returns only the caller’s own audit trail', async () => {

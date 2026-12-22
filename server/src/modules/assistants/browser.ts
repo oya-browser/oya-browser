@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { container } from '../../app/container.ts';
 import { assertPublicPage } from '../../platform/net-guard.ts';
-import { QUOTAS } from '../../platform/limits.ts';
+import { browserLimit, QUOTAS } from '../../platform/limits.ts';
 import { Status } from '../../platform/http-status.ts';
 import { control, terminal } from '../control/service.ts';
 import { checkSandboxLaunch, createSandbox, isConfigured as sandboxConfigured } from '../../drivers/sandbox.ts';
@@ -80,9 +80,9 @@ async function reserved(key, row) {
   }
 }
 /** The refusal of a full project or profile, which may pass; undefined once reserved. Every other refusal is final. */
-const refusedForRoom = (key, row) =>
+const refusedForRoom = async (key, row) =>
   control()
-    .reserve(key, reservation(key, row))
+    .reserve(key, await reservation(key, row))
     .then(
       () => undefined,
       (e) => {
@@ -93,9 +93,9 @@ const refusedForRoom = (key, row) =>
 /** What the project sees this browser called while it is open. */
 const LOOKUP_NAME = 'Assistant web lookup';
 /** A standard Oya Cloud browser under the reservation's own id, held to its profile's own cap on open browsers. */
-function reservation(key, row) {
+async function reservation(key, row) {
   const personaLimit = container.personas.get(key, row.persona)?.maxConcurrent;
-  const limits = { personaLimit, maxConcurrent: QUOTAS.browsers, hourlyLimit: QUOTAS.sandboxesPerHour };
+  const limits = { personaLimit, maxConcurrent: await browserLimit(key), hourlyLimit: QUOTAS.sandboxesPerHour };
   const provider = 'oya-cloud';
   return { id: row.id, persona: row.persona, provider, managed: true, request: { provider }, ...limits };
 }

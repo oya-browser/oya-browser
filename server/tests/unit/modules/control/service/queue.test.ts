@@ -39,6 +39,15 @@ describe('claimQueued', () => {
     assert.equal((await service.claimQueued()).session.id, waiting.id);
   });
 
+  it('promotes a paid project’s queued session past the host’s ceiling, up to its plan’s', async () => {
+    const start = (id) => service.reserve(A, { provider: 'cdp', id, maxConcurrent: 7, request: { queueMs: 60_000 } });
+    for (let i = 0; i < 7; i++) assert.equal((await start('paid-' + i)).state, 'provisioning');
+    assert.equal((await start('waiting')).state, 'queued');
+    assert.equal(await service.claimQueued(), null);
+    await free(A, 'paid-0');
+    assert.equal((await service.claimQueued()).session.id, 'waiting');
+  });
+
   it('answers null with nothing queued', async () => {
     assert.equal(await service.claimQueued(), null);
   });

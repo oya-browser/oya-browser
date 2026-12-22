@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto';
 import { control } from '../../modules/control/service.ts';
-import { QUOTAS } from '../../platform/limits.ts';
+import { browserLimit, QUOTAS } from '../../platform/limits.ts';
 import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { PREFIX, ownerTag, displayName } from './names.ts';
@@ -23,13 +23,13 @@ const CLOUD_ENV = {
 /** Reserves a new browser id in the control plane, within the key's quotas. */
 export async function reserveBrowser(apiKey, persona) {
   const browserId = randomUUID();
-  await control().reserve(apiKey, reservation(browserId, persona));
+  await control().reserve(apiKey, reservation(browserId, persona, await browserLimit(apiKey)));
   return browserId;
 }
 
 /** The control-plane reservation for a managed cloud browser. */
-function reservation(browserId, persona) {
-  const limits = { maxConcurrent: QUOTAS.browsers, hourlyLimit: QUOTAS.sandboxesPerHour };
+function reservation(browserId, persona, maxConcurrent) {
+  const limits = { maxConcurrent, hourlyLimit: QUOTAS.sandboxesPerHour };
   return { id: browserId, provider: 'oya-cloud', persona, ...limits, managed: true };
 }
 

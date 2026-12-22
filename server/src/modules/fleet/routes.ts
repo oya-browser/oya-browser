@@ -10,7 +10,7 @@ import { listSandboxBrowsers } from '../../drivers/sandbox.ts';
 import { metrics, render as renderMetrics } from '../../platform/metrics.ts';
 import { audit, history as auditHistory, fingerprint, verifyStored } from '../../platform/audit.ts';
 import * as usage from '../../platform/usage.ts';
-import { status as limitStatus, QUOTAS } from '../../platform/limits.ts';
+import { browserLimit, status as limitStatus } from '../../platform/limits.ts';
 import { listSessions } from '../gateway/service.ts';
 import { pool } from '../gateway/routing.ts';
 import { control } from '../control/service.ts';
@@ -65,7 +65,7 @@ const sessionCounts = (sessions) => ({
 const stamp = () => ({ at: new Date().toISOString(), uptimeSeconds: Math.round(process.uptime()) });
 
 /** A key's usage so far and its remaining allowance. */
-const allowance = (key) => ({ usage: usage.current(key), ...limitStatus(key) });
+const allowance = async (key) => ({ usage: usage.current(key), ...limitStatus(key, await browserLimit(key)) });
 
 /** Builds the fleet view for one key. */
 async function fleetView(key) {
@@ -75,7 +75,7 @@ async function fleetView(key) {
     browsers: summarize(mine),
     sessions: sessionCounts(listSessions(key)),
     routing: pool.stats(fingerprint(key)),
-    ...allowance(key),
+    ...(await allowance(key)),
   };
 }
 
@@ -91,14 +91,17 @@ router.get('/fleet', authMiddleware, async (req, res) => {
   });
 });
 
+/** How many browsers this replica holds for a key. */
+const connectedFor = (key) => [...registry.browsers.values()].filter((b) => b.apiKey === key).length;
+
 /** The caller's own usage and remaining allowance, no admin key needed. */
 router.get('/usage', authMiddleware, async (req, res) => {
   const key = getKey(req);
-  const mine = [...registry.browsers.values()].filter((b) => b.apiKey === key).length;
+  const quota = await browserLimit(key);
   res.json({
     current: usage.current(key),
-    browsers: { connected: mine, quota: QUOTAS.browsers },
-    ...limitStatus(key),
+    browsers: { connected: connectedFor(key), quota },
+    ...limitStatus(key, quota),
     history: (await usage.history(key, { hours: Number(req.query.hours) || DEFAULT_USAGE_HOURS })).rows,
   });
 });

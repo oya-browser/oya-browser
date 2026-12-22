@@ -3,9 +3,12 @@
  * OYA_NATIVE_ENGINE: the patched engine has its own suite (recording.mjs), and for two months
  * nothing recorded on the engine people use.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-const executable = createRequire(import.meta.url)('electron');
+const require = createRequire(import.meta.url);
+// The package ships macOS's path.txt, so elsewhere its first require answers a path that is not there. Installing first corrects it.
+execFileSync(process.execPath, [require.resolve('electron/install.js')], { stdio: 'inherit' });
+const executable = require('electron');
 const child = spawn(executable, ['tests/integration/recording-stock-electron.cjs'], { stdio: 'inherit' });
 child.on('error', (error) => {
   console.error(error);

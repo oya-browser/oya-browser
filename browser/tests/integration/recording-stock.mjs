@@ -9,7 +9,9 @@ const require = createRequire(import.meta.url);
 // The package ships macOS's path.txt, so elsewhere its first require answers a path that is not there. Installing first corrects it.
 execFileSync(process.execPath, [require.resolve('electron/install.js')], { stdio: 'inherit' });
 const executable = require('electron');
-const child = spawn(executable, ['tests/integration/recording-stock-electron.cjs'], { stdio: 'inherit' });
+// A CI runner refuses Electron's sandbox until root sets up its helper; the pages here are the test's own.
+const ciArgs = process.platform === 'linux' && process.env.CI === 'true' ? ['--no-sandbox'] : [];
+const child = spawn(executable, [...ciArgs, 'tests/integration/recording-stock-electron.cjs'], { stdio: 'inherit' });
 child.on('error', (error) => {
   console.error(error);
   process.exitCode = 1;

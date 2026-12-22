@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.401](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.401) · 2026-12-22
+
 ### Fixed
 
 - On Oya Cloud, a paid plan's project can run as many browsers at once as the plan allows. Since 1.0.380 a host-wide default stopped every project at five.

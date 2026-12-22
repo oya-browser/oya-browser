@@ -2,6 +2,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { showLibrary, readLibrary, changeLibrary } from '../../../../src/main/library/tabs.ts';
+import { showShellPage } from '../../../../src/main/tabs/shell-page.ts';
 import { leaveHomeFor, contentReady } from '../../../../src/main/tabs/home.ts';
 import { BrowsingLibrary } from '../../../../src/main/library/index.ts';
 import { mainCtx } from '../../support/main-ctx.cjs';
@@ -38,6 +39,11 @@ it('returns data only for the selected collection in the opening profile', () =>
   showLibrary(deps, 'history');
   assert.equal(readLibrary(deps, 1).kind, 'history');
   deps.persona.partitionName = () => 'another-profile';
+  assert.throws(() => readLibrary(deps, 1), /no longer available/);
+});
+it('gives the workflows page no library data: it is a shell page, not a collection', () => {
+  const deps = fixture();
+  showShellPage(deps, 'workflows');
   assert.throws(() => readLibrary(deps, 1), /no longer available/);
 });
 it('refuses collection reads after a tab switch or ownership takeover', () => {

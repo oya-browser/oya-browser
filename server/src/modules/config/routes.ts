@@ -17,6 +17,7 @@ import { enforce } from '../../platform/limits.ts';
 import { HttpError } from '../../platform/errors.ts';
 import { MODEL_TEST_PROVIDERS } from './constants.ts';
 import { testModel } from './model-test.ts';
+import { container } from '../../app/container.ts';
 
 /** Config routes, mounted on the API router. */
 export const router = Router({ caseSensitive: true });
@@ -33,9 +34,23 @@ const auditUpdate = (req, actorKey, meta) =>
  * account, and nothing has to be in the environment; a key that has set
  * nothing falls back to the host defaults.
  */
-router.get('/config', authMiddleware, (req, res) => {
-  res.json({ ...keyConfig.get(getKey(req)), assistants_enabled: assistantsEnabled() });
+router.get('/config', authMiddleware, async (req, res) => {
+  const key = getKey(req);
+  res.json({
+    ...keyConfig.get(key),
+    assistants_enabled: assistantsEnabled(),
+    free_daily_minutes: await freeMinutes(key),
+  });
 });
+
+/**
+ * The free minutes a day the key's runs get on Oya's own model, so the app can say whose model is in use instead of
+ * calling the deployment's key "saved". 0 when it cannot be read: the settings still answer.
+ */
+const freeMinutes = (key: string): Promise<number> =>
+  Promise.resolve()
+    .then(() => container.billing.entitlements.freeMinutes(key))
+    .catch(() => 0);
 
 /** POST /config/model-test sends one fixed request using only the caller's saved provider key. */
 router.post('/config/model-test', authMiddleware, enforce('chat'), async (req, res) => {

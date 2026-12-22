@@ -9,7 +9,7 @@ import { BYTES_PER_MIB, MS_PER_MINUTE, SECONDS_PER_HOUR } from '../../platform/c
 /** Micro-USD in a cent: the hosted model is reported in cents of its cost. */
 const MICRO_USD_PER_CENT = 10_000;
 /** Seconds in a minute: cloud time is reported in minutes. */
-const SECONDS_PER_MINUTE = 60;
+export const SECONDS_PER_MINUTE = 60;
 
 /** One plan's allowances. */
 export type Plan = {
@@ -45,6 +45,17 @@ export const TRIAL_AGENT_STEPS = Number(process.env.OYA_TRIAL_AGENT_STEPS) || DE
 /** The window the trial's steps are counted over. */
 export const TRIAL_WINDOW_HOURS = 24;
 
+/** Minutes a day a Free person's agent runs may spend on Oya's own model before they need their own key. */
+export const DEFAULT_FREE_HOSTED_MINUTES = 30;
+/** The same, as OYA_FREE_HOSTED_MINUTES sets it. */
+export const FREE_HOSTED_MINUTES = Number(process.env.OYA_FREE_HOSTED_MINUTES) || DEFAULT_FREE_HOSTED_MINUTES;
+/** The window the free minutes are counted over: they come back this long after they were used. */
+export const FREE_HOSTED_WINDOW_HOURS = 24;
+/** The usage counter the free minutes are counted from, in seconds. It is a limit, not a price, so it is no meter. */
+export const HOSTED_SECONDS = 'hosted_llm_seconds';
+/** Free's hosted model cost a period, in micro-USD: a backstop the daily minutes reach first, about five dollars. */
+const FREE_LLM_MICRO_USD = 5_000_000;
+
 /** Every plan by name. Free is what anyone without a paid subscription is on. */
 export const PLANS = {
   free: {
@@ -52,7 +63,7 @@ export const PLANS = {
     proxyBytes: 0,
     concurrent: 3,
     steps: 500,
-    llmMicroUsd: 500_000,
+    llmMicroUsd: FREE_LLM_MICRO_USD,
     overage: false,
   },
   developer: {

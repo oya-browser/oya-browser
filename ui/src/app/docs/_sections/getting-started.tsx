@@ -328,11 +328,10 @@ function Connect() {
       </p>
       <Step n={1} title="Pick a way to connect">
         <p className="mb-3 text-[15px] leading-relaxed">
-          Every way is on that one screen. <strong>Continue with ChatGPT</strong> or <strong>Continue with Oya</strong>{' '}
-          to sign in with an account you have. Or click the AI app on this computer you want Oya in: Claude Code, Codex,
-          Cursor or VS Code. Below those, <strong>Use your own AI key</strong> takes a key from Gemini, Claude or
-          OpenRouter, and <strong>Connect to my own server</strong> takes a server address and an Oya key.{' '}
-          <strong>No AI for now, just browse</strong> skips setup.
+          Every way is on that one screen. <strong>Continue with Oya</strong> signs in with your Oya account. Under it,
+          click another way if you prefer: ChatGPT, or the AI app on this computer you want Oya in (Claude Code, Codex,
+          Cursor or VS Code). <strong>Your AI key</strong> takes a key from Gemini, Claude or OpenRouter.{' '}
+          <strong>Just browse</strong>, at the bottom, skips setup.
         </p>
       </Step>
       <ConnectSteps />

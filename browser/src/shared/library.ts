@@ -35,6 +35,14 @@ export interface LibrarySnapshot {
 }
 /** Three independent collections share the search interface. */
 export type LibraryKind = keyof LibrarySnapshot;
+/**
+ * Every page the shell draws in a tab of its own: the three collections, and the workflow studio's full page. A tab's
+ * `collection` is one of these, so every "not a web page" guard covers them all; only a `LibraryKind` reads the library.
+ */
+export type ShellPageKind = LibraryKind | 'workflows';
+/** Whether a shell page is one of the library's collections. */
+export const isLibraryKind = (kind: unknown): kind is LibraryKind =>
+  kind === 'bookmarks' || kind === 'history' || kind === 'downloads';
 /** Commands are validated again against current main-process data; 'reveal' shows a download in its folder. */
 export type LibraryAction = 'open' | 'bookmark' | 'remove' | 'manage' | 'reveal';
 

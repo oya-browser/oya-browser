@@ -119,9 +119,9 @@ export function ManualView({ vm }: ViewProps<SetupViewModel>) {
         placeholder="Oya Browser"
         hint={<div className="hint">This is the name you’ll see on your dashboard</div>}
       />
-      <button className="btn-connect setup-primary" id="btn-connect" disabled={busy} onClick={() => void vm.connect()}>
+      <Button variant="primary" block id="btn-connect" disabled={busy} onClick={() => void vm.connect()}>
         {busy ? TEXT.connecting : TEXT.connect}
-      </button>
+      </Button>
     </div>
   );
 }

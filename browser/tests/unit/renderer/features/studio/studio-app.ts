@@ -73,6 +73,8 @@ interface Options {
   storage?: any;
   /** The control gate: { blocked, admit }. */
   gate?: any;
+  /** The way back to a web tab from the studio's full page. */
+  toWebTab?: () => Promise<void>;
   /** Make Copy code fail. */
   clipboardFails?: boolean;
 }
@@ -93,8 +95,9 @@ export async function studioApp(options: Options = {}) {
       copied.push(text);
     },
   };
-  const recordGate = { blocked: () => !!gate.blocked, admit: async () => gate.admit !== false };
-  const vm = new StudioViewModel({ bridge: fake.bridge, shell, panel, gate: recordGate, clipboard });
+  const recordGate = { blocked: () => !!gate.blocked, admit: async () => (gate.asked?.(), gate.admit !== false) };
+  const { toWebTab } = options;
+  const vm = new StudioViewModel({ bridge: fake.bridge, shell, panel, gate: recordGate, clipboard, toWebTab });
   await settle();
   fake.emit('onWsStatus', { connected });
   const push = async () => (fake.emit('onWorkspace', ws.snapshot()), settle());

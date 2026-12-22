@@ -5,3 +5,4 @@ export { DIALOG_HELD, DIALOG_SAFE_ACTIONS } from './constants.ts';
 export type { Dialog, DialogText, DialogWait, DialogAnswer, AnsweredDialog } from './types.ts';
 export { DesktopDialogs } from './desktop.ts';
 export { dialogPresenter } from './windows.ts';
+export { installMessageBox, themedMessageBox, boxView } from './message-box.ts';

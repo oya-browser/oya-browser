@@ -14,6 +14,7 @@ import type {
   RunItem,
 } from '../../../../../../src/renderer/features/ask/view-models/ask-view-model.ts';
 import { chatting, disposeAll, file, settle, shown } from '../support.ts';
+import { modelNeed } from '../../../../../../src/renderer/features/ask/view-models/model-setup-view-model.ts';
 
 afterEach(() => (disposeAll(), mock.timers.reset()));
 
@@ -118,23 +119,70 @@ describe('AskViewModel', () => {
 
   it('asks for a model key instead of showing an error, and sends the question again once it is saved', async () => {
     const answers = [{ error: 'No LLM key', code: 'llm_unconfigured' }, { text: 'Done' }];
-    const { fake, ask } = await chatting({ sendChat: () => answers.shift(), saveModelKey: { ok: true } });
+    const { fake, ask, panel } = await chatting({ sendChat: () => answers.shift(), saveModelKey: { ok: true } });
     await ask.ask('find flights');
-    assert.equal(ask.model.state.open, true);
+    assert.equal(modelNeed(ask.model.state), 'key');
     assert.deepEqual(shown(ask), ['user: find flights']);
+    panel.show('model');
     ask.model.setKey('sk-ant-1');
     await ask.model.save();
     await settle();
+    assert.equal(panel.state.pane, 'chat', 'the panel returns to Ask, where the question goes again');
     assert.equal(fake.called('sendChat').length, 2);
     assert.deepEqual(shown(ask), ['user: find flights', 'assistant: Done']);
   });
 
-  it('reopens the model card with the reason when the provider refuses the key', async () => {
+  it('shows the free-minutes notice with a way to add a key, and sends the stopped question again once one is saved', async () => {
+    const used = { error: 'Today’s 30 free minutes are used up.', code: 'free_minutes_used', plan: 'free', limit: 30 };
+    const answers: object[] = [used, { text: 'Done' }];
+    const { fake, ask } = await chatting({ sendChat: () => answers.shift(), saveModelKey: { ok: true } });
+    await ask.ask('find flights');
+    const notice = (ask.state.items.at(-1) as ChatMessage).notice;
+    assert.deepEqual(
+      [notice?.label, notice?.title, notice?.keyAction, notice?.action, notice?.usage],
+      ['FREE PLAN', 'Today’s 30 free minutes are used up', 'Add your own key', 'View plans', undefined],
+    );
+    assert.equal(ask.model.state.open, false);
+    ask.model.setKey('sk-made-up');
+    await ask.model.save();
+    await settle();
+    assert.deepEqual(fake.called('sendChat')[1][0], [{ role: 'user', content: 'find flights' }]);
+    assert.deepEqual(shown(ask), ['user: find flights', 'assistant: Done']);
+  });
+
+  it('asks the same task again after the free-minutes notice, where a double click would otherwise be dropped', async () => {
+    const used = { error: 'used', code: 'free_minutes_used' };
+    const { fake, ask } = await chatting({ sendChat: used });
+    await ask.ask('see it live');
+    await ask.ask('see it live');
+    assert.equal(fake.called('sendChat').length, 2);
+  });
+
+  it('repeats nothing on a later save once a new answer has come after the free-minutes notice', async () => {
+    const answers: object[] = [{ error: 'used', code: 'free_minutes_used' }, { text: 'Later' }];
+    const { fake, ask } = await chatting({ sendChat: () => answers.shift(), saveModelKey: { ok: true } });
+    await ask.ask('one');
+    await ask.ask('two');
+    ask.model.setKey('sk-made-up');
+    await ask.model.save();
+    await settle();
+    assert.equal(fake.called('sendChat').length, 2);
+    assert.equal((ask.state.items.at(-2) as ChatMessage).notice?.title, undefined);
+  });
+
+  it('says the model is not answering as a plain sentence, without the error prefix', async () => {
+    const down = { error: "Oya's model isn't answering right now.", code: 'llm_unavailable' };
+    const { ask } = await chatting({ sendChat: down });
+    await ask.ask('find flights');
+    assert.equal(shown(ask).at(-1), "assistant: Oya's model isn't answering right now.");
+  });
+
+  it('says the key was refused, with the provider’s reason, when the provider refuses it', async () => {
     const refused = { error: 'Your AI provider refused the request (401).', code: 'llm_rejected' };
     const { ask } = await chatting({ sendChat: refused });
     await ask.ask('find flights');
-    assert.equal(ask.model.state.open, true);
-    assert.equal(ask.model.state.error, refused.error);
+    assert.equal(modelNeed(ask.model.state), 'refused');
+    assert.equal(ask.model.state.refusal, refused.error);
     assert.deepEqual(shown(ask), ['user: find flights']);
   });
 
@@ -282,4 +330,34 @@ it('does not turn untrusted reply text or ordinary failures into a billing actio
   await send('hello');
   await answer({ error: 'Visit https://untrusted.test to upgrade' });
   assert.equal((ask.state.items.at(-1) as ChatMessage).notice, undefined);
+
+  it('keeps a question asked while signed out, without an error, and sends it at sign-in', async () => {
+    const status = { signedIn: false, hasLlmKey: true };
+    const { fake, ask, send } = await chatting({ modelStatus: () => status });
+    await send('read the title');
+    assert.equal(fake.called('sendChat').length, 0);
+    assert.deepEqual(shown(ask), ['user: read the title']);
+    status.signedIn = true;
+    fake.emit('onWsStatus', { connected: true });
+    await settle();
+    assert.equal(fake.called('sendChat').length, 1);
+  });
+
+  it('sends nothing at sign-in once the waiting question was cleared', async () => {
+    const status = { signedIn: false, hasLlmKey: true };
+    const { fake, ask, send } = await chatting({ modelStatus: () => status });
+    await send('read the title');
+    ask.clear();
+    status.signedIn = true;
+    fake.emit('onWsStatus', { connected: true });
+    await settle();
+    assert.equal(fake.called('sendChat').length, 0);
+  });
+
+  it('asks a waiting question once when it is asked again, as a double click does', async () => {
+    const { ask } = await chatting({ modelStatus: () => ({ signedIn: false, hasLlmKey: true }) });
+    await ask.ask('read the title');
+    await ask.ask('read the title');
+    assert.deepEqual(shown(ask), ['user: read the title']);
+  });
 });

@@ -192,6 +192,12 @@ engine are separate concerns; this requirement governs the control architecture.
   not before website execution. The complete desktop recording integration
   fixture now exercises native input, analyzer coexistence, secret masking,
   clear/discard, hidden controls, native file selection and same-origin frames.
+  Stock Electron (desktop) cannot name an embedded frame's owner, so its frames
+  are armed without a path: one nobody acts in adds no step, and one a person
+  acts in adds a single "not recorded" warning where they acted
+  (`native-output.ts`). An initial empty frame loads no preload there and is not
+  recorded at all. `npm run test:recording-stock` holds this on the engine the
+  desktop ships; `test:recording` covers the patched engine.
   Tab creation no longer reads a debugger to track recording frames, and
   no-persona setup no longer auto-attaches targets just for recording. Native
   multi-window tests forbid debugger access on every application renderer.

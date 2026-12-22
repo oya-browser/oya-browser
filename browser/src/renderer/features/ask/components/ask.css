@@ -537,7 +537,7 @@
 .chat-card-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 12px;
 }
 .chat-card-actions :first-child {
   margin-right: auto;
@@ -648,23 +648,6 @@
   gap: 6px;
   margin-top: 16px;
 }
-.chat-examples button {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-  color: var(--secondary);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition:
-    color var(--t-fast) var(--ease),
-    box-shadow var(--t-base) var(--ease);
-}
-.chat-examples button:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-}
 /* Your task: a quiet card with a mono label, the way a brief reads. */
 .chat-msg {
   font-size: var(--text-md);
@@ -713,7 +696,7 @@
   background: currentColor;
 }
 .chat-verdict.done {
-  background: color-mix(in srgb, var(--oya) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
   color: var(--accent);
 }
 .chat-verdict.failed {
@@ -730,6 +713,26 @@
 /* Signed out, the sign-in card is the only thing to do: the hero and its examples stay away until Ask can run. */
 .dev-pane:has(#chat-signin:not([hidden])) .chat-empty {
   display: none;
+}
+/* In a short panel the card keeps its height and the pane scrolls, where the card used to be squeezed under the composer. */
+#chat-signin {
+  flex: none;
+}
+.dev-pane:has(#chat-signin:not([hidden])) {
+  overflow-y: auto;
+}
+/* The notice that a model is needed keeps its height too, in the short docked panel. */
+#chat-model-need {
+  flex: none;
+}
+.dev-pane:has(#chat-model-need) {
+  overflow-y: auto;
+}
+/* A short window has no room for both: signing in is the thing to do, so the box waits until it is done. */
+@media (max-height: 700px) {
+  .dev-pane:has(#chat-signin:not([hidden])) .chat-input-bar {
+    display: none;
+  }
 }
 /* ── The run: what the agent is doing, live ── */
 .chat-run {
@@ -985,7 +988,7 @@
   gap: 8px;
   padding: 18px 16px 16px;
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-fill) 7%, var(--surface)), var(--surface) 60%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 7%, var(--surface)), var(--surface) 60%);
 }
 .trial-card-mark {
   display: grid;
@@ -994,7 +997,7 @@
   height: 28px;
   border-radius: 50%;
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent-fill) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 .trial-card-perks {
   display: grid;
@@ -1013,7 +1016,7 @@
 /* A reply where the agent stopped to ask: a normal reply under a "Needs your answer" pill in Oya's green,
    its dot pulsing while it waits, and the composer glowing where the answer goes. Quiet once answered. */
 .chat-verdict.asking {
-  background: color-mix(in srgb, var(--oya) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
   color: var(--accent);
 }
 .chat-msg.waiting .chat-verdict.asking::before {
@@ -1021,7 +1024,7 @@
 }
 @keyframes chat-asking {
   50% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--oya) 25%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 25%, transparent);
   }
 }
 .chat-msg.answered .chat-verdict.asking {

@@ -1,8 +1,8 @@
 /**
  * The workspace panel's frame around the panes: the resize handle, the
  * heading with Oya's mark (which shows the agent's state) and the close
- * button, the tool tabs (Ask, Record, Routines, Inspect) with arrow-key
- * movement, and the Inspect sub-tabs with Clear. The panes come in as children.
+ * button, the tool tabs (Ask, Model, Record, Routines) with arrow-key
+ * movement and "More" after them, and the Inspect sub-tabs with Clear. The panes come in as children.
  */
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { isRovingKey, useRovingFocus, useViewModel } from '../../hooks/index.ts';
@@ -10,15 +10,10 @@ import { IconButton, Tab, TabList, type OrbState } from '../../ui/index.ts';
 import './panel.css';
 import { RendererConstants as C } from '../../core/constants.ts';
 import type { PanelViewModel } from './panel-view-model.ts';
-import { INSPECT_PANES, type Pane } from './constants.ts';
+import { isInspect, moreTabFor, ROW_TABS, tabIdFor, type Pane, type PaneTab } from './constants.ts';
+import { MoreTools } from './more-tools.tsx';
 
-/** A tab: the pane it shows and what it says. */
-interface PaneTab {
-  /** The pane. */
-  pane: Pane;
-  /** The tab's label. */
-  label: string;
-}
+export { tabIdFor };
 
 /** What a part of the frame is given. */
 interface PartProps {
@@ -26,30 +21,12 @@ interface PartProps {
   panel: PanelViewModel;
 }
 
-/** The tool tabs, in order: their pane and label. */
-const TOOL_TABS: readonly PaneTab[] = [
-  { pane: 'chat', label: 'Ask' },
-  { pane: 'record', label: 'Record' },
-  { pane: 'playbooks', label: 'Playbooks' },
-  { pane: 'routines', label: 'Routines' },
-  { pane: 'actions', label: 'Inspect' },
-];
-
 /** The Inspect sub-tabs: their pane and label. */
 const INSPECT_TABS: readonly PaneTab[] = [
   { pane: 'actions', label: 'Actions' },
   { pane: 'network', label: 'Activity' },
   { pane: 'source', label: 'Source' },
 ];
-
-/** The Inspect tab's id; the other tabs are `tool-tab-<pane>`. */
-const INSPECT_TAB_ID = 'inspect-tab';
-
-/** Whether `pane` is one of the Inspect tools. */
-const isInspect = (pane: Pane): boolean => INSPECT_PANES.includes(pane);
-
-/** The id of the tab that labels `pane`. */
-export const tabIdFor = (pane: Pane): string => (isInspect(pane) ? INSPECT_TAB_ID : 'tool-tab-' + pane);
 
 /** What the frame is given. */
 export interface PanelFrameProps {
@@ -61,27 +38,25 @@ export interface PanelFrameProps {
   children: ReactNode;
 }
 
-/** Arrow keys, Home and End move between the tool tabs; the last is Inspect. */
+/** Arrow keys, Home and End move between the tabs in the row. */
 function useToolTabKeys(panel: PanelViewModel) {
-  return useRovingFocus((index) =>
-    index === TOOL_TABS.length - 1 ? panel.showInspect() : panel.show(TOOL_TABS[index].pane),
-  );
+  return useRovingFocus((index) => panel.show(ROW_TABS[index].pane));
 }
 
-/** One tool tab. */
+/** One tab of the row. With a tool under "More" in view no tab is selected, so Ask keeps the row reachable by Tab. */
 function ToolTab({ panel, pane, label }: PartProps & PaneTab) {
   const { pane: shown } = useViewModel(panel);
-  const inspect = pane === 'actions';
-  const active = inspect ? isInspect(shown) : shown === pane;
-  const controls = inspect && active ? shown : pane;
+  const active = shown === pane;
+  const reachable = active || (pane === ROW_TABS[0].pane && !!moreTabFor(shown));
   return (
     <Tab
       className={active ? 'dev-tab active' : 'dev-tab'}
       data-pane={pane}
-      id={inspect ? INSPECT_TAB_ID : 'tool-tab-' + pane}
+      id={tabIdFor(pane)}
       selected={active}
-      aria-controls={'pane-' + controls}
-      onClick={() => (inspect ? panel.showInspect() : panel.show(pane))}
+      tabIndex={reachable ? 0 : -1}
+      aria-controls={'pane-' + pane}
+      onClick={() => panel.show(pane)}
     >
       {label}
     </Tab>
@@ -183,8 +158,8 @@ function ToolHeading({ panel, orb }: PartProps & Pick<PanelFrameProps, 'orb'>) {
     <header className="tool-heading">
       <span className="tool-title">
         <svg className="oya-mark panel-mark" id="panel-orb" viewBox="0 0 512 512" aria-hidden="true" data-state={orb}>
-          <circle className="mark-back" cx="276" cy="276" r="160" />
-          <circle className="mark-front" cx="236" cy="236" r="160" />
+          <circle className="mark-back" cx="278" cy="278" r="136" />
+          <circle className="mark-front" cx="234" cy="234" r="136" />
         </svg>
         Oya
       </span>
@@ -211,11 +186,14 @@ export function PanelFrame({ panel, orb, children }: PanelFrameProps) {
     <div className={shown ? 'dev-panel open' : 'dev-panel'} id="dev-panel" ref={root} inert={!open}>
       <ResizeHandle panel={panel} />
       <ToolHeading panel={panel} orb={orb} />
-      <TabList className="dev-panel-header" aria-label="Agent tools" onKeyDown={onTabKey}>
-        {TOOL_TABS.map(({ pane, label }) => (
-          <ToolTab key={pane} panel={panel} pane={pane} label={label} />
-        ))}
-      </TabList>
+      <div className="dev-panel-header">
+        <TabList className="dev-tabs" aria-label="Agent tools" onKeyDown={onTabKey}>
+          {ROW_TABS.map(({ pane, label }) => (
+            <ToolTab key={pane} panel={panel} pane={pane} label={label} />
+          ))}
+        </TabList>
+        <MoreTools panel={panel} />
+      </div>
       <InspectNav panel={panel} />
       {children}
     </div>

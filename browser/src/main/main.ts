@@ -71,7 +71,7 @@ import {
   WORLD_NAME_BYTES,
   SITE_PERMISSIONS_FILE,
 } from './app/constants.ts';
-import { DesktopDialogs, dialogPresenter } from './dialogs/index.ts';
+import { DesktopDialogs, dialogPresenter, installMessageBox } from './dialogs/index.ts';
 import { World, useFramePages, useStockWorld } from './native/index.ts';
 import { useDebugChannel, useDebugApplication, useNativeMouse, debugMouseTarget } from './browser-debug/index.ts';
 import { Observer } from './observe/observer.ts';
@@ -218,6 +218,8 @@ ctx.notifications = new Notifications({
   partition: () => ctx.persona.partitionName(),
   changed: () => ctx.shell.send('notifications-changed', null),
 });
+// Every question the app asks is drawn by the app, in its theme. Linux is the cloud runtime: nobody is there to read one.
+if (process.platform !== 'linux') installMessageBox(ctx);
 ctx.dialogs = new DesktopDialogs(
   (page) => (ctx.agentTab ? personMayUse(ctx, page) : ctx.control.snapshot().interactive),
   dialogPresenter(ctx),

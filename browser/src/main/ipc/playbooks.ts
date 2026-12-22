@@ -13,6 +13,16 @@ function nameOf(value: unknown): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error('Choose a playbook first.');
   return value.trim();
 }
+/** What an example says to a person who never signed in. */
+const SIGN_IN = 'Sign in with Oya to run this example.';
+/** What each action says when this browser has no project to call as; the showcase is offered to people who never signed in. */
+const OFFLINE: Record<string, string> = { showcase: SIGN_IN, ready: SIGN_IN };
+/** Marks the answer to a browser that never signed in. */
+const SIGNED_OUT = 'signed_out';
+/** What the showcase says while a signed-in browser is between connections, where "sign in" would be wrong. */
+const RECONNECTING = 'Oya is reconnecting. Try again in a moment.';
+/** What the others say. */
+const RECONNECT = 'Reconnect to Oya to open your playbooks.';
 /** Library operations, constrained to known routes rather than arbitrary shell HTTP. */
 export class PlaybookHandlers {
   /** Services kept in the main process. */
@@ -35,13 +45,20 @@ export class PlaybookHandlers {
   /** Rejects unknown commands and reports recoverable API failures to the pane. */
   async call(command: Payload): Promise<Payload> {
     try {
-      if (!this.api.canCall()) throw new Error('Reconnect to Oya to open your playbooks.');
       const action = String(command?.action);
+      if (!this.api.canCall()) return this.offline(action);
       if (!Object.hasOwn(this.commands, action)) throw new Error('Unknown playbook action.');
       return (await this.commands[action](command)) as Payload;
     } catch (error) {
       return { error: (error as Error).message };
     }
+  }
+  /** Why a call cannot go now: no project yet, or a project whose connection is down. */
+  private offline(action: string): Payload {
+    if (!Object.hasOwn(OFFLINE, action)) return { error: RECONNECT };
+    if (this.deps.config.values.apiKey) return { error: RECONNECTING };
+    // The code lets the start page offer the sign-in beside the reason, where the reason alone read as a dead button.
+    return { error: OFFLINE[action], code: SIGNED_OUT };
   }
   /** Read and write operations all use the current project credential. */
   private operations(): Record<string, (command: Payload) => Promise<unknown>> {
@@ -62,6 +79,10 @@ export class PlaybookHandlers {
   private runOperations(): Record<string, (command: Payload) => Promise<unknown>> {
     return {
       run: (c) => this.run(c),
+      // The server builds the example's task from its own cases; only its id comes from the shell, and the server allowlists it.
+      showcase: (c) => this.runner.start({}, `showcase/${encodeURIComponent(nameOf(c.example))}/runs`),
+      // Whether an example could start now: the start page asks before it hands a web example to Ask, so every example answers a signed-out person the same way.
+      ready: async () => ({}),
       status: (c) => this.api.get(`runs/${encodeURIComponent(nameOf(c.id))}`),
       respond: (c) => this.respond(c),
     };

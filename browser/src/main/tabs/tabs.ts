@@ -86,7 +86,7 @@ export interface TabSummary {
   /** Whether it is on the start page. */
   home: boolean;
   /** Local collection drawn by the shell, never inside the website view. */
-  collection?: import('../../shared/library.ts').LibraryKind;
+  collection?: import('../../shared/library.ts').ShellPageKind;
   /** Its icon as a data: URL, or null. */
   favicon: string | null;
   /** Whether commands target this tab, including a selected popup. */

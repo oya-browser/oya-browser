@@ -137,6 +137,22 @@ describe('runChat', () => {
     mock.restoreAll();
   });
 
+  it('words a failure of Oya’s own model on the hosted deployment as Oya’s, whatever the provider said', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_made_up';
+    for (const status of [401, 402, 503]) {
+      mock.method(globalThis, 'fetch', async () => new Response('secret provider text', { status }));
+      mock.method(globalThis, 'setTimeout', (fn: () => void) => (fn(), 0));
+      await assert.rejects(runChat(BROWSER, [{ role: 'user', content: 'x' }], { apiKey: 'new-person' }), (err: any) => {
+        assert.deepEqual([err.status, err.code], [502, 'llm_unavailable']);
+        assert.match(err.message, /Oya's model isn't answering right now\. This is on our side, not yours/);
+        assert.doesNotMatch(err.message, /secret provider text|API key|401/);
+        return true;
+      });
+      mock.restoreAll();
+    }
+    delete process.env.STRIPE_SECRET_KEY;
+  });
+
   it('reports provider credit failures without retrying or exposing the upstream body', async () => {
     const fetch = mock.method(
       globalThis,

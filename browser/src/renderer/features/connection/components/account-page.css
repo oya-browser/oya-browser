@@ -121,7 +121,7 @@
   background: var(--accent-fill);
   box-shadow:
     0 0 0 1px var(--accent-edge),
-    0 0 0 3px color-mix(in srgb, var(--accent-fill) 20%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--text) 20%, transparent);
 }
 .account-status[data-state='reconnecting'] .status-dot {
   background: var(--amber);

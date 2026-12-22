@@ -3,6 +3,7 @@ import type { WebContents, WebFrameMain } from 'electron';
 import {
   NativeRecordingInbox,
   NativeDocumentRecorder,
+  framePathSupported,
   recordingDocumentIsCurrent,
   type NativeRecordingDocument,
   type NativeRecordingMessage,
@@ -84,12 +85,22 @@ export class NativeRecordingChannel {
       await this.schedule(frame);
     } catch (error) {
       if (frame === main) throw error;
-      this.issue();
+      this.unarmed(frame);
     }
   }
   /** Native navigation readiness is event-driven; background failures remain visible in the workflow. */
   private changed(frame: WebFrameMain): void {
-    if (!this.closed) void this.schedule(frame).catch(() => this.issue());
+    if (!this.closed) void this.schedule(frame).catch(() => this.unarmed(frame));
+  }
+  /**
+   * A frame that would not arm is flagged: always the page itself, and an embedded frame where the
+   * engine can name it. Where it cannot (stock Electron), a page's ad and empty frames fail on every
+   * load, and flagging each one buried the person's own steps; a frame they act in reports itself
+   * instead (native-output.ts).
+   */
+  private unarmed(frame: WebFrameMain): void {
+    if (this.closed || this.page.isDestroyed()) return;
+    if (frame === this.page.mainFrame || framePathSupported(frame)) this.issue();
   }
   /** Concurrent events join one arm operation and arrange another identity check afterward. */
   private schedule(frame: WebFrameMain): Promise<void> {

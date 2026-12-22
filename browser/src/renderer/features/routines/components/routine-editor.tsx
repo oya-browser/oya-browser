@@ -229,7 +229,7 @@ export function RoutineEditor({ editor }: RoutineEditorProps) {
         <Button type="button" id="routine-cancel" onClick={() => editor.close()}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" id="routine-save">
+        <Button type="submit" variant="primary" compact id="routine-save">
           {editing ? EDITOR_TEXT.update : EDITOR_TEXT.create}
         </Button>
       </div>

@@ -1,6 +1,6 @@
 /**
- * The Ask pane (`#pane-chat`): New chat (ask-toolbar.tsx), the
- * Sign in and model cards, the conversation, and the input bar.
+ * The Ask pane (`#pane-chat`): New chat (ask-toolbar.tsx), the Sign in card,
+ * the notice that a model is needed, the conversation, and the input bar.
  */
 import { ASK_TEXT } from '../model/constants.ts';
 import { useViewModel } from '../../../hooks/index.ts';
@@ -8,7 +8,8 @@ import { Button, Icon } from '../../../ui/index.ts';
 import './ask.css';
 import type { RendererServices } from '../../../app/services.ts';
 import type { AskViewModel } from '../view-models/ask-view-model.ts';
-import { ModelCard } from './model-card.tsx';
+import { SignInCard } from './sign-in-card.tsx';
+import { modelNeed } from '../view-models/model-setup-view-model.ts';
 import { AskToolbar } from './ask-toolbar.tsx';
 import { Messages } from './messages.tsx';
 import { Composer } from './composer.tsx';
@@ -21,23 +22,28 @@ export interface AskPaneProps {
   ask: AskViewModel;
   /** The workspace panel: the pane in view, and whether it is open. */
   panel: RendererServices['panel'];
+  /** Opens the Model tab on its key field: the one place the model is set. */
+  onModel: () => void;
 }
 
-/** What the toolbar and the Sign in card are given. */
+/** What the pane's cards are given. */
 interface AskPartProps {
   /** The conversation and its collaborators. */
   ask: AskViewModel;
 }
 
-/** "Sign in to use Ask", while this browser has no project. */
-function SignInCard({ ask }: AskPartProps) {
-  const { signedIn } = useViewModel(ask.model);
+/** A question cannot run for want of a model, or the key was refused: says so, and opens the Model tab where it is fixed. */
+function ModelNotice({ ask, onModel }: AskPartProps & Pick<AskPaneProps, 'onModel'>) {
+  const state = useViewModel(ask.model);
+  const need = modelNeed(state);
+  if (!need) return null;
+  const text = ASK_TEXT.modelNeed[need];
   return (
-    <div className="chat-card" id="chat-signin" hidden={signedIn}>
-      <h2>Sign in to use Ask</h2>
-      <p>Ask runs on your Oya project. Signing in takes one click in your web browser.</p>
-      <Button type="button" variant="primary" id="chat-signin-button" onClick={() => ask.model.signIn()}>
-        Sign in with Oya
+    <div className="chat-card" id="chat-model-need" role="status">
+      <h2>{text.title}</h2>
+      <p>{state.refusal || text.body}</p>
+      <Button type="button" variant="primary" compact block id="chat-model-setup" onClick={onModel}>
+        {text.action}
       </Button>
     </div>
   );
@@ -51,7 +57,7 @@ function StepLimitCard({ ask }: AskPartProps) {
     <div className="chat-card" role="status">
       <h2>This run reached its step limit</h2>
       <p>Continue from the current page with a fresh run budget. Your account’s usage allowance still applies.</p>
-      <Button variant="primary" disabled={sending} onClick={() => void ask.continueRun()}>
+      <Button variant="primary" compact disabled={sending} onClick={() => void ask.continueRun()}>
         Continue task
       </Button>
       <Button disabled={sending} onClick={() => ask.clear()}>
@@ -79,7 +85,7 @@ function TrialCard({ ask }: AskPartProps) {
       </ul>
       <div className="chat-card-actions">
         <Button onClick={() => ask.dismissTrial()}>{ASK_TEXT.trialLater}</Button>
-        <Button variant="primary" onClick={() => ask.createAccount()}>
+        <Button variant="primary" compact onClick={() => ask.createAccount()}>
           {ASK_TEXT.trialCreate}
         </Button>
       </div>
@@ -88,17 +94,17 @@ function TrialCard({ ask }: AskPartProps) {
 }
 
 /** The Ask pane, shown while the panel is on Ask. */
-export function AskPane({ ask, panel, onViewPlaybook }: AskPaneProps) {
+export function AskPane({ ask, panel, onViewPlaybook, onModel }: AskPaneProps) {
   const { pane } = useViewModel(panel);
   return (
     <div className={pane === 'chat' ? 'dev-pane active' : 'dev-pane'} id="pane-chat">
       <AskToolbar ask={ask} />
-      <SignInCard ask={ask} />
-      <Messages ask={ask} onViewPlaybook={onViewPlaybook} />
+      <SignInCard model={ask.model} id="chat-signin" title={ASK_TEXT.askSignIn} />
+      <Messages ask={ask} onViewPlaybook={onViewPlaybook} onModel={onModel} />
       <StepLimitCard ask={ask} />
       <TrialCard ask={ask} />
-      <ModelCard model={ask.model} />
-      <Composer ask={ask} panel={panel} />
+      <ModelNotice ask={ask} onModel={onModel} />
+      <Composer ask={ask} panel={panel} onModel={onModel} />
     </div>
   );
 }

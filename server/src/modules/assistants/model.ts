@@ -1,6 +1,6 @@
 /** Ordinary texts use one admitted model call. Public web planning never receives private history or builder instructions. */
 import { chatText } from './chat-format.ts';
-import { admitModel, billUsage, rejectedProvider } from '../agent/chat.ts';
+import { admitModel, billUsage, oursToFix, rejectedProvider } from '../agent/chat.ts';
 import { chatCompletion, providerFor } from '../../platform/llm/index.ts';
 import { withoutRequestLlm } from '../config/request-llm.ts';
 import { resolveSaved } from '../config/service.ts';
@@ -347,7 +347,7 @@ async function completion(ctx, messages, tools?) {
   if (llm.baseUrl !== ctx.base) throw Error('Project model provider changed. Please retry.');
   const conf = providerRequest(ctx, llm);
   const request = { ...conf, messages: tools ? messages : closing(messages), effort: 'low', tools };
-  const result = await callProvider(ctx, request);
+  const result = await callProvider(ctx, request, oursToFix(llm));
   ctx.providers.billUsage({ apiKey: ctx.key, llm: { ...llm, model: ctx.model } }, result.usage);
   return result.choices?.[0]?.message;
 }
@@ -380,9 +380,9 @@ const FINISH_NOW = {
     'The lookups for this reply are finished and their results are above. Answer my message now in plain text from those results, following your instructions. Never say you cannot look things up, and name only places found in the results.',
 };
 /** Track the provider call after admission succeeds. */
-function callProvider(ctx, request) {
+function callProvider(ctx, request, ours: boolean) {
   return during(ctx.program, 'model', { model: ctx.model }, ctx.trace, ctx.signal, () =>
-    ctx.providers.chatCompletion(request).catch(rejectedProvider),
+    ctx.providers.chatCompletion(request).catch((err) => rejectedProvider(err, ours)),
   );
 }
 /** Apply the admitted credential and pinned model to one provider request. */

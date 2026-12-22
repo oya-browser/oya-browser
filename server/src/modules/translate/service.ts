@@ -9,7 +9,7 @@ import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { registry } from '../browsers/registry.ts';
 import { SERVER_RUN } from '../browsers/connection/constants.ts';
-import { admitModel, rejectedProvider, billUsage } from '../agent/chat.ts';
+import { admitModel, oursToFix, rejectedProvider, billUsage } from '../agent/chat.ts';
 
 /** One translate request, already validated by the route. */
 export interface TranslateBody {
@@ -81,7 +81,7 @@ const requestFor = async (llm, body: TranslateBody) => ({
 export async function translateTexts(apiKey: string, browserId: string, body: TranslateBody) {
   refuseServerRun(browserId);
   const { llm } = await admitModel(apiKey, browserId);
-  const reply = await chatCompletion(await requestFor(llm, body)).catch(rejectedProvider);
+  const reply = await chatCompletion(await requestFor(llm, body)).catch((err) => rejectedProvider(err, oursToFix(llm)));
   billUsage({ apiKey, llm }, reply.usage);
   return { texts: parsed(reply.choices?.[0]?.message?.content, body.texts.length) };
 }

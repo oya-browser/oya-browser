@@ -197,7 +197,7 @@ export class SetupViewModel extends ViewModel<SetupState> {
     void this.bridge.openConsole(this.state.server);
   }
 
-  /** "No AI for now, just browse". */
+  /** "Just browse". */
   skip(): void {
     this.onboarding.finish();
   }

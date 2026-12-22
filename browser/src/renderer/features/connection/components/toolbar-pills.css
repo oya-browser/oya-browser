@@ -29,7 +29,7 @@
   color: var(--accent);
 }
 .update-pill.attention:hover {
-  background: color-mix(in srgb, var(--accent-fill) 12%, var(--accent-soft));
+  background: color-mix(in srgb, var(--text) 12%, var(--accent-soft));
 }
 .update-pill:disabled {
   cursor: default;
@@ -165,7 +165,7 @@
   background: var(--accent-fill);
   box-shadow:
     0 0 0 1px var(--accent-edge),
-    0 0 0 3px color-mix(in srgb, var(--accent-fill) 20%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--text) 20%, transparent);
 }
 
 /* ── The profile button: the account's initial, with the connection as a dot on it (Chrome's place, the toolbar's end) ── */

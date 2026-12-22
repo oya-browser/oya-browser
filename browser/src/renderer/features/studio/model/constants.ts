@@ -87,6 +87,14 @@ export const TOGGLE_LABEL = {
   running: 'Resume recording',
 } as const;
 
+/** The toolbar's Record button: its label and tooltip when idle, starting, holding an unsaved recording, and recording; `%s` is the shortcut. */
+export const RECORD_BUTTON = {
+  idle: { label: 'Record', title: 'Record this tab (%s)' },
+  starting: { label: 'Record', title: 'Starting recording…' },
+  resume: { label: 'Resume', title: 'Resume recording (%s)' },
+  recording: { label: 'Stop', title: 'Stop recording (%s)' },
+} as const;
+
 /** The studio's stage, which the stylesheet reads from #pane-record[data-stage]. */
 export type Stage = keyof typeof TOGGLE_LABEL;
 

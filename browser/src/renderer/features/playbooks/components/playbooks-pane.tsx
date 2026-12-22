@@ -81,7 +81,7 @@ function Inputs({ vm }: Props) {
         <input type="checkbox" checked={state.autoHeal} onChange={(e) => vm.heal(e.target.checked)} />
         Repair changed pages using your model
       </label>
-      <Button variant="primary" onClick={() => void vm.run()}>
+      <Button variant="primary" compact className="pb-start" onClick={() => void vm.run()}>
         Run in this browser
       </Button>
     </fieldset>
@@ -182,7 +182,7 @@ export function PlaybooksPane({ vm, panel }: Props & { /** Workspace selection. 
   return (
     <div id="pane-playbooks" className={pane === 'playbooks' ? 'dev-pane active' : 'dev-pane'}>
       <div className="pb-body">
-        <header className="pb-actions">
+        <header className="pane-head">
           <h2>Playbooks</h2>
           <IconButton
             icon="reload"

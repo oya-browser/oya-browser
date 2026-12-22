@@ -84,6 +84,8 @@ export interface ModelStatus {
   signedIn?: boolean;
   /** The project has a model key. */
   hasLlmKey?: boolean;
+  /** Minutes a day on Oya's own model, when that is what the project runs on; 0 or absent otherwise. */
+  freeMinutes?: number;
   /** The providers the server offers. */
   catalog?: CatalogEntry[];
   /** The provider in use. */

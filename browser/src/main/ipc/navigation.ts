@@ -36,6 +36,7 @@ type Deps = Pick<
 type Channel =
   | 'address-suggestions'
   | 'show-library'
+  | 'show-workflows'
   | 'read-library'
   | 'library-action'
   | 'download-action'
@@ -72,6 +73,7 @@ export class NavigationHandlers {
   readonly handlers: HandlersOf<Channel> = {
     'address-suggestions': (_e, query) => addressSuggestions(this.deps.library, query),
     'show-library': (_e, kind) => new LibraryMenu(this.deps).show(kind),
+    'show-workflows': () => new LibraryMenu(this.deps).showWorkflows(),
     'read-library': (_e, id) => readLibrary(this.deps, id),
     'library-action': (_e, id, action, url) => changeLibrary(this.deps, id, action, url),
     'download-action': (_e, id, action) => runDownloadAction(this.deps, id, action),

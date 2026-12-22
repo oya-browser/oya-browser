@@ -8,9 +8,9 @@ import { PasswordButton } from '../features/passwords/index.ts';
 import { NotificationsButton, NotificationsCenter } from '../features/notifications/index.ts';
 import { ProfilesCard } from '../features/profiles/index.ts';
 import { BrowserFooter } from './browser-footer.tsx';
-import { useViewModel } from '../hooks/index.ts';
+import { incognito, useViewModel } from '../hooks/index.ts';
 import { IconButton } from '../ui/index.ts';
-import type { ShellViewModels } from './view-models.ts';
+import { modelOpener, type ShellViewModels } from './view-models.ts';
 import { useRootEffects } from './use-root-effects.ts';
 import { PanelFrame } from './panel/panel-frame.tsx';
 import {
@@ -28,8 +28,8 @@ import { BookmarksBar, FindBar, ShareChipButton, Toolbar } from '../features/too
 import { LibraryPage } from '../features/library/index.tsx';
 import { StartPage } from '../features/start/index.ts';
 import { PlaybooksPane } from '../features/playbooks/index.ts';
-import { AskPane } from '../features/ask/index.ts';
-import { RecordPane } from '../features/studio/index.ts';
+import { AskPane, ModelPane } from '../features/ask/index.ts';
+import { RecordButton, RecordPane, WorkflowsPage } from '../features/studio/index.ts';
 import { RoutinesPane } from '../features/routines/index.ts';
 import { ActionsPane, NetworkPane, SourcePane } from '../features/inspect/index.ts';
 import { PageFormatSelect } from './page-format-select.tsx';
@@ -88,6 +88,7 @@ function BrowserChrome({ vms }: ShellRootProps) {
         <ShareChipButton vm={vms.toolbar.share} />
         <UpdatePill vm={c.updates} />
         <ControlBar vm={vms.control} />
+        {incognito() ? null : <RecordButton vm={vms.studio} />}
       </Toolbar>
       <BookmarksBar vm={vms.toolbar.bookmarks} />
       <FindBar vm={vms.toolbar.find} platform={vms.env.platform} />
@@ -109,7 +110,9 @@ function Workspace({ vms }: ShellRootProps) {
         ask={ask}
         panel={vms.panel}
         onViewPlaybook={(name) => void vms.playbooks.open(name)}
+        onModel={modelOpener(vms.env, vms.panel)}
       />
+      <ModelPane model={ask.model} panel={vms.panel} />
       <PlaybooksPane vm={vms.playbooks} panel={vms.panel} />
       <RoutinesPane routines={vms.routines} panel={vms.panel} />
       <ActionsPane actions={vms.inspect.actions} panel={vms.panel} />
@@ -117,11 +120,29 @@ function Workspace({ vms }: ShellRootProps) {
       <RecordPane
         vm={vms.studio}
         active={pane === 'record'}
+        onPage={useWorkflowsShown(vms)}
         controlBlocked={recordBlocked}
         onViewPlaybook={(name) => void vms.playbooks.open(name)}
       />
       <SourcePane source={vms.inspect.source} panel={vms.panel} />
     </PanelFrame>
+  );
+}
+
+/** Whether the workflows page is the tab in view and a person may act on it: the rule the library's pages follow. */
+function useWorkflowsShown(vms: ShellViewModels): boolean {
+  const { tabs } = useViewModel(vms.tabs.strip);
+  const { control } = useViewModel(vms.control);
+  const open = tabs.find((tab) => tab.active)?.collection === 'workflows';
+  return open && !(control && !control.pageInteractive && !control.interactive);
+}
+
+/** The studio as a page of its own, over the blank view of its tab. */
+function Workflows({ vms }: ShellRootProps) {
+  const view = (name: string) => void vms.playbooks.open(name);
+  const blocked = useRecordBlocked(vms);
+  return (
+    <WorkflowsPage vm={vms.studio} shown={useWorkflowsShown(vms)} controlBlocked={blocked} onViewPlaybook={view} />
   );
 }
 
@@ -176,6 +197,7 @@ export function ShellRoot({ vms }: ShellRootProps) {
       <PageBackdrop vm={vms.chrome.backdrop} />
       <StartPage vm={vms.start} />
       <LibraryPage vms={vms} />
+      <Workflows vms={vms} />
       <Launch vm={vms.chrome.launch} />
       <Workspace vms={vms} />
       <BrowserFooter vms={vms} />

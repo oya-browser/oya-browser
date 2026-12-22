@@ -8,13 +8,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACCOUNT, studioApp, settle } from '../studio-app.ts';
 import {
-  expandLabel,
   finishCopy,
   finishTitle,
   isDisabled,
   saveLabel,
 } from '../../../../../../src/renderer/features/studio/model/studio-model.ts';
-import { RendererConstants as C } from '../../../../../../src/renderer/core/constants.ts';
 
 /** The workspace commands sent, by type. */
 const sent = (fake: { called(method: string): unknown[][] }) =>
@@ -97,6 +95,16 @@ describe('StudioActions', () => {
     await vm.actions.recordShortcut();
     assert.equal(fake.called('toggleDevPanel').length, 1);
     assert.equal(vm.state.tab, 'steps');
+    assert.equal(fake.called('startRecording').length, 1);
+  });
+
+  it('resumes an unsaved workflow from the toolbar, and starts a new one once it is saved to Oya', async () => {
+    const { vm, fake } = await studioApp({ commands: { 'resume-recording': (_c) => ({}) } });
+    await vm.actions.recordFromToolbar();
+    assert.ok(sent(fake).includes('resume-recording'));
+    assert.equal(fake.called('startRecording').length, 0);
+    vm.set({ snapshot: { ...vm.state.snapshot!, saved: true } });
+    await vm.actions.recordFromToolbar();
     assert.equal(fake.called('startRecording').length, 1);
   });
 
@@ -296,13 +304,19 @@ describe('StudioActions', () => {
     assert.equal(fake.called('saveRecording').length, 0);
   });
 
-  it('names the Expand control after the panel’s real width, even after a drag, and toggles it', async () => {
+  it('opens the studio\u2019s full page from Open full view', async () => {
     const { vm, fake } = await studioApp();
-    assert.equal(expandLabel(vm.state.panelWidth), 'Expand workspace');
-    await vm.actions.expand();
-    fake.emit('onShellLayout', { panelWidth: C.PANEL_MAX_WIDTH, panelHeight: 260, reveal: C.PANEL_MAX_WIDTH });
-    assert.equal(expandLabel(vm.state.panelWidth), 'Compact workspace');
-    await vm.actions.expand();
-    assert.deepEqual(fake.called('resizeDevPanel'), [[C.PANEL_MAX_WIDTH], [C.PANEL_COMPACT_WIDTH]]);
+    await vm.actions.fullView();
+    assert.equal(fake.called('showWorkflows').length, 1);
+  });
+
+  it('goes back to a web tab before it asks for control and starts recording', async () => {
+    const order: string[] = [];
+    const toWebTab = async () => void order.push('web tab');
+    const answers = { startRecording: () => void order.push('start'), stopRecording: () => void order.push('stop') };
+    const gate = { admit: true, asked: () => void order.push('control') };
+    const { vm } = await studioApp({ steps: [], toWebTab, answers, gate });
+    await vm.actions.toggleRecording();
+    assert.deepEqual(order, ['web tab', 'control', 'start']);
   });
 });

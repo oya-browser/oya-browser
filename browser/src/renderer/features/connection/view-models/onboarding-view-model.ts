@@ -68,9 +68,10 @@ export class OnboardingViewModel extends ViewModel<OnboardingState> {
   constructor(bridge: OnboardingBridge, ready: () => void) {
     super({ path: null, page: 'choices', busy: false, error: '', connected: false, chatgptReady: false, step: 0 });
     this.bridge = bridge;
-    // "Continue with Oya" is the developer route: after sign-in, walk through the control panel.
+    // After "Continue with Oya" the last optional page is all that stands before the start page: the control panel
+    // walkthrough used to come first and kept a new person four screens away from seeing Oya work. It lives in Settings.
     this.technical = new TechnicalSetupViewModel(bridge, () =>
-      this.set({ path: 'expert', page: 'guide', step: 0, connected: true, error: '' }),
+      this.set({ path: 'expert', page: 'optional', step: 0, connected: true, error: '' }),
     );
     this.ready = ready;
     this.watch();

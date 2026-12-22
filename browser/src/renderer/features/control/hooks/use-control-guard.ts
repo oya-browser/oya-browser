@@ -1,7 +1,7 @@
 /**
  * The watch-only guard and gate, which act on toolbar controls other features
  * render (Back, Forward, Reload, New tab, a tab's close, Start recording, the
- * address bar), found by id as the legacy shell did:
+ * address bar, and the toolbar's Record), found by id as the legacy shell did:
  * - the guard refuses their clicks in the capture phase, before React's own
  *   listeners, pointing at Take control instead; Start recording takes
  *   control, then presses itself again;
@@ -15,7 +15,7 @@ import {
   type ControlState,
   type ControlViewModel,
 } from '../view-models/control-view-model.ts';
-import { ACTION_ID, ADDRESS_ID, GUARDED, NEW_TAB_ID, PAGE_ACTIONS, RECORD_ID } from '../model/constants.ts';
+import { ACTION_ID, ADDRESS_ID, GUARDED, NEW_TAB_ID, PAGE_ACTIONS, RECORD_IDS } from '../model/constants.ts';
 
 /** The guarded control a click landed on, if any. */
 function guardedTarget(event: MouseEvent): HTMLElement | null {
@@ -30,15 +30,19 @@ function ownsTarget(target: HTMLElement): boolean {
   return target.id === NEW_TAB_ID || (target.matches('.tab-close') && !target.closest('.tab-item.agent'));
 }
 
+/** The control as it is drawn now: taking control can redraw the view that held `target`, and a click on the old element goes nowhere. */
+const live = (target: HTMLElement): HTMLElement | null =>
+  target.isConnected ? target : document.getElementById(target.id);
+
 /** Refuses a click on a page action while watch-only; Start recording takes control first. */
 function guardClick(event: MouseEvent, vm: ControlViewModel): void {
   const target = guardedTarget(event);
   if (!target) return;
-  const verdict = vm.guard(target.id === RECORD_ID, ownsTarget(target));
+  const verdict = vm.guard(RECORD_IDS.includes(target.id), ownsTarget(target));
   if (verdict === 'allow') return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if (verdict === 'take') void vm.acquire().then((ok) => ok && target.click());
+  if (verdict === 'take') void vm.acquire().then((ok) => ok && live(target)?.click());
   else document.getElementById(ACTION_ID)?.focus();
 }
 
@@ -61,7 +65,7 @@ export function useControlGate(state: ControlState): void {
 /** Marks each page action blocked or not, and the address bar read-only or not. */
 function applyGate({ pageBlocked, newTabBlocked, recordBlocked }: Blocked): void {
   for (const id of PAGE_ACTIONS) {
-    const blocked = id === RECORD_ID ? recordBlocked : id === NEW_TAB_ID ? newTabBlocked : pageBlocked;
+    const blocked = RECORD_IDS.includes(id) ? recordBlocked : id === NEW_TAB_ID ? newTabBlocked : pageBlocked;
     document.getElementById(id)?.toggleAttribute('data-control-blocked', blocked);
     document.getElementById(id)?.setAttribute('aria-disabled', String(blocked));
   }

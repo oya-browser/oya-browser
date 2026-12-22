@@ -88,7 +88,7 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.panelMoving === 'false');
   await page.locator('#chat-model-open').waitFor({ state: 'visible' });
 
-  // 1. Server to desktop: the card opens on what the console chose, not on "Claude".
+  // 1. Server to desktop: the Model tab opens on what the console chose, not on "Claude".
   await page.locator('#chat-model-open').click();
   await page.locator('#chat-model').waitFor({ state: 'visible' });
   await page.waitForFunction(() => document.documentElement.dataset.panelMoving === 'false');
@@ -107,14 +107,15 @@ try {
   await page.locator('#chat-model-search').fill('4o mini');
   await page.locator('#chat-model-search').press('Enter');
   await page.locator('#chat-model-save').click();
-  await page.locator('#chat-model').waitFor({ state: 'hidden' });
+  await page.locator('#chat-model-saved').filter({ hasText: 'Saved.' }).waitFor();
   const saved = await config();
   assert.equal(saved.llm_provider, 'openai');
   assert.equal(saved.chat_model, 'gpt-4o-mini');
   assert.equal(saved.openai_api_key, '••••1234', 'the key typed in the console is kept');
   assert.equal(saved.effective.hasLlmKey, true);
 
-  // 3. Server to desktop again, with the card closed: the push reaches the desktop by itself.
+  // 3. Server to desktop again, with the Model tab out of view: the push reaches the desktop by itself.
+  await page.getByRole('tab', { name: 'Ask', exact: true }).click();
   await setConfig({ llm_provider: 'openai', chat_model: 'gpt-6-sol' });
   await until(
     () => page.evaluate(() => window.oyaShell.ask.state.current.model.state.status?.model === 'gpt-6-sol'),
@@ -139,7 +140,7 @@ try {
   await page.locator('#chat-model-error').waitFor({ state: 'visible' });
   await page.locator('#chat-model-key').fill('sk-or-test-5678');
   await page.locator('#chat-model-save').click();
-  await page.locator('#chat-model').waitFor({ state: 'hidden' });
+  await page.locator('#chat-model-saved').filter({ hasText: 'Saved.' }).waitFor();
   const switched = await config();
   assert.deepEqual(
     [switched.llm_provider, switched.chat_model, switched.openai_api_key, switched.effective.baseUrl],

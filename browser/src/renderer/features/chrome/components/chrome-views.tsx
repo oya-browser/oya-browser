@@ -29,8 +29,8 @@ export function BrandMark({ vm }: ChromeProps<AgentActivityViewModel>) {
       aria-hidden="true"
       data-state={active ? 'thinking' : 'idle'}
     >
-      <circle className="mark-back" cx="276" cy="276" r="160" />
-      <circle className="mark-front" cx="236" cy="236" r="160" />
+      <circle className="mark-back" cx="278" cy="278" r="136" />
+      <circle className="mark-front" cx="234" cy="234" r="136" />
     </svg>
   );
 }

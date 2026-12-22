@@ -7,7 +7,12 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Entitlements } from '../../../../src/modules/billing/entitlements.ts';
-import { PLANS, RESERVATION_MS, TRIAL_AGENT_STEPS } from '../../../../src/modules/billing/constants.ts';
+import {
+  FREE_HOSTED_MINUTES,
+  PLANS,
+  RESERVATION_MS,
+  TRIAL_AGENT_STEPS,
+} from '../../../../src/modules/billing/constants.ts';
 import { SERVER } from '../../../../src/modules/billing/reservations.ts';
 import { HttpError } from '../../../../src/platform/errors.ts';
 import { Status } from '../../../../src/platform/http-status.ts';
@@ -45,6 +50,7 @@ function fixture({
     billTo: (key, userId) => billed.push(`${key}>${userId}`),
     ownsModel: (key) => ownModel.has(key),
     modelOf: () => model.name,
+    defaultModel: () => 'gpt-4o-mini',
     licenseAdmit: (count) => (license.push(count), { ok: count <= 5, message: 'needs a license' }),
     hostedDeployment: () => hostedDeployment,
     upgradeUrl: () => 'https://console.test/dashboard/billing',
@@ -68,7 +74,8 @@ describe('Entitlements', () => {
   it('rechecks admin upgrades and extra step grants on the next attempt without a reconnect', async () => {
     const rows: Record<string, any> = {};
     const used = { agent_steps: PLANS.free.steps };
-    const { e } = fixture({ rows, used });
+    const { e, ownModel } = fixture({ rows, used });
+    ownModel.add('k-u'); // the month's steps hold a Free person's own model; on Oya's model the day's minutes do
     await assert.rejects(e.admitAgent('k-u'), { code: 'plan_limit' });
     rows.u = { user_id: 'u', admin_plan: 'startup' };
     await e.admitAgent('k-u');
@@ -204,6 +211,58 @@ describe('Entitlements', () => {
     await assert.rejects(e.admitAgent('k-u'), { code: 'plan_limit' });
     ownModel.add('k-u');
     await e.admitAgent('k-u');
+  });
+
+  it('stops a Free person on Oya’s model once the day’s free minutes are used, saying when they return', async () => {
+    const { e } = fixture({ used: { hosted_llm_seconds: FREE_HOSTED_MINUTES * 60 } });
+    await assert.rejects(e.admitAgent('k-u'), (err: any) => {
+      assert.deepEqual(
+        [err.status, err.code, err.limit, err.plan],
+        [402, 'free_minutes_used', FREE_HOSTED_MINUTES, 'free'],
+      );
+      assert.match(err.message, /free minutes are used up\. They return 24 hours after you use them/);
+      assert.equal(err.used, undefined);
+      return true;
+    });
+    await assert.doesNotReject(
+      fixture({ used: { hosted_llm_seconds: FREE_HOSTED_MINUTES * 60 - 1 } }).e.admitAgent('k-u'),
+    );
+  });
+
+  it('runs a Free person’s free minutes on the deployment’s default model only, so a dearer one cannot drain them', async () => {
+    const { e, model } = fixture({ rows: { p: paid('developer') } });
+    model.name = 'gpt-4o';
+    await assert.rejects(e.admitAgent('k-u'), {
+      status: 400,
+      code: 'model_not_hosted',
+      message: /free minutes run on gpt-4o-mini/,
+    });
+    await assert.rejects(e.admitAgent('k-u', 'gpt-4.1'), { status: 400, code: 'model_not_hosted' });
+    await assert.doesNotReject(e.admitAgent('k-p'));
+  });
+
+  it('does not cut a Free person’s free minutes short at the month’s steps, which still hold their own model', async () => {
+    const { e, ownModel } = fixture({ used: { agent_steps: PLANS.free.steps * 3 } });
+    await assert.doesNotReject(e.admitAgent('k-u'));
+    ownModel.add('k-u');
+    await assert.rejects(e.admitAgent('k-u'), { status: 402, code: 'plan_limit' });
+  });
+
+  it('never holds a person’s own model, or a paid plan, to the free minutes', async () => {
+    const spent = { hosted_llm_seconds: FREE_HOSTED_MINUTES * 600 };
+    const own = fixture({ used: spent });
+    own.ownModel.add('k-u');
+    await assert.doesNotReject(own.e.admitAgent('k-u'));
+    await assert.doesNotReject(fixture({ used: spent, rows: { u: paid('developer') } }).e.admitAgent('k-u'));
+  });
+
+  it('tells the app the free minutes only for a Free person’s key on Oya’s model', async () => {
+    const { e, ownModel } = fixture({ rows: { p: paid('developer') } });
+    assert.equal(await e.freeMinutes('k-u'), FREE_HOSTED_MINUTES);
+    assert.equal(await e.freeMinutes('k-p'), 0);
+    assert.equal(await e.freeMinutes('env-key'), 0);
+    ownModel.add('k-u');
+    assert.equal(await e.freeMinutes('k-u'), 0);
   });
 
   it('runs the hosted model only on models it prices, whatever the plan', async () => {

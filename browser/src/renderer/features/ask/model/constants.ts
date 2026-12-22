@@ -43,6 +43,7 @@ export const ASK_TEXT = {
   /** The model card's titles and key help. */
   modelTitle: 'AI model',
   connectTitle: 'Connect an AI model',
+  ownKey: 'Ask runs on your own key. It is saved to your project, so the console shows the same.',
   keyKept: 'Your saved key is kept. Paste a new one only to replace it.',
   keySaved: '••••••••  saved',
   keyPlaceholder: 'API key',
@@ -56,7 +57,15 @@ export const ASK_TEXT = {
   trialLater: 'Not now',
   /** The sign-in provider's words (ChatGPT). */
   signInHelp: 'Runs on your ChatGPT Plus or Pro plan, no API key. Sign in on this computer.',
-  signInWaiting: 'Finish signing in in your browser. This card updates when you are done.',
+  signInWaiting: 'Finish signing in in your browser. This tab updates when you are done.',
+  modelSaved: 'Saved.',
+  modelSaving: 'Saving…',
+  modelSignIn: 'Sign in to set a model',
+  askSignIn: 'Sign in to use Ask',
+  modelNeed: {
+    key: { title: 'Connect an AI model', body: 'Ask needs a model to run.', action: 'Set up model' },
+    refused: { title: 'Your key was refused', body: '', action: 'Fix key' },
+  },
   signInButton: 'Sign in with ChatGPT',
   /** The model picker's words. */
   chooseModel: 'Choose a model',
@@ -74,6 +83,10 @@ export const ASK_TEXT = {
 
 /** The codes the server refuses a chat with when the project has no model key, or the provider refused it. */
 export const KEY_CODES: readonly string[] = ['llm_unconfigured', 'llm_rejected'];
+/** The refusal when the day's free minutes on Oya's model are used: a notice shows, and saving a key sends the question again. */
+export const FREE_MINUTES_CODE = 'free_minutes_used';
+/** The answer when the model did not reply after the retries: said plainly, without the error prefix. */
+export const UNAVAILABLE_CODE = 'llm_unavailable';
 
 /** The code for a key the provider refused; its error is shown on the model card. */
 export const REJECTED_CODE = 'llm_rejected';
@@ -183,3 +196,6 @@ export const STEP_DETAILS: Readonly<Record<string, string>> = {
   edit_text: 'operation',
   scroll: 'direction',
 };
+
+/** How soon after a conversation with a waiting question goes the tab strip must empty for that to be sign-in replacing the tabs, not the person closing one. */
+export const CARRY_MS = 5000;

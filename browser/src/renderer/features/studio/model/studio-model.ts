@@ -13,6 +13,7 @@ import {
   IPC_ERROR_PREFIX,
   NAME_RULE,
   PLACEHOLDER,
+  RECORD_BUTTON,
   RECORD_SHORTCUT,
   SAVE_SAY,
   SAY,
@@ -261,13 +262,6 @@ export function stepLimit(count: number, recording: boolean): string {
   return `${count} of ${MAX_STEPS} steps. Recording stops at ${MAX_STEPS}: finish this part, save it, and record the rest as a second workflow.`;
 }
 
-/** Whether the panel is at (or past) its expanded width. */
-export const isExpanded = (panelWidth: number): boolean => panelWidth >= C.PANEL_MAX_WIDTH;
-
-/** The Expand control's name, from the panel's real width. */
-export const expandLabel = (panelWidth: number): string =>
-  isExpanded(panelWidth) ? 'Compact workspace' : 'Expand workspace';
-
 /** The generated code's lines, or why there is none. */
 export const codeLines = (code: string): string[] => (code || SAY.noCode).split('\n');
 
@@ -296,3 +290,26 @@ export function runInputsFor(draft: Draft, typed: Record<string, string>, before
 /** The record button's tooltip, naming the shortcut: it moved off ⌘⇧R (Chrome's hard reload), so people no longer guess it. */
 export const toggleTitle = (platform: string): string =>
   `Start or stop recording (${platform.includes('Mac') ? RECORD_SHORTCUT.mac : RECORD_SHORTCUT.other})`;
+
+/** How the toolbar's Record button reads. */
+export interface RecordButtonLook {
+  /** Whether a recording is running: the button is then Stop. */
+  recording: boolean;
+  /** Whether a start or stop is under way. */
+  busy: boolean;
+  /** The button's word. */
+  label: string;
+  /** Its tooltip, naming the shortcut. */
+  title: string;
+}
+
+/** Whether the toolbar's Record would carry on a captured workflow: one with steps, not yet saved to Oya. */
+const resumable = ({ snapshot }: StudioState): boolean => !!snapshot?.draft.steps.length && !snapshot.saved;
+
+/** The toolbar's Record button for `state`: Stop while recording, so one button starts and ends a demonstration. */
+export function recordButtonLook(state: StudioState, platform: string): RecordButtonLook {
+  const { recording } = studioMode(state);
+  const text = RECORD_BUTTON[recording ? 'recording' : state.busy ? 'starting' : resumable(state) ? 'resume' : 'idle'];
+  const shortcut = platform.includes('Mac') ? RECORD_SHORTCUT.mac : RECORD_SHORTCUT.other;
+  return { recording, busy: state.busy, label: text.label, title: text.title.replace('%s', shortcut) };
+}

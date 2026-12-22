@@ -18,6 +18,7 @@ import { chatCompletion, providerFor } from '../../platform/llm.ts';
 import type { ModelTransport } from '../../platform/llm/index.ts';
 import { metrics } from '../../platform/metrics.ts';
 import * as usage from '../../platform/usage.ts';
+import { MS_PER_SECOND } from '../../platform/constants.ts';
 import {
   DEFAULT_MAX_ITERATIONS,
   AGENT_LOG,
@@ -576,13 +577,29 @@ async function openingRead(ctx: LoopContext, allMessages) {
   await handleToolCalls(ctx, allMessages, { content: null, tool_calls: [call] });
 }
 
+/**
+ * Books the time one step of a run spent on the operator's own model, however it ended: the Free plan's daily
+ * minutes are counted from it. Booked step by step, so the check before the next step sees a long run's time and
+ * a restart loses one step at most. shortcut: time spent waiting on a person counts too, split it out when runs
+ * wait often.
+ */
+async function timed<T>(ctx: Pick<LoopContext, 'apiKey' | 'llm'>, work: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    return await work();
+  } finally {
+    const seconds = Math.round((Date.now() - started) / MS_PER_SECOND);
+    if (ctx.llm.hosted) usage.record(ctx.apiKey, 'hosted_llm_seconds', seconds);
+  }
+}
+
 /** Loops until the model answers in text, or CHAT_MAX_ITERATIONS runs out. */
 export async function agentLoop(ctx: LoopContext, allMessages): Promise<AgentResult> {
   const maxIterations = parseInt(process.env.CHAT_MAX_ITERATIONS || DEFAULT_MAX_ITERATIONS, 10);
-  await openingRead(ctx, allMessages);
+  await timed(ctx, () => openingRead(ctx, allMessages));
   for (let iterations = 0; iterations < maxIterations; iterations++) {
     wrapUp(allMessages, maxIterations - iterations, maxIterations);
-    const text = stopRequested(ctx) || (await iterate(ctx, allMessages));
+    const text = stopRequested(ctx) || (await timed(ctx, () => iterate(ctx, allMessages)));
     if (text) return answered(ctx, text);
   }
   return withUsage(ctx, { text: 'Reached iteration limit.', toolCalls: [], limited: true, failed: true });

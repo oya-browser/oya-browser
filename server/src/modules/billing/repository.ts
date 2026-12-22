@@ -5,7 +5,7 @@
  */
 import { getConnection } from '../../platform/storage/index.ts';
 import { currentForPerson, personRow } from '../../platform/usage.ts';
-import { HOUR_CHARS, METERS } from './constants.ts';
+import { HOSTED_SECONDS, HOUR_CHARS, METERS } from './constants.ts';
 import { overrideFor } from './adjustment-repository.ts';
 export { creditsFor } from './adjustment-repository.ts';
 
@@ -55,7 +55,6 @@ export async function usageSince(userId: string, since: string, until?: string):
   const rows = await getConnection().select('usage', { api_key: personRow(userId), hour: { gte: hourStart(since) } });
   const stored = rows.filter((r) => String(r.hour) !== live.hour && (!until || String(r.hour) < hourStart(until)));
   const counted = !until || live.hour < hourStart(until) ? [...stored, live.counters] : stored;
-  return Object.fromEntries(
-    METERS.map((m) => [m.field, counted.reduce((sum, r) => sum + (Number(r[m.field]) || 0), 0)]),
-  );
+  const fields = [...METERS.map((m) => m.field), HOSTED_SECONDS];
+  return Object.fromEntries(fields.map((f) => [f, counted.reduce((sum, r) => sum + (Number(r[f]) || 0), 0)]));
 }

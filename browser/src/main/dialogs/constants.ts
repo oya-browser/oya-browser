@@ -17,12 +17,14 @@ export const DIALOG_WINDOW_OPTIONS = {
   width: NATIVE_DIALOG.WIDTH,
   height: NATIVE_DIALOG.HEIGHT,
   show: false,
-  title: 'Oya · Page dialog',
+  title: 'Oya',
   resizable: false,
   minimizable: false,
   maximizable: false,
   backgroundColor: '#1a1a1a',
 };
+/** A light sheet's first paint: paper, so it does not flash dark before its page loads. */
+export const DIALOG_LIGHT_BACKGROUND = '#f7f5f0';
 /** A sheet's own content cannot create another dialog, webview or privileged renderer. */
 export const DIALOG_WEB_PREFERENCES = {
   sandbox: true,

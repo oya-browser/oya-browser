@@ -4,7 +4,7 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 .pb-body h2,
 .pb-body h3 {
@@ -19,8 +19,8 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.pb-actions h2 {
-  margin-right: auto;
+.pb-start {
+  align-self: flex-start;
 }
 .pb-field {
   display: flex;

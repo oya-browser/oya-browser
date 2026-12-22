@@ -42,22 +42,10 @@
 }
 .setup-btns {
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 .setup-btns button {
   flex: 1;
-  min-height: 40px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.setup-btns button:disabled {
-  opacity: 0.5;
-  cursor: wait;
 }
 /* Hints stay lighter than typed text so an empty field never looks filled in. */
 .setup-screen ::placeholder {
@@ -71,7 +59,6 @@ body.mode-browsing .setup-screen {
   /* No gray text in onboarding: low-contrast copy gets skipped, so secondary text uses the body color. */
   --secondary: var(--text);
   --setup-width: 640px;
-  --setup-wide: 1000px;
   --setup-space: 28px;
   --setup-gap: 16px;
   --setup-target: 44px;
@@ -94,9 +81,6 @@ body.mode-browsing .setup-screen {
 }
 .setup-screen input {
   min-height: var(--setup-target);
-}
-.setup-screen[data-view='checklist'][data-page='choices'] .setup-card {
-  width: var(--setup-wide);
 }
 .setup-brand {
   display: flex;
@@ -159,14 +143,13 @@ body.mode-browsing .setup-screen {
   height: 16px;
   flex: none;
 }
-.setup-screen button:focus-visible,
 .setup-screen select:focus-visible,
 .setup-screen summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .setup-screen .btn,
-.setup-screen button,
+.setup-screen .text-button,
 .setup-screen summary {
   min-height: var(--setup-target);
 }
@@ -177,26 +160,6 @@ body.mode-browsing .setup-screen {
 .setup-screen .welcome-skip {
   align-self: center;
   margin-top: var(--setup-space);
-}
-.setup-screen .setup-primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.setup-screen .setup-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-.setup-screen .setup-primary:disabled {
-  opacity: 0.5;
-  cursor: wait;
 }
 .setup-help {
   font-size: var(--text-sm);
@@ -342,326 +305,155 @@ body.mode-browsing .setup-screen {
   }
 }
 
-/* ── First-run stepper: one open step, the rest quiet ─────────────────────── */
-.stepper-view h2 {
-  margin-bottom: 6px;
-}
-.stepper {
-  margin: 4px 0 20px;
+/* The connect screen: an ink hero beside one main sign-in, six other ways as tiles, and the way out as a footer button. */
+.setup-screen[data-view='checklist'][data-page='choices'] {
+  --connect-hero: 460px;
+  --connect-column: 460px;
+  /* Not stretch: the card must grow past a short window with its content, so its surface reaches the last link. */
+  align-items: flex-start;
   padding: 0;
-  list-style: none;
 }
-.stepper-step {
+/* The hero is inside the flow while the brand row and the skip link are the card's own, so the card pads for a hero laid over it. */
+.setup-screen[data-view='checklist'][data-page='choices'] .setup-card {
   position: relative;
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  gap: 14px;
-  padding-bottom: 22px;
-  transition: opacity 240ms ease;
-}
-/* The rail between markers, green once the step above it is done. */
-.stepper-step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: 32px;
-  bottom: 4px;
-  left: 13.5px;
-  width: 1px;
-  background: var(--border);
-}
-.stepper-step[data-state='done']:not(:last-child)::before,
-.stepper-step[data-state='skipped']:not(:last-child)::before {
-  background: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-.stepper-marker {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: lining-nums;
-  color: var(--secondary);
-  box-shadow: inset 0 0 0 1px var(--border);
-  transition:
-    background 240ms ease,
-    color 240ms ease,
-    box-shadow 240ms ease;
-}
-.stepper-step[data-state='active'] .stepper-marker {
-  color: var(--accent);
-  box-shadow:
-    inset 0 0 0 1.5px var(--accent),
-    0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.stepper-step[data-state='done'] .stepper-marker {
-  color: var(--on-accent);
-  background: var(--accent-fill);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  /* The bottom keeps room for the footer button, which is laid over the card. */
+  padding: 48px 24px 108px calc(var(--connect-hero) + 24px);
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
 }
-.stepper-step[data-state='ahead'],
-.stepper-step[data-state='skipped'] {
-  opacity: 0.5;
+.setup-screen[data-view='checklist'][data-page='choices'] .setup-flow,
+.setup-screen[data-view='checklist'][data-page='choices'] .setup-card > .setup-error {
+  width: 100%;
+  max-width: var(--connect-column);
 }
-.stepper-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  padding-top: 4px;
-}
-.stepper-body strong {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.stepper-detail {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--secondary);
-  overflow-wrap: anywhere;
-}
-.stepper-action {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-  animation: welcome-in 320ms var(--spring) both;
-}
-/* "Bring in my logins": a small switch, drawn here so the shared input styles never reach it. */
-.stepper-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12.5px;
-  color: var(--secondary);
-  cursor: pointer;
-  user-select: none;
-}
-.stepper-switch input {
+.setup-screen[data-view='checklist'][data-page='choices'] .setup-brand {
+  /* The hero is ink in both themes, so the mark and the name on it are paper. */
+  --text: var(--paper);
   position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-.stepper-switch-track {
-  position: relative;
-  flex: none;
-  width: 28px;
-  height: 16px;
-  border-radius: 0;
-  background: var(--border);
-  transition: background 200ms ease;
-}
-.stepper-switch-track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 20%, transparent);
-  transition: transform 200ms var(--spring);
-}
-.stepper-switch input:checked + .stepper-switch-track {
-  background: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
-}
-.stepper-switch input:checked + .stepper-switch-track::after {
-  transform: translateX(12px);
-  background: var(--on-accent);
-}
-.stepper-switch input:focus-visible + .stepper-switch-track {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-/* The quiet ways out, side by side under everything. */
-.stepper-segment {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius);
-  background: var(--muted-surface);
-  box-shadow: inset 0 0 0 0.5px var(--hairline);
-}
-.stepper-segment button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 6px;
-  border: 0;
-  border-radius: calc(var(--radius) - 3px);
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--secondary);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color 180ms var(--ease),
-    color 180ms var(--ease);
-}
-.stepper-segment .way-icon,
-.stepper-segment .icon {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-.stepper-segment button:hover:not(:disabled) {
-  color: var(--text);
-}
-.stepper-segment button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: inset 0 0 0 0.5px var(--hairline);
-}
-.stepper-inline-link {
-  justify-self: start;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--secondary);
-  text-align: left;
-  cursor: pointer;
-}
-.stepper-inline-link:hover {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.stepper-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.stepper-form .field {
-  display: flex;
-  flex-direction: column;
+  top: 48px;
+  left: 40px;
+  z-index: 1;
   margin: 0;
 }
-.stepper-form .field label {
-  margin-bottom: 5px;
+.setup-screen[data-view='checklist'][data-page='choices'] .setup-brand .eyebrow {
+  color: var(--paper);
 }
-.stepper-form .stepper-inline-link {
-  margin-top: 6px;
-}
-.stepper-links {
+.connect-hero {
+  position: absolute;
+  inset: 0 auto 0 0;
   display: flex;
-  justify-content: center;
-  gap: 18px;
-  margin-top: 18px;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: var(--connect-hero);
+  padding: 48px 40px;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--ink);
+  color: var(--paper);
 }
-.stepper-links button {
-  padding: 4px 2px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--secondary);
-  cursor: pointer;
+.connect-ring {
+  position: absolute;
+  top: 110px;
+  right: -110px;
+  width: 340px;
+  height: 340px;
+  border: 54px solid var(--lime);
+  border-radius: 50%;
 }
-.stepper-links button:hover {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.setup-screen .connect-hero h1 {
+  position: relative;
+  font-size: clamp(48px, 8vw, 92px);
+  line-height: 1.04;
 }
-/* The connect screen: sign-in buttons on top, a row of AI apps, then the less common routes as rows. */
+.connect-hero p {
+  position: relative;
+  margin: 16px 0 0;
+}
 .connect-options {
   display: flex;
   flex-direction: column;
-  gap: var(--setup-gap);
+  gap: 10px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.connect-accounts,
-.connect-more {
-  display: grid;
-  gap: 10px;
-}
-.setup-screen .connect-account,
-.setup-screen .connect-app,
-.setup-screen .connect-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--setup-target);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.setup-screen .connect-account {
-  justify-content: center;
-  flex-wrap: wrap;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 12px 16px;
-}
-.connect-options:enabled .connect-account:hover,
-.connect-options:enabled .connect-app:hover,
-.connect-options:enabled .connect-row:hover {
-  border-color: var(--accent);
-  background: var(--muted-surface);
-}
-.connect-options:disabled button {
-  cursor: wait;
-  opacity: 0.6;
-}
-.connect-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 4px 0 0;
-  font-size: var(--text-sm);
-}
-.connect-divider::before,
-.connect-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--border);
-}
-.connect-apps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-.setup-screen .connect-app {
-  justify-content: center;
-  padding: 10px 8px;
-}
-.setup-screen .connect-row {
-  justify-content: space-between;
-  padding: 10px 16px;
+/* Layout only: the look is ui/button.css's primary, at the size of a two-line button with a mark. */
+.setup-screen .connect-main {
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 68px;
+  padding: 0 20px 0 14px;
+  font-size: inherit;
   text-align: left;
+  white-space: normal;
 }
-.connect-account small {
-  flex-basis: 100%;
+.connect-main-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+/* The mark stands on the lime by itself, at the button's own scale. */
+.connect-main-mark .oya-orb[data-size] {
+  --orb-size: 40px;
+}
+.connect-main-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.connect-main-text small {
   font-size: var(--text-sm);
   font-weight: 400;
 }
-.connect-row small {
-  margin-left: 6px;
-  font-size: var(--text-sm);
-  font-weight: 400;
+.connect-main > .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
 }
-.connect-row > .icon {
+.connect-label {
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.connect-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.setup-screen .connect-tile {
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 8px;
+  font-weight: 500;
+  white-space: normal;
+}
+.connect-tile > .icon {
+  flex: none;
   width: 16px;
   height: 16px;
-  flex: none;
+}
+/* The way out is the card's footer button, where a wizard keeps Next. */
+.setup-screen[data-view='checklist'][data-page='choices'] .welcome-skip {
+  position: absolute;
+  right: 40px;
+  bottom: 32px;
+  margin: 0;
 }
 .connect-status {
   display: flex;
@@ -669,8 +461,37 @@ body.mode-browsing .setup-screen {
   justify-content: space-between;
   gap: 12px;
 }
-@media (max-width: 500px) {
-  .connect-apps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-height: 600px) {
+  .setup-screen .connect-hero h1 {
+    font-size: 56px;
+  }
+}
+/* Narrow windows: the hero becomes a band across the top with the brand row and a one-line headline. */
+@media (max-width: 900px) {
+  .setup-screen[data-view='checklist'][data-page='choices'] .setup-card {
+    justify-content: flex-start;
+    padding: 172px 24px 100px;
+  }
+  .setup-screen[data-view='checklist'][data-page='choices'] .setup-brand {
+    top: 24px;
+    left: 24px;
+  }
+  .connect-hero {
+    inset: 0 0 auto;
+    width: auto;
+    height: 148px;
+    padding: 0 24px 16px;
+    border-right: 0;
+  }
+  .setup-screen .connect-hero h1 {
+    font-size: 40px;
+  }
+  .connect-ring,
+  .connect-hero p {
+    display: none;
+  }
+  .setup-screen[data-view='checklist'][data-page='choices'] .welcome-skip {
+    right: 24px;
+    bottom: 24px;
   }
 }

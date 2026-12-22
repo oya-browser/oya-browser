@@ -33,6 +33,31 @@ describe('LibraryMenu', () => {
     menu.toggle();
     assert.deepEqual(ctx.library.snapshot().bookmarks, []);
   });
+  it('opens the workflows page only while a person may act on the browser', () => {
+    const { menu, ctx, opened } = setup();
+    Object.assign(ctx.tabs, { list: [], activateTab() {} });
+    ctx.shell.browsingMode = true;
+    ctx.agentTab.humanMay = () => false;
+    menu.showWorkflows();
+    assert.equal(opened.length, 0);
+  });
+  it('opens no workflows page from the welcome screen', () => {
+    const { menu, ctx, opened } = setup();
+    Object.assign(ctx.tabs, { list: [], find: () => ({}), activateTab() {} });
+    ctx.shell.browsingMode = true;
+    menu.showWorkflows();
+    ctx.shell.browsingMode = false;
+    menu.showWorkflows();
+    assert.equal(opened.length, 1);
+  });
+  it('opens no workflows page in an incognito window', async () => {
+    const { menu, ctx, opened } = setup();
+    ctx.shell.browsingMode = true;
+    const session = await incognitoSession();
+    Object.assign(ctx.tabs, { list: [{ id: 1, view: { webContents: { session } } }], activateTab() {} });
+    menu.showWorkflows();
+    assert.equal(opened.length, 0);
+  });
   it('saves nothing from an incognito page', async () => {
     const { menu, ctx } = setup();
     const session = await incognitoSession();

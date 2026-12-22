@@ -2,36 +2,14 @@
  * Ask's model card (model-card.tsx, model-picker.tsx): provider chips, a
  * searchable model picker, and the key.
  */
-.tool-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 0;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.tool-mark svg {
-  width: 13px;
-  height: 13px;
-}
 /* Ask's model card: provider chips, a searchable model picker, and the key. */
 .model-card {
   gap: 14px;
   box-shadow: var(--shadow-xs);
 }
-.model-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.model-card-head .tool-mark {
-  flex: none;
-  margin-top: 1px;
-}
-.model-card-head p {
-  margin-top: 3px;
-  font-size: 12px;
+.model-sentence {
+  color: var(--secondary);
+  font-size: 13px;
 }
 .model-field {
   display: flex;
@@ -39,7 +17,7 @@
   gap: 6px;
 }
 .model-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -274,7 +252,7 @@
 .model-option mark {
   padding: 0 1px;
   border-radius: 0;
-  background: color-mix(in srgb, var(--accent-fill) 24%, transparent);
+  background: color-mix(in srgb, var(--text) 24%, transparent);
   color: inherit;
 }
 .model-option-check {
@@ -294,7 +272,19 @@
   font-size: 12px;
   text-align: center;
 }
-.tool-mark {
-  border-radius: 0;
-  background: color-mix(in srgb, var(--accent-fill) 14%, transparent);
+
+/* In the Model tab the form is the pane itself: no card around it, and it scrolls when the window is short. */
+.model-form {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.model-saved {
+  margin-right: auto;
+  color: var(--secondary);
+  font-size: 12px;
 }

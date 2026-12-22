@@ -164,3 +164,19 @@ test('bounds retained document authorizations without evicting final-unload attr
   f.inbox.start();
   await f.inbox.authorize(f.frame as never);
 });
+test('embedded frames with no path give up their place, so reloading ads never stop the page being recorded', async () => {
+  const f = fixture();
+  f.inbox.start();
+  const child = {
+    detached: false,
+    url: 'https://ads.test',
+    parent: f.frame,
+    _executeJavaScriptInOyaWorld: async () => '',
+  };
+  for (let index = 0; index < NATIVE_RECORDING.MAX_DOCUMENTS; index++) {
+    child._executeJavaScriptInOyaWorld = async () => 'ad-' + index;
+    assert.equal((await f.inbox.authorize(child as never)).frames, null);
+  }
+  f.frame._executeJavaScriptInOyaWorld = async () => 'next-page';
+  assert.deepEqual((await f.inbox.authorize(f.frame as never)).frames, []);
+});

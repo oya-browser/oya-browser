@@ -13,6 +13,7 @@ import { ProfilesViewModel } from '../features/profiles/index.ts';
 import type { OyaBrowser } from '../core/bridge.ts';
 import { ShellViewModel } from './shell-view-model.ts';
 import { PanelViewModel, type FrameClock } from './panel/panel-view-model.ts';
+import { WebTabReturn } from './web-tab.ts';
 import { PlaybooksViewModel } from '../features/playbooks/index.ts';
 import { AskSessions, PersonaViewModel } from '../features/ask/index.ts';
 import {
@@ -79,6 +80,19 @@ function tabDragGate(control: ControlViewModel, frames: FrameClock): TabDragGate
 const focusById = (frames: FrameClock, id: string) => () =>
   void frames.request(() => document.getElementById(id)?.focus());
 
+/** Where focus lands on the Model tab, first one present: the key field, a provider's sign-in, or Oya's sign-in while signed out. */
+const MODEL_FOCUS = ['chat-model-key', 'chat-model-signin', 'model-signin-button'] as const;
+
+/** Opens the panel on the Model tab with focus on what there is to do: every "set up the model" click lands in the one place it is set. */
+export const modelOpener = (env: Pick<PageEnvironment, 'frames'>, panel: Pick<PanelViewModel, 'open'>) => () =>
+  void panel.open('model').then(() =>
+    env.frames.request(() =>
+      MODEL_FOCUS.map((id) => document.getElementById(id))
+        .find(Boolean)
+        ?.focus(),
+    ),
+  );
+
 /** Every ViewModel of the shell page. */
 export class ShellViewModels {
   /** Session notification inbox. */
@@ -111,12 +125,15 @@ export class ShellViewModels {
   declare readonly playbooks: PlaybooksViewModel;
   /** The welcome screen, connection, account dialog and command palette. */
   declare readonly connection: ConnectionModels;
+  /** The way back from a shell page to a web tab, for recording and picking. */
+  readonly webTab: WebTabReturn;
 
   /** Builds them all over `env`, in the order they need each other. */
   constructor(env: PageEnvironment) {
     this.env = env;
     this.notifications = new NotificationsViewModel(env.bridge);
     Object.assign(this, coreModels(env));
+    this.webTab = new WebTabReturn({ bridge: env.bridge, panel: this.panel });
     Object.assign(this, featureModels(this));
     this.playbooks = new PlaybooksViewModel(env.bridge, this.panel);
     this.connection = connectionModels(env, this);
@@ -143,15 +160,31 @@ function coreModels({ bridge, frames }: PageEnvironment): Pick<ShellViewModels, 
 /** The keys `featureModels` builds. */
 type FeatureKeys = 'ask' | 'studio' | 'chrome' | 'tabs' | 'toolbar' | 'start' | 'inspect' | 'routines';
 
+/** Watches the shown tab's conversation: the tabs' holder only says when the shown one is swapped, not when it finishes. */
+const watchShown = (ask: AskSessions) => (changed: () => void) => ask.state.current.subscribe(changed);
+
 /** The panel's tools and the start page, which asks through Ask. */
 function toolModels(root: ShellViewModels): Pick<ShellViewModels, 'ask' | 'studio' | 'start' | 'routines'> {
-  const { env, shell, panel, control } = root;
-  const { bridge, clipboard } = env;
+  const { env, shell, panel } = root;
+  const { bridge } = env;
   const ask = new AskSessions({ bridge, panel });
-  const asker = { ask: (text: string) => ask.ask(text), busy: () => ask.busy() };
-  const studio = new StudioViewModel({ bridge, shell, panel, gate: recordingGate(control), clipboard });
+  const asker = { ...startAsker(ask), addKey: modelOpener(env, panel), signIn: () => void bridge.openConsole() };
   const routines = new RoutinesViewModel({ bridge, panel });
-  return { ask, studio, routines, start: new StartViewModel({ bridge, shell, asker }) };
+  return { ask, studio: studioModel(root), routines, start: new StartViewModel({ bridge, shell, asker }) };
+}
+
+/** Ask as the start page hands tasks to it. */
+const startAsker = (ask: AskSessions) => ({
+  ask: (text: string) => ask.ask(text),
+  busy: () => ask.busy(),
+  onChange: watchShown(ask),
+});
+
+/** The workflow studio; from its full page it goes back to a web tab to record or pick. */
+function studioModel({ env, shell, panel, control, webTab }: ShellViewModels): StudioViewModel {
+  const { bridge, clipboard } = env;
+  const toWebTab = () => webTab.go();
+  return new StudioViewModel({ bridge, shell, panel, gate: recordingGate(control), clipboard, toWebTab });
 }
 
 /** Every feature but the connection, over the core ViewModels. */
@@ -159,16 +192,17 @@ function featureModels(root: ShellViewModels): Pick<ShellViewModels, FeatureKeys
   const { env, panel, control } = root;
   const chrome = chromeModels(env);
   const tools = toolModels(root);
-  const toolbar = new ToolbarViewModel(env.bridge, translateHost(root, tools.ask));
+  const toolbar = new ToolbarViewModel(env.bridge, translateHost(root));
   const tabs = tabModels(env, tabDragGate(control, env.frames));
+  tabs.strip.subscribe(() => root.webTab.see(tabs.strip.state.tabs));
   return { ...tools, chrome, toolbar, tabs, inspect: inspectModels(env, panel) };
 }
 
 /** Where the translate chip's setup clicks go: the Assistant panel's sign-in and model cards, and the claim page. */
-function translateHost({ env, panel }: ShellViewModels, ask: ShellViewModels['ask']): TranslateHost {
+function translateHost({ env, panel }: ShellViewModels): TranslateHost {
   return {
     openAsk: () => void panel.open('chat'),
-    openModels: () => void panel.open('chat').then(() => ask.state.current.model.openCard()),
+    openModels: modelOpener(env, panel),
     openClaim: () => void env.bridge.openClaim(),
     focusAddress: focusById(env.frames, 'url-bar'),
   };
@@ -300,7 +334,7 @@ function paletteHost(root: ShellViewModels) {
   return {
     focusAddress: () => root.toolbar.focusAddress(),
     openNotifications: () => root.notifications.open(),
-    openModels: () => void root.panel.open('chat').then(() => root.ask.state.current.model.openCard()),
+    openModels: modelOpener(root.env, root.panel),
     focusChat: focusById(root.env.frames, 'chat-input'),
     recordButton: () => void root.studio.actions.recordShortcut(),
   };

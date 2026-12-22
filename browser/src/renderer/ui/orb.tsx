@@ -14,14 +14,18 @@ export type OrbState = (typeof ORB_STATES)[number];
 /** The orb's sizes: extra small to extra large; '' is medium. */
 export type OrbSize = 'xs' | 'sm' | '' | 'lg' | 'xl';
 
-/** The mark's geometry inside the lens: two rings, the back one offset down and right. */
+/**
+ * The mark's geometry inside the lens: two rings, the back one offset down and right. The proportions are the
+ * dock icon's (build/dock-icon.svg, scaled from its 64 box to this 100 one), so the mark in the window is the
+ * one people clicked to open it.
+ */
 const MARK = {
   viewBox: '0 0 100 100',
-  r: 19,
-  width: 9.5,
+  r: 26.5,
+  width: 12.5,
   rings: [
-    { name: 'mark-back', c: 53 },
-    { name: 'mark-front', c: 47 },
+    { name: 'mark-back', c: 54.3 },
+    { name: 'mark-front', c: 45.7 },
   ],
 } as const;
 

@@ -30,6 +30,8 @@ export type StudioDeps = Pick<RendererServices, 'bridge' | 'shell' | 'panel'> & 
   gate: RecordingGate;
   /** Where Copy code writes (navigator.clipboard in the page). */
   clipboard: StudioClipboard;
+  /** From the studio's full page, which has no web page behind it: back to a web tab, where recording and picking happen. */
+  toWebTab?: () => Promise<void>;
 };
 
 /** A command, or a function that builds it when its turn comes. */
@@ -74,6 +76,11 @@ export class StudioViewModel extends ViewModel<StudioState> {
     this.run = new RunTimeline(this);
     this.follow(deps);
     void this.command({ type: 'get' });
+  }
+
+  /** Recording and picking need a web page in view: from the studio's full page, back to a web tab first. */
+  async toWebTab(): Promise<void> {
+    await this.deps.toWebTab?.();
   }
 
   /** Follows workspace pushes, the shell's connection and the panel's width. */

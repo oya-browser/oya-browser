@@ -493,6 +493,7 @@ describe('IPC handlers', () => {
     assert.deepEqual(await call('model-status'), {
       signedIn: true,
       hasLlmKey: true,
+      freeMinutes: 0,
       provider: 'openai',
       model: 'gpt-4.1',
       catalog: SERVER.llm_catalog,

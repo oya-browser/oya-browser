@@ -186,7 +186,7 @@ export class ShellWindow {
   }
 
   /** Whether the shell is dark: chosen so, or following a dark system. An incognito window always is. */
-  private dark(): boolean {
+  dark(): boolean {
     if (this.deps.tabs.privateSession) return true;
     const ui = this.deps.config.values.ui;
     return ui?.theme === 'dark' || (ui?.theme !== 'light' && this.deps.electron.nativeTheme.shouldUseDarkColors);

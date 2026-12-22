@@ -84,9 +84,8 @@ try {
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // First run opens on the checklist; an Oya key is under its "API key" tab.
-  await page.locator('#tab-key').click();
-  await page.locator('#btn-manual').click();
+  // First run opens on the connect screen; an Oya key is entered on the server form, which that screen no longer links to.
+  await page.evaluate(() => window.oyaShell.connection.setup.show('manual'));
   await page.locator('#cfg-key').fill('test');
   await page.locator('#btn-connect').click();
   // Connected with no agent at work: the person is using the browser, so Human Mode shows.

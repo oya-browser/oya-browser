@@ -103,9 +103,10 @@ function succeed(run, result, announce: Announce) {
   announce('run.completed', {});
 }
 
-/** The work threw: the run failed with its message and status. */
+/** The work threw: the run failed with its message, status and, when the refusal named one, its code, so a client can offer the way on. */
 function fail(run, err, announce: Announce) {
-  Object.assign(run, { status: 'failed', error: err.message, errorStatus: err.status || Status.INTERNAL });
+  const errorCode = typeof err.code === 'string' ? err.code : undefined;
+  Object.assign(run, { status: 'failed', error: err.message, errorStatus: err.status || Status.INTERNAL, errorCode });
   announce('run.failed', { error: err.message });
 }
 

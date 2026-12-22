@@ -1,13 +1,13 @@
 /**
  * What the studio's buttons do: record (start, resume, stop), the record
  * shortcut, the test run, adding steps and variables, saving to Oya, export
- * and import, diagnostics, Expand, and the draft-level commands. Every action
+ * and import, diagnostics, the full view, and the draft-level commands. Every action
  * clears and reports in the message slot under its own control.
  */
 import { RendererConstants as C } from '../../../core/constants.ts';
 import type { RendererServices } from '../../../app/services.ts';
 import { SAY, UNTITLED, type Slot } from '../model/constants.ts';
-import { cleanError, freeInput, isDisabled, isExpanded } from '../model/studio-model.ts';
+import { cleanError, freeInput, isDisabled } from '../model/studio-model.ts';
 import type { StudioViewModel } from './studio-view-model.ts';
 import type { ValidateCommand, Variables } from '../model/types.ts';
 import type { SaveResult } from '../../../../shared/ipc.ts';
@@ -53,20 +53,26 @@ export class StudioActions {
   }
 
   /** The record button: through the control gate, then starts, resumes or stops recording and refreshes. */
-  async toggleRecording(): Promise<void> {
-    if (this.studio.state.busy || !(await this.deps.gate.admit())) return;
+  async toggleRecording(fresh = false): Promise<void> {
+    // From the full page, the web tab comes first: control is taken for the page that will be recorded, not the studio's.
+    if (this.studio.state.busy || !(await this.studio.toWebTab().then(() => this.deps.gate.admit()))) return;
     await this.whileBusy(async () => {
-      await this.switchRecording();
+      await this.switchRecording(fresh);
       await this.studio.command({ type: 'get' });
     });
   }
 
   /** The command palette's Record (⌘/Ctrl Alt R): opens the studio on Steps, then presses the record button if it could be pressed. */
-  async recordShortcut(): Promise<void> {
+  async recordShortcut(fresh = false): Promise<void> {
     if (isDisabled(this.studio.state, 'record-toggle') || this.deps.gate.blocked()) return;
     await this.deps.panel.open('record');
     this.studio.selectTab('steps');
-    await this.toggleRecording();
+    await this.toggleRecording(fresh);
+  }
+
+  /** The toolbar's Record: a workflow already saved is finished, so it starts a new one instead of adding to it. */
+  recordFromToolbar(): Promise<void> {
+    return this.recordShortcut(!!this.studio.state.snapshot?.saved);
   }
 
   /** Runs `work` with `flag` raised, reporting a failure in `slot`. */
@@ -77,11 +83,11 @@ export class StudioActions {
     this.studio.mark({ [flag]: false });
   }
 
-  /** Stops a recording, resumes a draft that has steps, or starts a new one. */
-  private async switchRecording(): Promise<void> {
+  /** Stops a recording, resumes a draft that has steps, or starts a new one (always, when `fresh`). */
+  private async switchRecording(fresh: boolean): Promise<void> {
     const draft = this.studio.workspace?.draft;
     if (draft?.phase === 'recording') return this.stopRecording();
-    if (!draft?.steps.length) return void (await this.deps.bridge.startRecording());
+    if (fresh || !draft?.steps.length) return void (await this.deps.bridge.startRecording());
     const resumed = await this.studio.command({ type: 'resume-recording' });
     if (!resumed) throw new Error(this.studio.state.messages['record-result'].text || SAY.noResume);
   }
@@ -152,7 +158,9 @@ export class StudioActions {
     if (this.studio.state.saving || isDisabled(this.studio.state, 'record-save')) return;
     const name = this.studio.state.name.trim();
     const description = this.studio.state.description || name;
-    await this.whileBusy(() => this.publish(name, description, asCopy), 'save-result', 'saving');
+    // Enter leaves the name field and saves in one keystroke: the name edit still in the queue has to land first, or it arrives after the save and marks the playbook unsaved again.
+    const settled = () => this.studio.command({ type: 'get' }, 'save-result');
+    await this.whileBusy(() => settled().then(() => this.publish(name, description, asCopy)), 'save-result', 'saving');
   }
 
   /** The save itself, its confirmation, and the refreshed state. */
@@ -212,10 +220,9 @@ export class StudioActions {
     if (next?.supportSaved) this.studio.say(SAY.diagnostics, false, 'code-result');
   }
 
-  /** Expands or compacts the panel, from its real width. */
-  async expand(): Promise<void> {
-    const wide = isExpanded(this.studio.state.panelWidth);
-    await this.deps.bridge.resizeDevPanel(wide ? C.PANEL_COMPACT_WIDTH : C.PANEL_MAX_WIDTH);
+  /** "Open full view": the studio's own page in a tab, with room for the steps, their editor and the code. */
+  async fullView(): Promise<void> {
+    await this.deps.bridge.showWorkflows();
   }
 
   /** A fresh empty draft. */

@@ -28,7 +28,18 @@ export interface RecordPaneProps {
   active?: boolean;
   /** The page is watch-only and control cannot be taken, so the record button is refused (from the control feature). */
   controlBlocked?: boolean;
+  /** The studio's full page is the tab in view, so the studio is drawn there instead. */
+  onPage?: boolean;
 }
+
+/** What the studio is drawn from, wherever it is mounted. */
+export interface StudioSurfaceProps extends Pick<RecordPaneProps, 'vm' | 'controlBlocked' | 'onViewPlaybook'> {
+  /** The classes of the place it is mounted in. */
+  className: string;
+}
+
+/** What the panel says while the studio is open as a page. */
+const ON_PAGE = 'This workflow is open in the Workflows tab.';
 
 /** What every part of the pane is drawn from. */
 export interface StudioPartProps {
@@ -38,13 +49,30 @@ export interface StudioPartProps {
   state: StudioState;
 }
 
-/** The Record pane. */
-export function RecordPane({ vm, active = false, controlBlocked = false, onViewPlaybook }: RecordPaneProps) {
-  const state = useViewModel(vm);
-  const hidden = (tab: string) => state.tab !== tab;
+/** The Record pane. While the studio's full page is the tab in view, the studio is drawn there and this says so. */
+export function RecordPane({ active = false, onPage = false, ...surface }: RecordPaneProps) {
+  if (onPage) return <PageStub active={active} />;
+  return <StudioSurface {...surface} className={active ? 'dev-pane active' : 'dev-pane'} />;
+}
+
+/** What the panel shows in place of the studio while its full page is in view: one studio is drawn at a time. */
+function PageStub({ active }: Pick<RecordPaneProps, 'active'>) {
   return (
     <section
-      className={active ? 'dev-pane active' : 'dev-pane'}
+      className={active ? 'dev-pane active studio-stub' : 'dev-pane studio-stub'}
+      aria-label="Workflow workspace"
+    >
+      <p>{ON_PAGE}</p>
+    </section>
+  );
+}
+
+/** The studio itself (#pane-record), in the panel or as a page: `className` says where. */
+export function StudioSurface({ vm, controlBlocked = false, onViewPlaybook, className }: StudioSurfaceProps) {
+  const state = useViewModel(vm);
+  return (
+    <section
+      className={className}
       id="pane-record"
       data-stage={studioMode(state).stage}
       aria-label="Workflow workspace"
@@ -55,27 +83,44 @@ export function RecordPane({ vm, active = false, controlBlocked = false, onViewP
         <StudioNotes vm={vm} state={state} />
         <SlotStatus slot="record-result" message={state.messages['record-result']} />
         <FinishCard vm={vm} state={state} />
-        {state.snapshot?.saved && onViewPlaybook && (
-          <div className="studio-view-playbook">
-            <Button variant="secondary" id="record-view-playbook" onClick={() => onViewPlaybook(state.name)}>
-              View playbook
-            </Button>
-          </div>
-        )}
+        <ViewPlaybook state={state} onViewPlaybook={onViewPlaybook} />
       </div>
       <StudioTabs vm={vm} state={state} />
-      <div className="studio-scroll">
-        <section id="studio-steps" role="tabpanel" hidden={hidden('steps')}>
-          <StepsTab vm={vm} state={state} />
-        </section>
-        <section id="studio-run" role="tabpanel" hidden={hidden('run')}>
-          <RunTab vm={vm} state={state} />
-        </section>
-        <section id="studio-code" role="tabpanel" hidden={hidden('code')}>
-          <CodeTab vm={vm} state={state} />
-        </section>
-      </div>
+      <StudioPanels vm={vm} state={state} />
     </section>
+  );
+}
+
+/** Once saved, the way to the playbook in the project library. */
+function ViewPlaybook({
+  state,
+  onViewPlaybook,
+}: Pick<StudioSurfaceProps, 'onViewPlaybook'> & Pick<StudioPartProps, 'state'>) {
+  if (!state.snapshot?.saved || !onViewPlaybook) return null;
+  return (
+    <div className="studio-view-playbook">
+      <Button variant="secondary" id="record-view-playbook" onClick={() => onViewPlaybook(state.name)}>
+        View playbook
+      </Button>
+    </div>
+  );
+}
+
+/** The Steps, Run and Code panels; only the chosen one shows. */
+function StudioPanels({ vm, state }: StudioPartProps) {
+  const hidden = (tab: string) => state.tab !== tab;
+  return (
+    <div className="studio-scroll">
+      <section id="studio-steps" role="tabpanel" hidden={hidden('steps')}>
+        <StepsTab vm={vm} state={state} />
+      </section>
+      <section id="studio-run" role="tabpanel" hidden={hidden('run')}>
+        <RunTab vm={vm} state={state} />
+      </section>
+      <section id="studio-code" role="tabpanel" hidden={hidden('code')}>
+        <CodeTab vm={vm} state={state} />
+      </section>
+    </div>
   );
 }
 

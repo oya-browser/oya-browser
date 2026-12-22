@@ -114,4 +114,76 @@ describe('AskSessions', () => {
     await settle();
     assert.equal(vm.anyBusy(), false);
   });
+
+  it('carries a question waiting for sign-in to the tab that sign-in opens, and sends it once', async () => {
+    const status = { signedIn: false, hasLlmKey: true };
+    const fake = fakeBridge({ modelStatus: () => status, sendChat: () => new Promise(() => {}) });
+    const vm = new AskSessions(
+      { bridge: fake.bridge, panel: new PanelViewModel(fake.bridge, manualFrames()) },
+      fakeRead,
+    );
+    made = vm;
+    const show = async (ids: number[], active: number) => (
+      fake.emit('onTabsUpdated', strip(ids, active)),
+      await settle()
+    );
+    await show([1], 1);
+    await vm.ask('read the title');
+    await show([], 0);
+    status.signedIn = true;
+    await show([2], 2);
+    fake.emit('onWsStatus', { connected: true });
+    await settle();
+    assert.equal(vm.state.current.state.items[0].content, 'read the title');
+    assert.deepEqual(
+      fake.called('sendChat').map(([, , tab]) => tab),
+      [2],
+    );
+  });
+
+  it('lets a question go with the tab the person closed, where only sign-in replacing the tab carries it', async () => {
+    const status = { signedIn: false, hasLlmKey: true };
+    const fake = fakeBridge({ modelStatus: () => status, sendChat: () => new Promise(() => {}) });
+    const vm = new AskSessions(
+      { bridge: fake.bridge, panel: new PanelViewModel(fake.bridge, manualFrames()) },
+      fakeRead,
+    );
+    made = vm;
+    const show = async (ids: number[], active: number) => (
+      fake.emit('onTabsUpdated', strip(ids, active)),
+      await settle()
+    );
+    await show([1], 1);
+    await vm.ask('buy the bottle');
+    await show([1, 3], 3);
+    await show([3], 3);
+    status.signedIn = true;
+    fake.emit('onWsStatus', { connected: true });
+    await show([3, 5], 5);
+    assert.equal(fake.called('sendChat').length, 0);
+  });
+
+  it('carries the question when sign-in closes several tabs one after another', async () => {
+    const status = { signedIn: false, hasLlmKey: true };
+    const fake = fakeBridge({ modelStatus: () => status, sendChat: () => new Promise(() => {}) });
+    const vm = new AskSessions(
+      { bridge: fake.bridge, panel: new PanelViewModel(fake.bridge, manualFrames()) },
+      fakeRead,
+    );
+    made = vm;
+    const show = async (ids: number[], active: number) => (
+      fake.emit('onTabsUpdated', strip(ids, active)),
+      await settle()
+    );
+    await show([1, 2], 1);
+    await vm.ask('read the title');
+    status.signedIn = true;
+    await show([2], 2);
+    await show([], 0);
+    await show([3], 3);
+    assert.deepEqual(
+      fake.called('sendChat').map(([, , tab]) => tab),
+      [3],
+    );
+  });
 });

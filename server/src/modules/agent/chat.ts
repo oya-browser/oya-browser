@@ -25,6 +25,7 @@ import { registry } from '../browsers/registry.ts';
 import { verifyConnection, withBrowserConnection } from '../browsers/socket.ts';
 import { isPublicPersona } from '../personas/index.ts';
 import { container } from '../../app/container.ts';
+import { hosted as oyaCloud } from '../billing/config.ts';
 
 export { FILTERS, PLACEHOLDER, pipesOf, fill, redact, isFileValue, dataKey } from './placeholders.ts';
 export { replayPageReady } from './page-tool-handlers.ts';
@@ -212,7 +213,7 @@ async function chatOnBrowser(browserId, messages, options) {
   verifyConnection(browserId);
   const run = { ...options, browserId, llm, budget, ...checkFor(options, messages, secrets), ...task, secrets };
   const work = () => agentLoop({ ...run, ...keeping(memory) }, allMessages);
-  return settled(work, memory?.kept, options.signal).catch(rejectedProvider);
+  return settled(work, memory?.kept, options.signal).catch((err) => rejectedProvider(err, oursToFix(llm)));
 }
 
 /** The run's start: what it keeps for the chat's next message, and the conversation it opens with. */
@@ -269,6 +270,13 @@ function settled(work: () => Promise<AgentResult>, kept: KeptRun | undefined, si
   );
 }
 
+/**
+ * Whether a failing model is Oya's to fix: the run is on the deployment's own key, on Oya's hosted deployment. On
+ * a self-hosted server that key is its operator's, who needs the provider's status to fix it.
+ */
+export const oursToFix = (llm: { /** Whether the run is on the deployment's key. */ hosted?: boolean }) =>
+  Boolean(llm.hosted) && oyaCloud();
+
 /** Provider answers that mean the key or model is wrong, not that the provider is down. */
 const KEY_PROBLEMS: number[] = [Status.BAD_REQUEST, Status.UNAUTHORIZED, Status.FORBIDDEN, Status.NOT_FOUND];
 
@@ -277,15 +285,30 @@ const KEY_PROBLEMS: number[] = [Status.BAD_REQUEST, Status.UNAUTHORIZED, Status.
  * Ask's key card rather than becoming anonymous 500s. The provider's own words stay
  * in the log: the base URL is tenant-set, so echoing them would be a read primitive.
  */
-export function rejectedProvider(err): never {
+export function rejectedProvider(err, ours = false): never {
+  if (ours && err instanceof LlmError) throw oyaModelDown(err);
   if (err instanceof LlmError && err.status === Status.PAYMENT_REQUIRED) throw providerPaymentRequired();
   if (err instanceof LlmError && !KEY_PROBLEMS.includes(err.status as number)) throw modelUnavailable();
   if (!(err instanceof LlmError) || !KEY_PROBLEMS.includes(err.status as number)) throw err;
-  throw new HttpError(
+  throw refusedKey(err.status);
+}
+
+/** The person's own key or model was refused by their provider: Ask says so, with what to check and where. */
+const refusedKey = (status: number | null) =>
+  new HttpError(
     Status.UNPROCESSABLE,
-    `Your AI provider refused the request (${err.status}). Check the API key and model under Ask > Model.`,
+    `Your AI provider refused the request (${status}). Check the API key and model in the Assistant's Model tab.`,
     { code: 'llm_rejected' },
   );
+
+/**
+ * Oya's own model failed for a person who brought no key: whatever the provider said (a refused key, no credit,
+ * an outage) is ours to fix, so it is never worded as their key's problem. The status goes to the log only.
+ */
+function oyaModelDown(err: LlmError) {
+  console.error('[chat] the deployment model failed:', err.status ?? 'no answer');
+  const why = "Oya's model isn't answering right now. This is on our side, not yours. Try again in a minute.";
+  return new HttpError(Status.BAD_GATEWAY, why, { code: 'llm_unavailable' });
 }
 
 /** The model kept failing (no answer, an overload, a dropped stream) even after the retries: say so, not "server error". */

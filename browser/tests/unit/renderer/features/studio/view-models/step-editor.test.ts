@@ -123,6 +123,14 @@ describe('StepEditor', () => {
     ]);
   });
 
+  it('goes back to a web tab before it picks: the full page has no web page behind it', async () => {
+    const order: string[] = [];
+    const commands = { pick: () => void order.push('pick') };
+    const { vm } = await studioApp({ commands, toWebTab: async () => void order.push('web tab') });
+    await vm.editor.pick('b');
+    assert.deepEqual(order, ['web tab', 'pick']);
+  });
+
   it('says how to pick a target once picking started, and nothing when it was refused', async () => {
     const { vm, ws } = await studioApp({ commands: { pick: () => ws.snapshot() } });
     await vm.editor.pick('b');

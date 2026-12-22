@@ -83,6 +83,14 @@ describe('SessionTabs', () => {
     assert.deepEqual(file.read(), { partition: 'persist:one', urls: [], active: 0, pinned: 0 });
   });
 
+  it('never saves the workflows page or a collection: they are the shell\u2019s own pages', () => {
+    const { file, list, session } = setup();
+    session.restore();
+    list.push(tab(2, 'oya://workflows', { home: true, collection: 'workflows' }), tab(3, 'https://a.test/'));
+    session.flush();
+    assert.deepEqual(file.read().urls, ['https://a.test/']);
+  });
+
   it('keeps saved tabs while startup waits for cookies, including quitting before reconnect', () => {
     const saved = { partition: 'persist:one', urls: ['https://a.test/'], active: 0 };
     const { file, calls, session } = setup(saved);

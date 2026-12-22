@@ -36,9 +36,10 @@
   --accent: var(--ink);
   --accent-fill: var(--lime);
   --accent-hover: color-mix(in srgb, var(--lime) 88%, var(--ink));
-  --accent-soft: color-mix(in srgb, var(--lime) 30%, var(--surface));
+  /* A selected or highlighted surface is a neutral wash: lime is never diluted, it shows at full strength or not at all. */
+  --accent-soft: color-mix(in srgb, var(--ink) 9%, var(--paper));
   --accent-edge: var(--ink);
-  --accent-ring: color-mix(in srgb, var(--lime) 70%, transparent);
+  --accent-ring: var(--lime);
   --on-accent: var(--ink);
   --danger: color-mix(in srgb, var(--red) 62%, var(--ink));
   --danger-soft: color-mix(in srgb, var(--red) 10%, var(--surface));
@@ -95,9 +96,10 @@
   --mono: ui-monospace, 'SF Mono', Consolas, monospace;
   /* ── Oya's light: the one colour that means "the agent", in every surface ── */
   --oya: var(--lime);
-  --mint: color-mix(in srgb, var(--lime) 45%, var(--paper));
-  --cyan: color-mix(in srgb, var(--lime) 25%, var(--paper));
-  /* The aurora: lime into pale lime and paper, for edge light and the orb's rim. */
+  /* Once paler limes; now lime itself, kept as names so the aurora's stops need no rewrite. */
+  --mint: var(--lime);
+  --cyan: var(--lime);
+  /* The aurora: lime and paper, for edge light and the orb's rim. */
   --light: var(--lime), var(--mint), var(--paper), var(--cyan), var(--lime);
   /* Glass, light theme: paper, with a hairline round it. */
   --glass: var(--surface);
@@ -140,9 +142,9 @@
   --hairline: color-mix(in srgb, var(--paper) 11%, transparent);
   --accent: var(--lime);
   --accent-hover: color-mix(in srgb, var(--lime) 80%, var(--paper));
-  --accent-soft: color-mix(in srgb, var(--lime) 14%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--paper) 12%, var(--ink));
   --accent-edge: transparent;
-  --accent-ring: color-mix(in srgb, var(--lime) 14%, transparent);
+  --accent-ring: var(--lime);
   --danger: color-mix(in srgb, var(--red) 80%, var(--paper));
   --danger-soft: color-mix(in srgb, var(--red) 14%, var(--surface));
   --on-danger: var(--ink);

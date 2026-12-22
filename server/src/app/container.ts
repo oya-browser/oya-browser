@@ -43,6 +43,7 @@ import { registry } from '../modules/browsers/registry.ts';
 import { SERVER_RUN } from '../modules/browsers/connection/constants.ts';
 import { consoleUrl } from '../modules/slack/service.ts';
 import * as keyConfig from '../modules/config/service.ts';
+import { runtimeConfig } from '../platform/runtime-config.ts';
 import * as usage from '../platform/usage.ts';
 import * as license from '../platform/license/index.ts';
 import { audit } from '../platform/audit.ts';
@@ -109,6 +110,7 @@ const KEYS = {
     (await usage.history(key, { hours })).rows.reduce((sum, row) => sum + (Number(row.agent_steps) || 0), 0),
   claimUrl: (key: string) => claimUrl(key),
   ownsModel: (key: string) => Boolean(keyConfig.resolve(key).own),
+  defaultModel: () => runtimeConfig.getChatModel(),
   modelOf: (key: string) => keyConfig.resolve(key).model,
 };
 

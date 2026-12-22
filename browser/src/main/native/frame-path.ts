@@ -29,6 +29,13 @@ interface OwnerFrame extends WebFrameMain {
   /** Missing capabilities cannot fall back to window.frames indices. */
   _oyaOwnerFrameToken?: () => string;
 }
+/**
+ * Whether this engine can name a frame's owner at all. Stock Electron (desktop) cannot, so a
+ * recorder there is armed without a path instead of failing every embedded frame on the page.
+ */
+export function framePathSupported(frame: WebFrameMain): boolean {
+  return typeof (frame as OwnerFrame)._oyaOwnerFrameToken === 'function';
+}
 /** Token identity is browser-owned and cannot be supplied by a website or guessed from a URL. */
 function ownerToken(frame: OwnerFrame): string {
   if (!frame._oyaOwnerFrameToken) throw new Error('Native frame owner lookup is unsupported');

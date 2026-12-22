@@ -10,7 +10,15 @@ import { planNotice, type PlanNotice } from '../model/plan-notice.ts';
 import { ViewModel } from '../../../core/view-model.ts';
 import { RendererConstants as C } from '../../../core/constants.ts';
 import type { RendererServices } from '../../../app/services.ts';
-import { ASK_TEXT, FAILED_REPLY, KEY_CODES, REJECTED_CODE, CLAIM_CODE } from '../model/constants.ts';
+import {
+  ASK_TEXT,
+  FAILED_REPLY,
+  KEY_CODES,
+  REJECTED_CODE,
+  CLAIM_CODE,
+  FREE_MINUTES_CODE,
+  UNAVAILABLE_CODE,
+} from '../model/constants.ts';
 import type { ChatAnswer, ToolCall } from '../model/types.ts';
 import { canReplay, suggestName } from '../model/reply.ts';
 import { RunViewModel, type FinishedRun } from './run-view-model.ts';
@@ -85,6 +93,24 @@ export interface AskServices {
   panel: Pick<RendererServices['panel'], 'onClear' | 'open'>;
 }
 
+/** A question still waits for its answer and none is on its way; false once the conversation was cleared, so a late sign-in sends nothing. */
+const open = ({ sending, items }: AskState): boolean =>
+  !sending && items.findLast((item): item is ChatMessage => item.kind === 'message')?.role === 'user';
+
+/** A message someone said. A plan notice is the app's own, so the question above it can be sent again as it was. */
+const spoken = (item: ChatItem): item is ChatMessage => item.kind === 'message' && !item.notice;
+
+/** The conversation without a notice that asked for a key: once the question goes again, by a saved key or a second try, that notice has done its job. */
+const answered = (items: readonly ChatItem[]): ChatItem[] =>
+  items.filter((item) => item.kind !== 'message' || !item.notice?.keyAction);
+
+/** A question can be sent again: it has no answer yet, or only the app's notice that it was stopped. */
+const resendable = ({ sending, items }: AskState): boolean => !sending && items.findLast(spoken)?.role === 'user';
+
+/** `task` is the question already waiting, so a double click does not ask it twice. */
+const repeats = (state: AskState, task: string): boolean =>
+  open(state) && state.items.findLast((item) => item.kind === 'message')?.content === task;
+
 /** The Ask pane. */
 export class AskViewModel extends ViewModel<AskState> {
   /** The live run card, the step line and the panel orb. */
@@ -114,17 +140,18 @@ export class AskViewModel extends ViewModel<AskState> {
     this.run = new RunViewModel(services.bridge, tabId);
     this.files = new FilesViewModel(readFile);
     this.persona = new PersonaViewModel(services.bridge);
-    this.model = new ModelSetupViewModel(services.bridge, () => void this.turn());
+    this.model = new ModelSetupViewModel(services.bridge, () => void (resendable(this.state) && this.turn(true)));
     this.own(() => this.disposeParts());
   }
 
   /** Hands the agent a task (the start page's way in): the panel opens on Ask and sends it. */
   async ask(text: string): Promise<void> {
     const task = text.trim();
-    if (!task || this.state.sending) return;
+    if (!task || this.state.sending || (this.model.waiting && repeats(this.state, task))) return;
     void this.services.panel.open('chat');
     this.withdraw();
     this.say('user', this.files.attachTo(task));
+    if (!this.model.state.signedIn) return this.model.waitForSignIn();
     await this.turn();
   }
 
@@ -187,9 +214,10 @@ export class AskViewModel extends ViewModel<AskState> {
     this.copyTimer = setTimeout(() => this.set({ copied: null }), C.COPIED_MS);
   }
 
-  /** Asks with the conversation as it stands, with the input locked until the answer comes; also sends a question again once a model is set. */
-  private async turn(): Promise<void> {
-    this.set({ sending: true, limited: false });
+  /** Asks with the conversation as it stands, with the input locked until the answer comes; also sends a question again once a model is set (`back` to Ask, from the Model tab where it was set). */
+  private async turn(back = false): Promise<void> {
+    if (back) void this.services.panel.open('chat');
+    this.set({ sending: true, limited: false, items: answered(this.state.items) });
     this.run.begin();
     const epoch = this.epoch;
     const answer = await this.request();
@@ -216,8 +244,9 @@ export class AskViewModel extends ViewModel<AskState> {
     if (!this.refused(data)) this.show(data);
   }
 
-  /** A refusal that needs the person (no model, a rejected key, the trial used up): handled, and true. */
+  /** A refusal that needs the person (no model, a rejected key, the trial used up): handled, and true. Out of free minutes, the question waits for a key while its notice shows. */
   private refused(data: ChatAnswer): boolean {
+    this.model.awaitKey(data.code === FREE_MINUTES_CODE);
     if (data.code && KEY_CODES.includes(data.code)) this.model.needed(data.code === REJECTED_CODE ? data.error : '');
     else if (data.code === CLAIM_CODE) this.claim(data.error || '');
     else return false;
@@ -264,9 +293,7 @@ export class AskViewModel extends ViewModel<AskState> {
 
   /** The conversation as the agent is sent it. */
   private messages(): SentMessage[] {
-    return this.state.items.flatMap((item) =>
-      item.kind === 'message' ? [{ role: item.role, content: item.content }] : [],
-    );
+    return sentOf(this.state.items);
   }
 
   /** Removes the unsaved offer: a new run replaces the one the server would save. */
@@ -286,12 +313,17 @@ export class AskViewModel extends ViewModel<AskState> {
   }
 }
 
+/** The conversation as the model is sent it. A plan notice is the app speaking: sent back, it would read as the model's own last turn. */
+const sentOf = (items: readonly ChatItem[]): SentMessage[] =>
+  items.filter(spoken).map(({ role, content }) => ({ role, content }));
+
 /** Whether a run went well: no error, not failed or cut off at its limit, and no FAILED: report. */
 const wentWell = (data: ChatAnswer, limited: boolean): boolean =>
   !data.error && !data.failed && !limited && !FAILED_REPLY.test(data.text || '');
 
 /** A failure keeps its original transcript text while attaching a safe, structured presentation. */
 function failedMessage(id: number, data: ChatAnswer): ChatMessage {
-  const content = ASK_TEXT.errorPrefix + data.error;
+  // The model being down is nobody's mistake to fix here: it reads as a plain sentence, not a red error.
+  const content = (data.code === UNAVAILABLE_CODE ? '' : ASK_TEXT.errorPrefix) + data.error;
   return { kind: 'message', id, role: 'assistant', content, offer: null, notice: planNotice(data) };
 }

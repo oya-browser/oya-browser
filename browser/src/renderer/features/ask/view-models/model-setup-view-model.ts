@@ -1,9 +1,9 @@
 /**
- * The Ask pane's setup cards, so Ask works without a trip to the web console:
- * "Sign in" while this browser has no project, and "Connect an AI model" to
- * pick the project's provider, model and key. The card always shows what the
- * server runs on: it is built from the server's catalog, re-read whenever it
- * opens, and again when the server says the settings changed elsewhere. A
+ * The model settings, so Ask works without a trip to the web console: "Sign in"
+ * while this browser has no project, and the Model tab's form to pick the
+ * project's provider, model and key. The form always shows what the server
+ * runs on: it is built from the server's catalog, re-read whenever the tab is
+ * entered, and again when the server says the settings changed elsewhere. A
  * question asked before a model was set is sent again once it is.
  */
 import { ViewModel } from '../../../core/view-model.ts';
@@ -22,18 +22,26 @@ export interface ModelSummary {
   model: string;
   /** Whether a key is set. */
   hasLlmKey: boolean;
+  /** Minutes a day on Oya's own model, when the key in effect is Oya's and not the person's; 0 or absent otherwise. */
+  freeMinutes?: number;
   /** Effective endpoint reported by the server. */
   baseUrl?: string;
 }
 
-/** What the setup cards show. */
+/** What the model settings show. */
 export interface ModelSetupState {
   /** This browser belongs to a project (else "Sign in" shows, and the Model button hides). */
   signedIn: boolean;
-  /** The model card is open. */
+  /** The Model tab is showing this form, so a change elsewhere must not redraw what is being edited. */
   open: boolean;
-  /** The card was opened by choice, so it offers Cancel. */
-  optional: boolean;
+  /** Why the provider refused the key on the last question, or ''. Kept apart from `error`, which every re-read clears. */
+  refusal: string;
+  /** The server said a question cannot run without a key, whatever this browser last heard about one. */
+  wanted: boolean;
+  /** A save is on its way: Save waits, so a second press sends nothing twice. */
+  saving: boolean;
+  /** The last save went through and nothing has changed since: the form says so, as no card closes to show it. */
+  saved: boolean;
   /** What the server said last. */
   status: ModelSummary;
   /** The provider picked in the card. */
@@ -68,20 +76,39 @@ const UNSURE: ModelStatus = { signedIn: true, error: 'Could not load model setti
 /** The key field's placeholder and help: whether the saved key carries over (same provider), or what to paste. */
 export function keyHint(status: ModelSummary, entry: CatalogEntry | undefined): KeyHint {
   const keeps = !!entry && entry.id === status.provider && status.hasLlmKey;
+  const hint = entry?.hint || ASK_TEXT.keyPlaceholder;
+  if (status.freeMinutes)
+    return { placeholder: hint, help: `Optional. Paste your ${entry?.label || ''} key to use your own.` };
   if (keeps) return { placeholder: ASK_TEXT.keySaved, help: ASK_TEXT.keyKept };
-  return { placeholder: entry?.hint || ASK_TEXT.keyPlaceholder, help: `Paste your ${entry?.label || ''} key.` };
+  return { placeholder: hint, help: `Paste your ${entry?.label || ''} key.` };
 }
+
+/** Whose model Ask runs on, as the card's opening sentence: Oya's free one, said plainly, or the person's own key. */
+export const modelSentence = (status: ModelSummary): string =>
+  status.freeMinutes
+    ? `Ask runs on Oya's model, free for ${status.freeMinutes} ${status.freeMinutes === 1 ? 'minute' : 'minutes'} a day. Add your own key to run without the daily limit.`
+    : ASK_TEXT.ownKey;
+
+/**
+ * What Ask must tell a person about the model before a question can run: nothing, that no key is set, or that the
+ * key was refused. Nothing for a person on Oya's free minutes, so the first run shows no setup.
+ */
+export const modelNeed = ({ signedIn, status, refusal, wanted }: ModelSetupState): '' | 'key' | 'refused' => {
+  if (!signedIn) return '';
+  if (refusal) return 'refused';
+  return status.hasLlmKey && !wanted ? '' : 'key';
+};
 
 /** Before the server answers: signed in with a key, so nothing nags, and nothing being edited. */
 const INITIAL: ModelSetupState = {
-  ...{ signedIn: true, open: false, optional: false },
+  ...{ signedIn: true, open: false, refusal: '', wanted: false, saving: false, saved: false },
   status: { catalog: [], provider: '', model: '', hasLlmKey: true },
   ...{ picked: '', key: '', baseUrl: '', error: '', signingIn: false },
 };
 
-/** The setup cards. */
+/** The model settings. */
 export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
-  /** The model list inside the card. */
+  /** The model list inside the form. */
   readonly picker = new ModelPickerViewModel();
   /** The main process. */
   private readonly bridge: ModelBridge;
@@ -89,6 +116,8 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
   private readonly resend: () => void;
   /** A question waits for a model, and goes again once one is saved. */
   private pending = false;
+  /** A question was asked while signed out, and goes once this browser is signed in. Kept apart from `pending`: every connection change re-reads the server, and that must not resend a question waiting on a rejected key. */
+  private awaitingSignIn = false;
 
   /** Hears the connection and settings changes, and reads the server now; `resend` asks a waiting question again. */
   constructor(bridge: ModelBridge, resend: () => void) {
@@ -106,27 +135,60 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
     return this.state.status.catalog.find((p) => p.id === this.state.picked);
   }
 
-  /** Shows whichever card this browser needs, if any, from what the server says now. */
+  /** Reads what the server says now: whether this browser is signed in, and what the project runs on. */
   async refresh(): Promise<void> {
-    const signedIn = !!(await this.load()).signedIn;
+    const status = await this.load();
+    const signedIn = !!status.signedIn;
     this.set({ signedIn });
-    if (!signedIn) this.set({ open: false });
-    else if (!this.state.status.hasLlmKey) this.show(false);
-    else if (!this.state.optional) this.set({ open: false });
+    if (signedIn && !status.error) this.arrived();
   }
 
-  /** The "Model" button: re-reads the server first, so the card opens on what it runs now. */
-  async openCard(): Promise<void> {
+  /** A question was asked while signed out: keep it, and send it once this browser is signed in, where it used to fail with "Not connected". */
+  waitForSignIn(): void {
+    this.awaitingSignIn = true;
+  }
+
+  /** A question still waits for sign-in; signing in replaces the tab, so whoever swaps conversations carries it over. */
+  get waiting(): boolean {
+    return this.awaitingSignIn;
+  }
+
+  /** Signed in, for certain: the question that waited goes now, or waits on for a model. */
+  private arrived(): void {
+    if (!this.awaitingSignIn) return;
+    this.awaitingSignIn = false;
+    if (this.state.status.hasLlmKey) this.resend();
+    else this.pending = true;
+  }
+
+  /** The Model tab came into view: shows what is known at once, then what the server runs now. A typed key is never drawn over. */
+  async enter(): Promise<void> {
+    this.set({ open: true, saved: false });
+    if (!this.state.key) this.render();
+    const { picked } = this.state;
     await this.load();
-    if (!this.state.error) this.render();
-    this.show(true);
+    // A provider picked while the server was read is the person's choice: only an untouched form is redrawn.
+    if (!this.state.error && !this.state.key && this.state.picked === picked) this.render();
   }
 
-  /** The server refused a question for want of a working key (`reason` when the provider refused it): ask for one, then send it again. */
+  /** The Model tab went out of view: the typed key is forgotten with it. */
+  leave(): void {
+    this.set({ open: false, key: '', saved: false });
+  }
+
+  /** The server refused a question for want of a working key (`reason` when the provider refused it): Ask says so, and the question goes again once a key is saved. */
   needed(reason?: string): void {
     this.pending = true;
-    this.show(false);
-    if (reason) this.set({ error: reason });
+    this.set({ refusal: reason || '', wanted: true });
+  }
+
+  /**
+   * Whether the last question waits for a key. The free minutes ran out: the notice offers "Add your own key", and
+   * saving one sends the stopped question again. A new question clears it, so a later save repeats nothing.
+   */
+  awaitKey(waiting: boolean): void {
+    this.pending = waiting;
+    if (this.state.wanted) this.set({ refusal: '', wanted: false });
   }
 
   /** A provider chip was clicked: picks it, on its default model. */
@@ -139,7 +201,7 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
 
   /** The key was typed. */
   setKey(key: string): void {
-    this.set({ key });
+    this.set({ key, saved: false });
   }
 
   /** Edits the optional provider-compatible endpoint. */
@@ -147,18 +209,21 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
     this.set({ baseUrl });
   }
 
-  /** Hides the card, forgetting the typed key. */
-  hide(): void {
-    this.set({ open: false, key: '' });
+  /** Saves the provider, model and key to the project, then sends a waiting question again. One save at a time. */
+  async save(): Promise<void> {
+    if (this.state.saving) return;
+    this.set({ saving: true, saved: false });
+    const saved = await this.bridge.saveModelKey(this.choice()).catch((e: Error) => ({ error: e.message }));
+    this.set({ saving: false });
+    if (saved?.error) return this.set({ error: saved.error });
+    await this.load();
+    this.settled();
   }
 
-  /** Saves the provider, model and key to the project, then sends a waiting question again. */
-  async save(): Promise<void> {
-    const choice = this.choice();
-    const saved = await this.bridge.saveModelKey(choice).catch((e: Error) => ({ error: e.message }));
-    if (saved?.error) return this.set({ error: saved.error });
-    this.hide();
-    await this.load();
+  /** The project has a working model now: the form says so on the server's choice, and a waiting question goes again. */
+  private settled(): void {
+    this.set({ key: '', saved: true, refusal: '', wanted: false });
+    this.render();
     if (this.pending) this.resend();
     this.pending = false;
   }
@@ -169,7 +234,7 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
     return { provider, key, baseUrl, model: this.picker.state.value.trim() };
   }
 
-  /** "Sign in with ChatGPT": the system browser signs in, and the server's settings change closes the card. */
+  /** "Sign in with ChatGPT": the system browser signs in, and the server's settings change finishes it here. */
   async signInWithProvider(): Promise<void> {
     const started = await this.bridge.signInChatgpt().catch((e: Error) => ({ error: e.message }));
     this.set(started?.error ? { error: started.error, signingIn: false } : { error: '', signingIn: true });
@@ -192,15 +257,21 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
     await this.refresh();
     if (!editing) this.render();
     if (this.state.signingIn) this.signedInElsewhere();
+    else this.keyArrived();
   }
 
-  /** A sign-in finished in the system browser: close the card and ask a waiting question again. */
-  private signedInElsewhere(): void {
-    this.set({ signingIn: false });
-    if (!this.state.status.hasLlmKey) return;
-    this.hide();
+  /** A key was set somewhere else (the console, another tab's Model form) while a question here waited for one: Ask stops asking, and the question goes again. */
+  private keyArrived(): void {
+    if (!this.state.wanted || this.state.refusal || !this.state.status.hasLlmKey) return;
+    this.set({ wanted: false });
     if (this.pending) this.resend();
     this.pending = false;
+  }
+
+  /** A sign-in finished in the system browser: say it is saved and ask a waiting question again. */
+  private signedInElsewhere(): void {
+    this.set({ signingIn: false });
+    if (this.state.status.hasLlmKey) this.settled();
   }
 
   /** Reads the project's model from the server; unsure counts as signed in with a key. */
@@ -213,15 +284,8 @@ export class ModelSetupViewModel extends ViewModel<ModelSetupState> {
   /** Apply successful settings or retain the last known selection on failure. */
   private loaded(status: ModelStatus): void {
     if (status.error) return this.set({ error: status.error });
-    const { catalog = [], provider = '', model = '', hasLlmKey = false } = status;
-    this.set({ error: '', status: { catalog, provider, model, hasLlmKey, baseUrl: status.baseUrl } });
-  }
-
-  /** Opens the card on the server's current choice (not while signed out, nor when open); `optional` offers Cancel. */
-  private show(optional: boolean): void {
-    if (!this.state.signedIn || this.state.open) return;
-    this.render();
-    this.set({ open: true, optional });
+    const { catalog = [], provider = '', model = '', hasLlmKey = false, baseUrl, freeMinutes = 0 } = status;
+    this.set({ error: '', status: { catalog, provider, model, hasLlmKey, baseUrl, freeMinutes } });
   }
 
   /** Puts the card on the server's choice: its provider, and its model on that provider. */

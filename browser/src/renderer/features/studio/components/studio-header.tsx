@@ -6,21 +6,15 @@
 import { Button, IconButton, StatusLine } from '../../../ui/index.ts';
 import { RendererConstants as C } from '../../../core/constants.ts';
 import { TOGGLE_LABEL } from '../model/constants.ts';
-import {
-  expandLabel,
-  isDisabled,
-  plural,
-  stepLimit,
-  studioMode,
-  toggleTitle,
-  withCurrent,
-} from '../model/studio-model.ts';
+import { isDisabled, plural, stepLimit, studioMode, toggleTitle, withCurrent } from '../model/studio-model.ts';
 import type { StudioPartProps } from './record-pane.tsx';
 
-/** The picker, count, New and Expand, and the storage banner. */
+/** What the control that opens the studio's own page is called. */
+const FULL_VIEW = 'Open full view';
+
+/** The picker, count, New and Open full view, and the storage banner. */
 export function StudioHeader({ vm, state }: StudioPartProps) {
   const s = state.snapshot;
-  const expand = expandLabel(state.panelWidth);
   return (
     <>
       <div className="studio-header">
@@ -38,9 +32,9 @@ export function StudioHeader({ vm, state }: StudioPartProps) {
         />
         <IconButton
           id="studio-expand"
-          label={expand}
+          label={FULL_VIEW}
           data-icon="expand"
-          onClick={() => void vm.actions.expand()}
+          onClick={() => void vm.actions.fullView()}
           icon="expand"
         />
       </div>

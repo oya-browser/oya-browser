@@ -3,7 +3,7 @@
  * #reconnect-overlay): server, key and name, Save & Reconnect, and Cancel.
  */
 import { useViewModel } from '../../../hooks/index.ts';
-import { Dialog, TextField } from '../../../ui/index.ts';
+import { Button, Dialog, TextField } from '../../../ui/index.ts';
 import type { ReconnectField, ReconnectViewModel } from '../view-models/reconnect-view-model.ts';
 import type { ViewProps } from '../model/models.ts';
 
@@ -68,12 +68,12 @@ export function ReconnectOverlay({ vm }: ViewProps<ReconnectViewModel>) {
           {s.error}
         </div>
         <div className="setup-btns">
-          <button className="btn-skip" id="reconn-cancel" onClick={() => vm.close()}>
+          <Button variant="secondary" id="reconn-cancel" onClick={() => vm.close()}>
             Cancel
-          </button>
-          <button className="btn-connect" id="reconn-save" disabled={s.saving} onClick={() => void vm.save()}>
+          </Button>
+          <Button variant="primary" id="reconn-save" disabled={s.saving} onClick={() => void vm.save()}>
             {s.button}
-          </button>
+          </Button>
         </div>
       </div>
     </Dialog>

@@ -68,8 +68,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
-  await page.locator('#tab-key').click();
-  await page.locator('#btn-manual').click();
+  await page.evaluate(() => window.oyaShell.connection.setup.show('manual'));
   await page.locator('#btn-skip').click();
   await page.locator('#start-page').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.incognito), 'false');

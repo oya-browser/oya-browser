@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useViewModel } from '../../../hooks/index.ts';
-import { Icon } from '../../../ui/index.ts';
+import { Button, Icon } from '../../../ui/index.ts';
 import './save-offer.css';
 import { ASK_TEXT, PLAYBOOK_NAME_MAX } from '../model/constants.ts';
 import type { PlaybookOfferViewModel } from '../view-models/playbook-offer-view-model.ts';
@@ -73,12 +73,12 @@ function OfferForm({ offer }: OfferProps) {
           onChange={(e) => offer.setName(e.target.value)}
           onKeyDown={onKey}
         />
-        <button className="chat-save-confirm" disabled={busy} onClick={() => void offer.save()}>
+        <Button variant="primary" compact disabled={busy} onClick={() => void offer.save()}>
           Save
-        </button>
-        <button className="chat-save-cancel" disabled={busy} onClick={() => offer.cancel()}>
+        </Button>
+        <Button variant="secondary" compact disabled={busy} onClick={() => offer.cancel()}>
           Cancel
-        </button>
+        </Button>
       </div>
       <p className="chat-save-error">{error}</p>
     </>

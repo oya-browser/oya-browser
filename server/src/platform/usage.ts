@@ -63,7 +63,7 @@ let ownerTtl = Infinity;
 /** [fingerprint, bucket] of ended hours whose last counts are not stored yet; the next flush writes them. */
 let retired = [];
 /** The counters a plan is priced on: each is also added to the owner's own row, which outlives any one key. */
-const BILLED = ['cloud_seconds', 'residential_proxy_bytes', 'hosted_llm_microusd', 'agent_steps'];
+const BILLED = ['cloud_seconds', 'residential_proxy_bytes', 'hosted_llm_microusd', 'agent_steps', 'hosted_llm_seconds'];
 let dirty = false;
 
 /** The usage row that sums every key a person owns: `u:<user id>`, never a key fingerprint. */

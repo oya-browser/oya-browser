@@ -2,15 +2,15 @@
 import type { WebContents, WebFrameMain } from 'electron';
 import { NATIVE_RECORDING } from '../../shared/native-recording.ts';
 import { evaluateFrame } from './frames.ts';
-import { nativeFramePath } from './frame-path.ts';
+import { framePathSupported, nativeFramePath } from './frame-path.ts';
 /** Attribution is captured while arming, never reconstructed from an unloading document. */
 export interface NativeRecordingDocument {
   /** Random isolated-preload identity, renewed for each document. */
   readonly documentId: string;
   /** Exact native sender; a different frame cannot reuse this authorization. */
   readonly frame: WebFrameMain;
-  /** Replayable owner chain at authorization time. */
-  readonly frames: readonly string[];
+  /** Replayable owner chain at authorization time; null where the engine cannot name an embedded frame's owner. */
+  readonly frames: readonly string[] | null;
   /** Original document URL, even after its native frame is disposed or reused. */
   readonly url: string;
 }
@@ -21,13 +21,18 @@ async function documentIdentity(frame: WebFrameMain): Promise<string> {
     throw new Error('Native recording document identity is unavailable');
   return token;
 }
+/** The owner chain, or null for an embedded frame on an engine with no owner lookup: never a guessed path. */
+async function ownerPath(top: WebFrameMain, frame: WebFrameMain): Promise<readonly string[] | null> {
+  if (frame !== top && !framePathSupported(frame)) return null;
+  return Object.freeze(await nativeFramePath(top, frame));
+}
 /** Validate both sides of path resolution so navigation cannot bind old selectors to a new document. */
 export async function captureDocument(page: WebContents, frame: WebFrameMain): Promise<NativeRecordingDocument> {
   if (page.isDestroyed()) throw new Error('View is destroyed');
   const top = page.mainFrame;
   const documentId = await documentIdentity(frame);
   const url = frame.url;
-  const frames = Object.freeze(await nativeFramePath(top, frame));
+  const frames = await ownerPath(top, frame);
   if ((await documentIdentity(frame)) !== documentId || page.isDestroyed() || page.mainFrame !== top)
     throw new Error('Recording document changed while arming');
   return Object.freeze({ documentId, frame, frames, url });

@@ -7,28 +7,39 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
     />
-    <title>Oya · Page dialog</title>
+    <title>Oya</title>
     <style>
-      /* Oya's five colours (core/tokens.css): this page cannot load that sheet, so it names the ones it uses. */
+      /* Oya's five colours (core/tokens.css): this page cannot load that sheet, so it names them itself. */
       :root {
         --ink: #1a1a1a;
         --paper: #f7f5f0;
         --lime: #cdf01e;
-        --surface: color-mix(in srgb, var(--paper) 5%, var(--ink));
-        --raised: color-mix(in srgb, var(--paper) 8%, var(--ink));
-        --hover: color-mix(in srgb, var(--paper) 11%, var(--ink));
-        --line: color-mix(in srgb, var(--paper) 15%, var(--ink));
-        --line-strong: color-mix(in srgb, var(--paper) 50%, var(--ink));
-        --secondary: color-mix(in srgb, var(--paper) 62%, var(--ink));
-        --quiet: color-mix(in srgb, var(--paper) 45%, var(--ink));
-        --soft: color-mix(in srgb, var(--paper) 80%, var(--ink));
-        --selected: color-mix(in srgb, var(--lime) 14%, var(--ink));
-      }
-      :root {
+        --amber: #f5b14c;
+        --red: #f2554a;
+        /* Dark is the default: it matches the window's background before the first paint. */
         color-scheme: dark;
+        --bg: var(--ink);
+        --text: var(--paper);
+        --focus: var(--lime);
+        --surface: color-mix(in srgb, var(--paper) 5%, var(--ink));
+        --hover: color-mix(in srgb, var(--paper) 11%, var(--ink));
+        --secondary: color-mix(in srgb, var(--paper) 62%, var(--ink));
+        --soft: color-mix(in srgb, var(--paper) 80%, var(--ink));
+        --edge: color-mix(in srgb, var(--paper) 45%, var(--ink));
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        color: var(--paper);
-        background: var(--ink);
+        color: var(--text);
+        background: var(--bg);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+        --bg: var(--paper);
+        --text: var(--ink);
+        --focus: var(--ink);
+        --surface: var(--paper);
+        --hover: color-mix(in srgb, var(--ink) 11%, var(--paper));
+        --secondary: color-mix(in srgb, var(--ink) 70%, var(--paper));
+        --soft: color-mix(in srgb, var(--ink) 80%, var(--paper));
+        --edge: color-mix(in srgb, var(--ink) 56%, var(--paper));
       }
       * {
         box-sizing: border-box;
@@ -51,17 +62,49 @@
         font-size: 12px;
         color: var(--secondary);
       }
+      /* The mark says what kind of question this is; the text never changes colour. */
       header::before {
         content: '';
+        display: grid;
+        place-items: center;
+        flex: none;
         width: 14px;
         height: 14px;
         border: 3px solid var(--lime);
         border-radius: 50%;
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
       }
+      /* Lime on paper cannot be seen as a line: in light the mark is a lime fill with an ink edge. */
+      :root[data-theme='light'] header::before {
+        border: 2px solid var(--ink);
+        background: var(--lime);
+      }
+      :root[data-kind='warning'] header::before,
+      :root[data-kind='error'] header::before {
+        width: 16px;
+        height: 16px;
+        border: 0;
+        border-radius: 0;
+        background: var(--amber);
+        content: '!';
+      }
+      :root[data-kind='error'] header::before {
+        background: var(--red);
+        content: '\00d7';
+      }
+      :root[data-theme='light'][data-kind='warning'] header::before,
+      :root[data-theme='light'][data-kind='error'] header::before {
+        border: 2px solid var(--ink);
+      }
+      /* A long address wraps: cutting its end off would hide the real domain. */
       #origin {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+      }
+      header span:has(+ #origin:empty) {
+        display: none;
       }
       h1 {
         font-size: 23px;
@@ -69,6 +112,12 @@
         letter-spacing: -0.5px;
         margin: 0;
         font-weight: 600;
+        /* A long address wraps here too: a host name must never run off the sheet with its real domain unseen. */
+        overflow-wrap: anywhere;
+        /* A very long heading scrolls in place, so the answers under it stay on the sheet. */
+        flex: none;
+        max-height: 8.4em;
+        overflow: auto;
       }
       p {
         margin: 0;
@@ -86,42 +135,146 @@
         width: 100%;
         font: inherit;
         font-size: 15px;
-        border: 1px solid var(--line);
-        border-radius: 9px;
+        border: 1px solid var(--edge);
+        border-radius: 0;
         background: var(--surface);
         color: inherit;
         padding: 10px 12px;
       }
-      footer {
+      label.check {
         display: flex;
+        align-items: center;
         gap: 10px;
-        justify-content: flex-end;
-        padding-top: 4px;
+        min-height: 24px;
+        font-size: 14px;
+        color: var(--soft);
+        overflow-wrap: anywhere;
       }
-      button {
-        font: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        padding: 10px 16px;
-        min-width: 78px;
-        border-radius: 9px;
-        border: 1px solid var(--line);
-        background: var(--raised);
-        color: inherit;
+      input[type='checkbox'] {
+        appearance: none;
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        padding: 0;
         cursor: pointer;
       }
-      button:focus-visible,
-      input:focus-visible {
-        outline: 2px solid var(--lime);
-        outline-offset: 3px;
-      }
-      #cancel {
+      input[type='checkbox']:checked {
+        border: 2px solid var(--ink);
         background: var(--lime);
-        border-color: var(--lime);
-        color: var(--ink);
+      }
+      input[type='checkbox']:checked::after {
+        content: '';
+        width: 9px;
+        height: 5px;
+        margin-top: -2px;
+        border: solid var(--ink);
+        border-width: 0 0 2px 2px;
+        transform: rotate(-45deg);
+      }
+      /* Many choices (one per passkey account): a list that scrolls, with the way out under it. */
+      #choices {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 44px;
+        /* Room for the hard shadow and for a focus ring, which a scrolling box would otherwise cut. */
+        margin: -8px 0 0 -8px;
+        padding: 8px 8px 8px 8px;
+        overflow: auto;
+      }
+      #choices button {
+        flex: none;
+        text-align: left;
+      }
+      /* Room on the right and below for the primary's hard shadow. */
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: flex-end;
+        padding: 4px 6px 6px 0;
+      }
+      #buttons {
+        display: contents;
+      }
+      /* Mirrors ui/button.css by hand: secondary by default, .primary on the default answer. */
+      button {
+        min-height: 44px;
+        min-width: 78px;
+        max-width: 100%;
+        padding: 0 20px;
+        overflow: hidden;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border: 1px solid var(--edge);
+        border-radius: 0;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       button:hover {
-        filter: brightness(1.12);
+        transform: translate(-2px, -2px);
+        border-color: var(--text);
+        box-shadow: 5px 5px 0 var(--lime);
+      }
+      button:active {
+        transform: none;
+        background: var(--hover);
+        box-shadow: none;
+      }
+      /*
+       * The default answer is focused when the sheet opens, and its lime fill already says so: a ring then reads
+       * as a stray second border. The ring appears once the person moves with the keyboard.
+       */
+      button:focus-visible {
+        outline: none;
+      }
+      [data-keys] button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+      button.primary {
+        border: 2px solid var(--ink);
+        background: var(--lime);
+        color: var(--ink);
+        box-shadow: 4px 4px 0 var(--text);
+      }
+      button.primary:hover {
+        border-color: var(--ink);
+        box-shadow: 6px 6px 0 var(--text);
+      }
+      button.primary:active {
+        transform: translate(2px, 2px);
+        background: var(--lime);
+        box-shadow: 2px 2px 0 var(--text);
+      }
+      [data-keys] button.primary:focus-visible {
+        outline-offset: 6px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+        button:hover,
+        button.primary:active {
+          transform: none;
+        }
+      }
+      /* While the preload measures how tall the question is, the scrolling text is let out to its full length. */
+      [data-measure] body {
+        height: auto;
+      }
+      [data-measure] p {
+        flex: none;
+        overflow: visible;
       }
       [hidden] {
         display: none !important;
@@ -129,12 +282,19 @@
     </style>
   </head>
   <body>
-    <form id="content" hidden>
+    <form id="content" role="alertdialog" aria-labelledby="title" aria-describedby="message" hidden>
       <header>Oya <span aria-hidden="true">/</span><span id="origin"></span></header>
       <h1 id="title"></h1>
       <p id="message"></p>
       <label for="value" hidden>Response</label><input id="value" aria-label="Response" autocomplete="off" />
-      <footer><button id="accept" type="submit">OK</button><button id="cancel" type="button">Cancel</button></footer>
+      <label class="check" id="check" hidden
+        ><input id="checked" type="checkbox" /><span id="check-label"></span
+      ></label>
+      <div id="choices" hidden></div>
+      <footer>
+        <button id="accept" type="submit">OK</button><button id="cancel" class="primary" type="button">Cancel</button>
+        <span id="buttons"></span>
+      </footer>
     </form>
   </body>
 </html>

@@ -35,6 +35,7 @@ export const USAGE_FIELDS = [
   'cloud_seconds',
   'hosted_llm_microusd',
   'agent_steps',
+  'hosted_llm_seconds',
 ];
 
 /** Each table by name. */

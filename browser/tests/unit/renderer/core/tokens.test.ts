@@ -227,6 +227,19 @@ describe('the five colours', () => {
     assert.deepEqual(failures, []);
   });
 
+  it('never dilute lime: it shows at full strength or not at all, so no pale green stands in for it', () => {
+    const diluted = /color-mix\(in srgb, var\(--(?:lime|accent-fill|oya|mint|cyan)\) \d/;
+    // The one allowed shade: a lime button darkens a little under the pointer.
+    const hover = /^\s*--accent-hover:/;
+    const failures = files(['.css', '.html']).flatMap((file) =>
+      read(file)
+        .split('\n')
+        .map((line, index) => (diluted.test(line) && !hover.test(line) ? `${file}:${index + 1}: ${line.trim()}` : ''))
+        .filter(Boolean),
+    );
+    assert.deepEqual(failures, []);
+  });
+
   it('put only ink on a lime or amber fill', () => {
     const fill = /^var\(--(?:accent-fill|accent-hover|lime|amber)\)$/;
     const ink = /^var\(--(?:on-accent|ink)\)$/;

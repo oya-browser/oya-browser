@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useViewModel } from '../../hooks/index.ts';
 import type { ShellViewModels } from '../../app/view-models.ts';
 import type { OyaBrowser } from '../../core/bridge.ts';
+import { isLibraryKind } from '../../../shared/library.ts';
 import { LibraryView } from './library-view.ts';
 import template from './library-template.html?raw';
 import './library.css';
@@ -45,6 +46,8 @@ export function LibraryPage({
   const { tabs } = useViewModel(vms.tabs.strip);
   const { control } = useViewModel(vms.control);
   const tab = tabs.find((item) => item.active);
-  if (!tab?.collection || (control && !control.pageInteractive && !control.interactive)) return null;
+  // The workflows page is a shell page too, but not a collection: it draws itself, and reads no library.
+  if (!tab || !isLibraryKind(tab.collection)) return null;
+  if (control && !control.pageInteractive && !control.interactive) return null;
   return <Collection key={tab.id} bridge={vms.env.bridge} id={tab.id} />;
 }

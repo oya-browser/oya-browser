@@ -101,8 +101,7 @@ async function drag(p, sel, path, dropAt, probe = async () => {}) {
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(8000);
-  await page.locator('#tab-key').click();
-  await page.locator('#btn-manual').click();
+  await page.evaluate(() => window.oyaShell.connection.setup.show('manual'));
   await page.locator('#cfg-key').fill('test');
   await page.locator('#btn-connect').click();
   await page.locator('#control-agent[aria-pressed="true"]').waitFor();

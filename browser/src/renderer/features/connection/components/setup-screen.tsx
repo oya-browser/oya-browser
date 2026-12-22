@@ -65,8 +65,14 @@ export function SetupScreen({ vm, agents, imports }: Props) {
         )}
         {/* Skipping AI only makes sense before connecting; after sign-in the screens have their own way out. */}
         {!['connected', 'guide', 'optional'].includes(flow.page) && (
-          <Button type="button" className="welcome-skip" id="btn-skip" onClick={() => vm.skip()}>
-            No AI for now, just browse
+          <Button
+            type="button"
+            variant={flow.page === 'choices' ? 'secondary' : 'text'}
+            className="welcome-skip"
+            id="btn-skip"
+            onClick={() => vm.skip()}
+          >
+            Just browse
           </Button>
         )}
       </section>

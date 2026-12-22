@@ -118,7 +118,7 @@ it('the AI key row opens the key form with no app selected', () => {
   assert.equal(app.setup.onboarding.technical.agents.state.selected, '');
   app.setup.dispose();
 });
-it('Oya sign-in from the connect screen opens the control panel walkthrough, not browsing', async () => {
+it('Oya sign-in from the connect screen goes to the last optional page, not the control panel walkthrough', async () => {
   let connected = false;
   const app = build({
     onboardingStatus: () => ({ connected, signedIn: false }),
@@ -128,8 +128,7 @@ it('Oya sign-in from the connect screen opens the control panel walkthrough, not
     },
   });
   await app.setup.onboarding.technical.signIn();
-  assert.equal(app.setup.onboarding.state.page, 'guide');
-  assert.equal(app.setup.onboarding.state.step, 0);
+  assert.equal(app.setup.onboarding.state.page, 'optional');
   assert.equal(app.fake.called('finishOnboarding').length, 0);
   app.setup.dispose();
 });

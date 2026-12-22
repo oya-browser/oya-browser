@@ -220,7 +220,7 @@ body.mode-browsing .toolbar {
   background: var(--surface);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-/* The Oya Agent button: opens the agent panel; a pulsing dot while recording. */
+/* The Oya Agent button: opens the agent panel. */
 .agent-button {
   display: inline-flex;
   align-items: center;
@@ -239,7 +239,7 @@ body.mode-browsing .toolbar {
   height: 14px;
 }
 .agent-button:hover {
-  background: color-mix(in srgb, var(--accent-fill) 22%, var(--accent-soft));
+  background: color-mix(in srgb, var(--text) 22%, var(--accent-soft));
   color: var(--accent);
 }
 .agent-button.active,
@@ -254,23 +254,6 @@ body.mode-browsing .toolbar {
 .dev-btn.agent-button.recording.active {
   background: var(--accent-fill);
   color: var(--on-accent);
-}
-.agent-dot {
-  display: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.agent-button.recording .agent-dot {
-  display: block;
-  animation: agent-recording 1.4s ease-in-out infinite;
-}
-@keyframes agent-recording {
-  50% {
-    opacity: 0.35;
-  }
 }
 /* ── The toolbar under the tab strip ── */
 .toolbar {
@@ -337,13 +320,13 @@ body.mode-browsing .toolbar {
   height: 30px;
   padding: 0 13px 0 11px;
   border-radius: 0;
-  background: color-mix(in srgb, var(--accent-fill) 13%, transparent);
+  background: color-mix(in srgb, var(--text) 13%, transparent);
   color: var(--accent);
   font-weight: 600;
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .agent-button:hover {
-  background: color-mix(in srgb, var(--accent-fill) 20%, transparent);
+  background: color-mix(in srgb, var(--text) 20%, transparent);
 }
 .agent-button.active,
 .agent-button.active:hover,
@@ -394,7 +377,7 @@ body.mode-browsing .toolbar {
 }
 #navigation-progress::after {
   background: linear-gradient(90deg, transparent, var(--oya), var(--cyan), transparent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--oya) 55%, transparent);
+  box-shadow: 0 0 10px var(--oya);
 }
 /* ── The Oya button ── */
 .agent-button {
@@ -413,12 +396,9 @@ body.mode-browsing .toolbar {
 }
 .agent-button.active,
 .agent-button.active:hover {
-  background: color-mix(in srgb, var(--accent-fill) 10%, transparent);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--text);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-.agent-button .agent-dot {
-  display: none;
 }
 @keyframes chrome-thread {
   from {

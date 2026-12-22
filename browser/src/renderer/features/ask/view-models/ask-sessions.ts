@@ -6,13 +6,31 @@
  */
 import { ViewModel } from '../../../core/view-model.ts';
 import type { TabSummary } from '../../../../shared/ipc.ts';
-import { AskViewModel, type AskServices } from './ask-view-model.ts';
+import { AskViewModel, type AskServices, type ChatMessage } from './ask-view-model.ts';
 import { readBase64, type ReadFile } from './files-view-model.ts';
+import { CARRY_MS } from '../model/constants.ts';
 
 /** What the panel shows: the shown tab's conversation. */
 export interface AskSessionsState {
   /** The shown tab's conversation. */
   current: AskViewModel;
+}
+
+/** The question a conversation asked while signed out and has not sent yet. */
+const waiting = (session: AskViewModel): string | undefined =>
+  session.model.waiting
+    ? session.state.items.findLast((item): item is ChatMessage => item.kind === 'message' && item.role === 'user')
+        ?.content
+    : undefined;
+
+/** A waiting question on its way to another conversation. */
+interface Carried {
+  /** The question. */
+  text: string;
+  /** When its conversation went. */
+  at: number;
+  /** The strip emptied soon after, so the next tab takes it. */
+  ready: boolean;
 }
 
 /** Every tab's conversation, and the one the panel shows. */
@@ -25,6 +43,11 @@ export class AskSessions extends ViewModel<AskSessionsState> {
   private readonly services: AskServices;
   /** Reads attachments. */
   private readonly readFile: ReadFile;
+  /**
+   * A question that waited for sign-in in a conversation now gone. Signing in closes every tab and opens a new one,
+   * so it is `ready` for the next tab only once the strip emptied right after; a tab the person closed keeps its own.
+   */
+  private carried?: Carried;
 
   /** Starts on a conversation with no tab yet, follows the tab strip, and is the Ask pane's Clear. */
   constructor(services: AskServices, readFile: ReadFile = readBase64) {
@@ -55,6 +78,7 @@ export class AskSessions extends ViewModel<AskSessionsState> {
   /** The strip changed: show the active tab's conversation, and let closed tabs' conversations go. */
   private follow(tabs: TabSummary[]): void {
     this.forgetClosed(new Set(tabs.map((tab) => tab.id)));
+    if (!tabs.length) this.emptied();
     const active = tabs.find((tab) => tab.active)?.id;
     if (active === undefined) return this.resetEmpty();
     if (!this.sessions.has(active)) this.sessions.set(active, new AskViewModel(this.services, this.readFile, active));
@@ -72,7 +96,29 @@ export class AskSessions extends ViewModel<AskSessionsState> {
     const previous = this.state.current;
     if (previous === next) return;
     this.set({ current: next });
-    if (previous.tabId === null) this.retire(previous);
+    if (previous.tabId === null) this.retire(this.keep(previous, true));
+    this.hand(next);
+  }
+
+  /** Remembers the question `session` still holds for sign-in, before the session goes. */
+  private keep(session: AskViewModel, ready = false): AskViewModel {
+    const text = waiting(session);
+    if (text) this.carried = { text, at: Date.now(), ready };
+    return session;
+  }
+
+  /** Every tab is gone: a question whose conversation went just now is sign-in's, and any older one is forgotten. */
+  private emptied(): void {
+    if (this.carried && Date.now() - this.carried.at < CARRY_MS) this.carried.ready = true;
+    else this.carried = undefined;
+  }
+
+  /** Asks the carried question in `next`, once that is a tab's conversation and it knows whether this browser is signed in. */
+  private hand(next: AskViewModel): void {
+    if (!this.carried?.ready || next.tabId === null) return;
+    const { text } = this.carried;
+    this.carried = undefined;
+    void next.model.refresh().then(() => next.ask(text));
   }
 
   /** Disposes a replaced pre-tab conversation now, or as soon as its in-flight run ends. */
@@ -92,7 +138,7 @@ export class AskSessions extends ViewModel<AskSessionsState> {
     for (const [tab, session] of this.sessions) {
       if (open.has(tab)) continue;
       if (session.state.sending) session.stop();
-      session.dispose();
+      this.keep(session).dispose();
       this.sessions.delete(tab);
     }
   }

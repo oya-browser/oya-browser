@@ -36,3 +36,29 @@ test('accepts empty batches and rejects no valid secret-only batch', () => {
     secrets: ['password'],
   });
 });
+/** A frame the engine cannot name: stock Electron's embedded frames. */
+const unnamed = { frames: null, documentId: 'doc-1' } as NativeRecordingDocument;
+test('steps from a frame with no path become one warning at the first step, without their secrets', () => {
+  const input = {
+    steps: [
+      { action: 'click', t: 7 },
+      { action: 'type', t: 9, text: 'card' },
+    ],
+    secrets: ['card'],
+  };
+  const output = nativeRecordingOutput(input, unnamed);
+  assert.equal(output.steps?.length, 1);
+  assert.deepEqual(
+    { action: output.steps?.[0].action, id: output.steps?.[0].id, t: output.steps?.[0].t },
+    { action: 'unsupported_frame', id: 'unlocated:doc-1', t: 7 },
+  );
+  assert.match(String(output.steps?.[0].captureIssue), /inside an embedded frame/);
+  assert.equal(output.secrets, undefined);
+});
+test('a frame with no path that recorded nothing adds no warning', () => {
+  assert.deepEqual(nativeRecordingOutput({ secrets: ['card'] }, unnamed), { steps: undefined });
+  assert.deepEqual(nativeRecordingOutput({ steps: [] }, unnamed), { steps: undefined });
+});
+test('a frame with no path still rejects malformed output', () => {
+  assert.throws(() => nativeRecordingOutput({ steps: [{ action: 3 }] }, unnamed), /Invalid native recording/);
+});

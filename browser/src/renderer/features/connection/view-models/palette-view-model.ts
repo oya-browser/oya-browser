@@ -45,6 +45,7 @@ export type CommandId =
   | 'account'
   | 'updates'
   | 'playbooks'
+  | 'workflows'
   | 'models'
   | 'routines'
   | 'profiles'
@@ -73,6 +74,7 @@ const COMMANDS: readonly (readonly [CommandId, string, string])[] = [
   ['source', 'Page source', 'source'],
   ['account', 'Account and connection', 'account'],
   ['playbooks', 'Playbooks — saved workflows', 'playbooks'],
+  ['workflows', 'Workflows — full page', ''],
   ['models', 'Settings — Models', 'models'],
   ['routines', 'Routines', 'routines'],
   ['profiles', 'Profiles and logins', ''],
@@ -114,7 +116,14 @@ export interface PaletteDeps extends Pick<RendererServices, 'panel' | 'shell'> {
   /** The main process. */
   bridge: Pick<
     OyaBrowser,
-    'makeDefaultBrowser' | 'newTab' | 'newIncognitoWindow' | 'onShellCommand' | 'showLibrary' | 'goBack' | 'goForward'
+    | 'makeDefaultBrowser'
+    | 'newTab'
+    | 'newIncognitoWindow'
+    | 'onShellCommand'
+    | 'showLibrary'
+    | 'showWorkflows'
+    | 'goBack'
+    | 'goForward'
   >;
   /** The dialog the palette lives in. */
   dialog: Pick<ShellDialogViewModel, 'open' | 'openShortcuts' | 'close' | 'state' | 'subscribe'>;
@@ -193,9 +202,10 @@ export class PaletteViewModel extends ViewModel<PaletteState> {
   }
 
   /** A new tab, or a new incognito window (offered only where the browser has one). */
-  private windowActions(): Record<'newTab' | 'newIncognitoWindow', () => unknown> {
+  private windowActions(): Record<'newTab' | 'newIncognitoWindow' | 'workflows', () => unknown> {
     const { bridge } = this.deps;
-    return { newTab: () => bridge.newTab(), newIncognitoWindow: () => bridge.newIncognitoWindow() };
+    const workflows = () => bridge.showWorkflows();
+    return { newTab: () => bridge.newTab(), newIncognitoWindow: () => bridge.newIncognitoWindow(), workflows };
   }
 
   /** Navigation uses the existing human-control-guarded IPC handlers. */

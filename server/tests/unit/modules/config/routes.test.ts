@@ -37,6 +37,23 @@ describe('config routes', () => {
     tell.mock.restore();
   });
 
+  it('tells a key on the deployment’s model its free daily minutes, and never the deployment’s key or its tail', async () => {
+    const { container } = await import('../../../../src/app/container.ts');
+    const fresh = 'config-new-person';
+    const forgetFresh = allowKey(fresh);
+    process.env.OPENAI_API_KEY = 'sk-deployment-sentinel-Zq81';
+    const minutes = mock.method(container.billing.entitlements, 'freeMinutes', async () => 30);
+    const read = await callRoute(router, { url: '/config', key: fresh });
+    assert.equal(read.body.free_daily_minutes, 30);
+    assert.equal(read.body.inherited, true);
+    assert.doesNotMatch(JSON.stringify(read.body), /sentinel|Zq81/);
+    minutes.mock.mockImplementation(async () => Promise.reject(new Error('storage down')));
+    assert.equal((await callRoute(router, { url: '/config', key: fresh })).body.free_daily_minutes, 0);
+    minutes.mock.restore();
+    delete process.env.OPENAI_API_KEY;
+    forgetFresh();
+  });
+
   it('refuses a caller without an API key', async () => {
     assert.equal((await callRoute(router, { url: '/config' })).status, 401);
   });

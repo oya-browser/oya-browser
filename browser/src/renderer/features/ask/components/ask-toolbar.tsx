@@ -38,8 +38,8 @@ export function ProfileChip({ ask }: ToolbarProps) {
   );
 }
 
-/** The model this chat runs on, as a switch: it opens the model settings. */
-export function ModelChip({ ask }: ToolbarProps) {
+/** The model this chat runs on, as a switch: it opens the Model tab. */
+export function ModelChip({ ask, onModel }: ToolbarProps & { /** Opens the Model tab. */ onModel: () => void }) {
   const { signedIn, status } = useViewModel(ask.model);
   if (!signedIn) return null;
   const model = status.model || 'Choose a model';
@@ -50,7 +50,7 @@ export function ModelChip({ ask }: ToolbarProps) {
       className="ask-chip ask-model"
       aria-label={`Model: ${model}. Switch model`}
       title={status.provider ? `${status.provider} · ${model}. Switch model` : 'Switch model'}
-      onClick={() => void ask.model.openCard()}
+      onClick={onModel}
     >
       <span className="ask-chip-text">{model}</span>
       <span className="ask-chip-chevron" aria-hidden="true">

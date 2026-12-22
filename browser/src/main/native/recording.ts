@@ -64,10 +64,19 @@ export class NativeRecordingInbox {
     const previous = this.documents.get(document.documentId);
     if (previous && previous.frame !== document.frame) throw new Error('Recording document identity collision');
     if (previous) return previous;
+    if (this.documents.size >= NATIVE_RECORDING.MAX_DOCUMENTS) this.evictUnnamed();
     if (this.documents.size >= NATIVE_RECORDING.MAX_DOCUMENTS)
       throw new Error('Native recording document limit exceeded');
     this.documents.set(document.documentId, document);
     return document;
+  }
+  /**
+   * Makes room by forgetting the oldest embedded frame that has no path. Its steps were only ever a
+   * warning, and a page's ad frames reload all session: left to fill the limit, they stopped the
+   * page itself from being recorded after its next navigation.
+   */
+  private evictUnnamed(): void {
+    for (const [id, document] of this.documents) if (!document.frames) return void this.documents.delete(id);
   }
   /** Stop admission before removing listeners, so stale callbacks cannot deliver. */
   stop(): void {

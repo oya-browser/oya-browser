@@ -26,7 +26,7 @@ export async function launchApp({ userDataDir, env = {}, persona = null } = {}) 
   const shell = await app.firstWindow();
   await shell.waitForTimeout(2000);
   // A fresh profile opens on the welcome screen; a person who only wants to browse clicks through it.
-  const browse = shell.getByText('Just browse for now');
+  const browse = shell.locator('#btn-skip');
   if (await browse.isVisible().catch(() => false)) await browse.click();
   await shell.waitForTimeout(2500);
   return { app, shell, profile };

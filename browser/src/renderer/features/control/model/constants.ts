@@ -16,14 +16,14 @@ export const CONTROL_LABELS: Readonly<Record<string, string>> = {
 /** The status before any control state has come (matches the first paint). */
 export const OFFLINE_MODE = 'offline';
 
-/** The record button: the one page action that takes control instead of being refused. */
-export const RECORD_ID = 'record-toggle';
+/** The record buttons (the pane's and the toolbar's): the one page action that takes control instead of being refused. */
+export const RECORD_IDS: readonly string[] = ['record-toggle', 'btn-record'];
 
 /** New tab: a tab of the person's own, open to them beside an agent's tab. */
 export const NEW_TAB_ID = 'btn-new-tab';
 
 /** Toolbar controls that act on the page, marked blocked while it is watch-only. */
-export const PAGE_ACTIONS = ['btn-reload', 'btn-zoom', NEW_TAB_ID, RECORD_ID] as const;
+export const PAGE_ACTIONS = ['btn-reload', 'btn-zoom', NEW_TAB_ID, ...RECORD_IDS] as const;
 
 /** The address bar, read-only while watch-only. */
 export const ADDRESS_ID = 'url-bar';
@@ -32,7 +32,8 @@ export const ADDRESS_ID = 'url-bar';
 export const ACTION_ID = 'control-action';
 
 /** Clicks refused while watch-only (matched before the controls' own listeners run). */
-export const GUARDED = '#btn-back, #btn-forward, #btn-reload, #btn-zoom, #btn-new-tab, .tab-close, #record-toggle';
+export const GUARDED =
+  '#btn-back, #btn-forward, #btn-reload, #btn-zoom, #btn-new-tab, .tab-close, #record-toggle, #btn-record';
 
 /** The words the bar says outside the mode labels. */
 export const TEXT = {

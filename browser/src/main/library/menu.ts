@@ -1,9 +1,9 @@
 /** Native library menus stay usable above page views, with no renderer access to saved browsing data. */
 import type { MenuItemConstructorOptions } from 'electron';
-import { showLibrary } from './tabs.ts';
+import { showShellPage } from '../tabs/shell-page.ts';
 import type { AppServices } from '../app/services.ts';
 import { CLEAR_HISTORY_CONFIRMATION, CONFIRM_RESPONSE } from './constants.ts';
-import type { LibraryKind } from '../../shared/library.ts';
+import { isLibraryKind, type LibraryKind, type ShellPageKind } from '../../shared/library.ts';
 import { isIncognito } from '../incognito/index.ts';
 
 /** The Forget item's label, counting the sites it would forget. */
@@ -40,9 +40,26 @@ export class LibraryMenu {
   }
   /** Opens the library with fresh contents, even after a profile switch. */
   show(kind: LibraryKind = 'history'): void {
-    if (kind !== 'bookmarks' && kind !== 'history' && kind !== 'downloads') throw Error('Unknown collection');
-    const scope = this.deps.windows?.fromContents(this.deps.shell.window!.webContents) ?? this.deps;
-    if (scope.agentTab.humanMay(null)) showLibrary(scope, kind);
+    if (!isLibraryKind(kind)) throw Error('Unknown collection');
+    this.open(kind);
+  }
+  /** Opens the workflow studio's full page, under the same rule as a collection: only while a person may act. */
+  showWorkflows(): void {
+    // Not from the welcome screen, which has no page to record yet; nor in an incognito window, which offers no recording.
+    if (this.deps.shell.browsingMode && !this.privateWindow()) this.open('workflows');
+  }
+  /** Whether this is an incognito window. */
+  private privateWindow(): boolean {
+    return this.scope().tabs.list.some((tab) => isIncognito(tab.view?.webContents?.session));
+  }
+  /** Opens a shell page in the window this shell belongs to, unless an agent holds the browser. */
+  private open(kind: ShellPageKind): void {
+    const scope = this.scope();
+    if (scope.agentTab.humanMay(null)) showShellPage(scope, kind);
+  }
+  /** The services of the window this shell belongs to. */
+  private scope(): Deps {
+    return this.deps.windows?.fromContents(this.deps.shell.window!.webContents) ?? this.deps;
   }
   /** Native maintenance actions retain their existing confirmations. */
   manage(kind: LibraryKind = 'history'): void {

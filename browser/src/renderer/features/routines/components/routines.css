@@ -6,29 +6,13 @@
 .routines-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 0 16px 16px;
+  padding: 16px;
 }
-.routines-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 4px 0 12px;
-}
-.routines-title {
-  font-size: 15px;
-  letter-spacing: -0.01em;
-}
-.routines-sub {
-  margin-top: 3px;
-  color: var(--secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.routines-new {
-  flex: none;
+.routines-scroll > .pane-head {
+  margin-bottom: 12px;
 }
 .routines-banner {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--danger-soft);
@@ -50,14 +34,14 @@
 .routines-empty {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
-  padding: 22px 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
   color: var(--secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
-  text-align: center;
+}
+.routines-empty button {
+  margin-top: 8px;
 }
 .routines-empty strong {
   color: var(--text);
@@ -146,7 +130,7 @@
   font-weight: 600;
 }
 .routine-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-fill) 22%, transparent);
+  background: color-mix(in srgb, var(--text) 22%, transparent);
 }
 .routine-action:disabled {
   background: var(--muted-surface);

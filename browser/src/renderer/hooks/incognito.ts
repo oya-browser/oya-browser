@@ -11,6 +11,7 @@ const AGENT_COMMANDS: ReadonlySet<string> = new Set([
   'ask',
   'record',
   'playbooks',
+  'workflows',
   'routines',
   'inspect',
   'network',

@@ -67,6 +67,7 @@ export class StepEditor {
 
   /** Picks the target in the page inspector, saying how. */
   async pick(id: string): Promise<void> {
+    await this.studio.toWebTab();
     if (await this.studio.command({ type: 'pick', id })) this.studio.say(SAY.pick);
   }
 

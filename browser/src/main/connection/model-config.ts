@@ -50,7 +50,12 @@ export interface ServerConfig {
   llm_catalog?: Provider[];
   /** What is in effect: whether there is a key, the model and the endpoint. */
   effective?: Effective;
+  /** Minutes a day this project's runs get on Oya's own model; 0 or absent when the key in effect is not Oya's free one. */
+  free_daily_minutes?: number;
 }
+
+/** The free minutes a day on Oya's model, or 0: a number only, whatever the server sent. */
+const freeMinutes = (config: ServerConfig) => Math.max(0, Number(config.free_daily_minutes) || 0);
 
 /** A choice made in Ask: provider, model, and a key when one was typed. */
 export interface ModelChoice {
@@ -99,14 +104,9 @@ export function statusOf(config: ServerConfig, requireCatalog = false): Payload 
 const CATALOG_UNAVAILABLE = { error: 'This server needs an update to support model setup.' };
 /** The existing Ask status remains compatible with servers that predate catalogs. */
 function modelStatus(config: ServerConfig): Payload {
-  const { hasLlmKey, model } = config.effective || {};
-  return {
-    hasLlmKey: !!hasLlmKey,
-    provider: currentProvider(config),
-    model,
-    baseUrl: config.effective?.baseUrl || '',
-    catalog: catalogOf(config),
-  };
+  const { hasLlmKey, model, baseUrl = '' } = config.effective || {};
+  const offered = { provider: currentProvider(config), catalog: catalogOf(config), freeMinutes: freeMinutes(config) };
+  return { hasLlmKey: !!hasLlmKey, model, baseUrl, ...offered };
 }
 
 /**
@@ -118,12 +118,22 @@ function modelStatus(config: ServerConfig): Payload {
 export function modelUpdate(config: ServerConfig, choice: ModelChoice = {}, requireCatalog = false): Payload {
   return requireCatalog && !config.llm_catalog?.length ? CATALOG_UNAVAILABLE : modelBody(config, choice);
 }
+/**
+ * Why saving needs a key typed, or '' (always '' once one is): on Oya's free model the key in effect is not the person's, so saving without
+ * one would save a provider with no key (and the free minutes run on Oya's model only); otherwise a new provider, or
+ * no key at all.
+ */
+const missingKey = (config: ServerConfig, changed: boolean, secret: string): string => {
+  if (secret) return '';
+  if (freeMinutes(config) > 0) return "The free minutes run on Oya's model. Paste your own key to choose another.";
+  return changed || !config.effective?.hasLlmKey ? 'Paste your API key for this provider.' : '';
+};
 /** Common provider and endpoint validation is shared by Ask and Technical setup. */
 function modelBody(config: ServerConfig, { provider, model, key, baseUrl }: ModelChoice): Payload {
   const secret = typeof key === 'string' ? key.trim() : '';
   if (!catalogOf(config).some((p) => p.id === provider)) return { error: 'Pick a provider.' };
   const changed = provider !== currentProvider(config);
-  if (!secret && (changed || !config.effective?.hasLlmKey)) return { error: 'Paste your API key for this provider.' };
+  if (missingKey(config, changed, secret)) return { error: missingKey(config, changed, secret) };
   const body: Payload = { llm_provider: provider, chat_model: (typeof model === 'string' && model.trim()) || null };
   if (secret) body.openai_api_key = secret;
   Object.assign(body, modelEndpoint(changed, baseUrl));

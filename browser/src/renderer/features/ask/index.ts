@@ -4,6 +4,7 @@
  * and whose `run` state drives the panel header's orb).
  */
 export { AskPane, type AskPaneProps } from './components/ask-pane.tsx';
+export { ModelPane, type ModelPaneProps } from './components/model-card.tsx';
 export { AskViewModel, type AskServices, type AskState, type ChatItem } from './view-models/ask-view-model.ts';
 export { AskSessions } from './view-models/ask-sessions.ts';
 export { PersonaViewModel, type PersonaOption } from './view-models/persona-view-model.ts';

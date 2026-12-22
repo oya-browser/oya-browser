@@ -60,12 +60,8 @@ function Connected({ vm }: Pick<Props, 'vm'>) {
             ? 'Type your first task in Oya’s Ask panel.'
             : 'Your workspace can now use this browser.'}
       </p>
-      <Button
-        variant="primary"
-        disabled={!s.connected}
-        onClick={() => vm.onboarding.show(s.path === 'expert' ? 'guide' : 'optional')}
-      >
-        {s.path === 'expert' ? 'Walk through the control panel' : 'Continue'}
+      <Button variant="primary" disabled={!s.connected} onClick={() => vm.onboarding.show('optional')}>
+        Continue
       </Button>
       {!s.connected && (
         <Button variant="secondary" disabled={busy} onClick={() => void vm.reconnect()}>

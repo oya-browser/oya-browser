@@ -30,7 +30,7 @@
 }
 .launch-ring.back {
   stroke: var(--oya);
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--oya) 70%, transparent));
+  filter: drop-shadow(0 0 18px var(--oya));
 }
 .launch-ring.front {
   stroke: var(--text);

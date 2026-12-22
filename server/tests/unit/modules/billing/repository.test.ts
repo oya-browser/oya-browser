@@ -23,6 +23,15 @@ describe('billing repository', () => {
     assert.equal((await repo.all()).length, 1);
   });
 
+  it('sums the seconds spent on Oya’s model, which the free minutes are counted from', async () => {
+    const hour = (h: string, hosted_llm_seconds: number) => ({ api_key: 'u:u5', hour: h, hosted_llm_seconds });
+    await getConnection().upsert('usage', [
+      hour('2026-03-01T00:00:00.000Z', 900),
+      hour('2026-03-01T07:00:00.000Z', 600),
+    ]);
+    assert.equal((await repo.usageSince('u5', '2026-03-01T00:00:00.000Z')).hosted_llm_seconds, 1500);
+  });
+
   it('counts a period from the start of its first hour', () => {
     assert.equal(repo.hourStart('2026-03-10T14:23:11.000Z'), '2026-03-10T14:00:00.000Z');
   });
@@ -43,6 +52,7 @@ describe('billing repository', () => {
     const used = await repo.usageSince('u1', '2026-03-01T00:00:00.000Z');
     assert.equal(used.agent_steps, 7);
     assert.equal(used.cloud_seconds, 120);
+    assert.equal(used.hosted_llm_seconds, 0);
     assert.equal(used.hosted_llm_microusd, 0);
     assert.equal(
       (await repo.usageSince('u1', '2026-02-28T23:30:00.000Z', '2026-03-02T00:00:00.000Z')).agent_steps,

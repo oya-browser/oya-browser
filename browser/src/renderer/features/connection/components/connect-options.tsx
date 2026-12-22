@@ -1,80 +1,87 @@
 /**
- * The first-run screen: every way to connect on one page, laid out like a familiar sign-in page, so
- * people spot the account or app they already have without opening anything first.
+ * The first-run screen: an ink hero beside one main sign-in, with every other way to connect one click
+ * away as a small tile, so a new person sees a single obvious button. A server address and key are no
+ * longer asked for here: the way out, "Just browse", is the card's footer button (setup-screen.tsx).
  */
 import { useViewModel } from '../../../hooks/index.ts';
 import { Button, Icon } from '../../../ui/index.ts';
 import type { SetupViewModel } from '../view-models/setup-view-model.ts';
 import { BrandMark, type BrandLogo } from './brand-marks.tsx';
 
-/** The AI apps Oya can plug into, by the agent id main reports. */
-const APPS: {
-  /** The agent id main reports. */ id: string;
+/** One other way to connect: its name, its mark, and what choosing it starts. */
+interface Tile {
   /** The name people know it by. */ name: string;
-  /** Its logo. */ logo?: BrandLogo;
-}[] = [
-  { id: 'claude-code', name: 'Claude Code', logo: 'claude' },
-  { id: 'codex', name: 'Codex', logo: 'openai' },
-  { id: 'cursor', name: 'Cursor', logo: 'cursor' },
-  { id: 'vscode', name: 'VS Code', logo: 'vscode' },
+  /** Its logo; the key icon stands in where there is none. */ logo?: BrandLogo;
+  /** Starts this way of connecting. */ run: (vm: SetupViewModel) => void;
+}
+
+/** An AI app on this computer, opening that app's connect steps by the agent id main reports. */
+const app = (name: string, logo: BrandLogo, id: string): Tile => ({
+  name,
+  logo,
+  run: (vm) => vm.onboarding.openDetail('agents', id),
+});
+
+/** Every way to connect besides the main sign-in, in reading order. */
+const TILES: Tile[] = [
+  { name: 'ChatGPT', logo: 'openai', run: (vm) => void vm.onboarding.connectChatgpt() },
+  app('Claude Code', 'claude', 'claude-code'),
+  app('Codex', 'openai', 'codex'),
+  app('Cursor', 'cursor', 'cursor'),
+  app('VS Code', 'vscode', 'vscode'),
+  { name: 'Your AI key', run: (vm) => vm.onboarding.openDetail('model') },
 ];
 
-/** A labelled divider between groups of options. */
-function Divider({ label }: { /** The words in the middle of the line. */ label: string }) {
-  return <p className="connect-divider">{label}</p>;
+/** The ink panel: the headline setup focuses, over a lime ring that is only decoration. */
+function Hero() {
+  return (
+    <header className="connect-hero">
+      <span className="connect-ring" aria-hidden="true" />
+      <h1 tabIndex={-1}>Turn on AI mode</h1>
+      <p>Connect the browser your way.</p>
+    </header>
+  );
 }
 
-/** The two account sign-ins, as full-width "Continue with" buttons. */
-function Accounts({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
+/** The one solid button: sign in with Oya. */
+function MainButton({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
   return (
-    <div className="connect-accounts">
-      <button type="button" className="connect-account" onClick={() => void vm.onboarding.connectChatgpt()}>
-        <BrandMark logo="openai" />
-        Continue with ChatGPT
-        <small>Uses your ChatGPT plan</small>
-      </button>
-      <button type="button" className="connect-account" onClick={() => void vm.onboarding.technical.signIn()}>
+    <Button
+      type="button"
+      variant="primary"
+      block
+      className="connect-main"
+      onClick={() => void vm.onboarding.technical.signIn()}
+    >
+      <span className="connect-main-mark">
         <BrandMark logo="oya" />
+      </span>
+      <span className="connect-main-text">
         Continue with Oya
-        <small>Your Oya control panel, for developers</small>
-      </button>
-    </div>
+        <small>Sign in with your Oya account</small>
+      </span>
+      <Icon name="forward" />
+    </Button>
   );
 }
 
-/** One button per AI app, each opening that app's connect steps. */
-function Apps({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
+/** The other ways, as a grid of small buttons with their marks. */
+function Tiles({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
   return (
-    <div className="connect-apps">
-      {APPS.map((app) => (
-        <button
+    <div className="connect-tiles">
+      {TILES.map((tile) => (
+        <Button
           type="button"
-          className="connect-app"
-          key={app.id}
-          onClick={() => vm.onboarding.openDetail('agents', app.id)}
+          variant="secondary"
+          block
+          className="connect-tile"
+          key={tile.name}
+          onClick={() => tile.run(vm)}
         >
-          {app.logo && <BrandMark logo={app.logo} />}
-          {app.name}
-        </button>
+          {tile.logo ? <BrandMark logo={tile.logo} /> : <Icon name="key" />}
+          {tile.name}
+        </Button>
       ))}
-    </div>
-  );
-}
-
-/** The less common routes, as plain rows. */
-function MoreWays({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
-  return (
-    <div className="connect-more">
-      <button type="button" className="connect-row" onClick={() => vm.onboarding.openDetail('model')}>
-        <span>
-          Use your own AI key <small>Gemini, Claude, OpenRouter</small>
-        </span>
-        <Icon name="chevron" />
-      </button>
-      <button type="button" className="connect-row" onClick={() => vm.show('manual')}>
-        <span>Connect to my own server</span>
-        <Icon name="chevron" />
-      </button>
     </div>
   );
 }
@@ -99,20 +106,20 @@ function SignInStatus({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
   );
 }
 
-/** Every way to connect, at a glance. While any sign-in runs, every option is off, so none can start a second one. */
+/**
+ * The hero and every way to connect. While any sign-in runs every option is off, so none can start a
+ * second one: each view model guards only its own flow, and this fieldset is what stops the other.
+ */
 export function ConnectOptions({ vm }: { /** Setup owner. */ vm: SetupViewModel }) {
   const technical = useViewModel(vm.onboarding.technical);
   const flow = useViewModel(vm.onboarding);
-  const busy = technical.busy || flow.busy;
   return (
     <>
-      <h1 tabIndex={-1}>Connect the browser your way to enable AI mode</h1>
-      <fieldset className="connect-options" disabled={busy}>
-        <Accounts vm={vm} />
-        <Divider label="or use your Claude plan or another AI app on this computer" />
-        <Apps vm={vm} />
-        <Divider label="or" />
-        <MoreWays vm={vm} />
+      <Hero />
+      <fieldset className="connect-options" disabled={technical.busy || flow.busy}>
+        <MainButton vm={vm} />
+        <p className="connect-label">Or connect another way</p>
+        <Tiles vm={vm} />
       </fieldset>
       <SignInStatus vm={vm} />
     </>

@@ -17,6 +17,12 @@ import { shellLayout } from '../../src/main/shell/shell-layout.ts';
 import { BOOKMARKS_BAR_HEIGHT, CHROME_HEIGHT, FIND_BAR_HEIGHT } from '../../src/main/shell/constants.ts';
 /** The chrome over the page: the strip, the toolbar and the bookmarks bar, which shows by default. */
 const TOP = CHROME_HEIGHT + BOOKMARKS_BAR_HEIGHT;
+/** The connect screen's options: the main sign-in and six other ways. */
+const CONNECT_OPTIONS = 7;
+/** The examples the start page offers to watch. */
+const START_EXAMPLES = 5;
+/** How many of them are typed tasks; the rest are started by the server. */
+const START_TASKS = 2;
 
 const profile = await mkdtemp(join(tmpdir(), 'oya-shell-test-'));
 await writeFile(join(profile, 'config.json'), JSON.stringify({ ui: { importOffered: true } }));
@@ -136,9 +142,16 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
-  // First run opens on the checklist; an Oya key is under its "API key" tab.
-  await page.locator('#tab-key').click();
-  await page.locator('#btn-manual').click();
+  // First run opens on the connect screen. Every way to connect sits in one fieldset, which is what stops
+  // a second sign-in while one runs; the skip link stays outside it so a person can always leave.
+  assert.equal(
+    await page.locator('.connect-options button').count(),
+    CONNECT_OPTIONS,
+    'every option is in the fieldset',
+  );
+  assert.equal(await page.locator('.connect-options #btn-skip').count(), 0, 'the skip link stays outside it');
+  // An Oya key is entered on the server form, which the connect screen no longer links to.
+  await page.evaluate(() => window.oyaShell.connection.setup.show('manual'));
   // CDP clicks bypass native draggable regions: check those separately so a
   // passing automation test cannot conceal a shell that swallows human clicks.
   // Layout boxes set no region at all (a later no-drag box, even an invisible
@@ -189,13 +202,27 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.locator('#cfg-server').fill('invalid');
   await page.locator('#btn-connect').click();
-  assert.match(await page.locator('#setup-error').innerText(), /valid/);
+  await page.locator('.setup-error', { hasText: /valid/ }).first().waitFor();
   await capture('connection-validation-light');
   await page.locator('#btn-skip').click();
   // Browsing opens on the Oya start page, drawn by the shell; the fixture page is opened from the address bar.
   await page.locator('#start-page').waitFor();
   await page.waitForTimeout(1300);
   await capture('start-light');
+  // The start page offers the examples to watch, and their pictures load from the app's own files.
+  const posters = await page
+    .locator('#start-examples img')
+    .evaluateAll((images) => images.map((image) => image.naturalWidth));
+  assert.equal(posters.length, START_EXAMPLES, 'one row per example');
+  assert.ok(posters.every(Boolean), 'every example picture loaded');
+  assert.equal(await page.locator('#start-examples button[data-task]').count(), START_TASKS);
+  assert.equal(await page.locator('#start-examples button[data-showcase]').count(), START_EXAMPLES - START_TASKS);
+  // A chip narrows the list to its own examples, and All brings every one back.
+  await page.locator('#start-chips label', { hasText: 'Prior auth' }).click();
+  assert.equal(await page.locator('#start-examples li').count(), START_EXAMPLES - START_TASKS);
+  assert.equal(await page.locator('#start-examples button[data-task]').count(), 0);
+  await page.locator('#start-chips label', { hasText: 'All' }).click();
+  assert.equal(await page.locator('#start-examples li').count(), START_EXAMPLES);
   // The tab strip moves the window wherever it is free, even with the start page's aura drawn under it.
   const freeStrip = await page.evaluate(() => {
     const end = document.getElementById('btn-commands').getBoundingClientRect().left;
@@ -576,7 +603,8 @@ try {
   await page.locator('#step-editor .editor-menu').getByText('Delete', { exact: true }).click();
   await page.waitForFunction((n) => document.querySelectorAll('.studio-step').length === n, stepsBefore);
   // Inspect: Activity says when it is empty, then shows a row; Source names the page; the tab remembers its view.
-  await page.locator('.dev-panel-header').getByRole('tab', { name: 'Inspect', exact: true }).click();
+  await page.locator('#tools-more').click();
+  await page.getByRole('menuitemradio', { name: 'Inspect', exact: true }).click();
   await page.locator('[data-inspect=network]').click();
   await page.evaluate(() => window.oyaShell.inspect.netLog.clear());
   assert(await page.locator('#net-empty').isVisible(), 'an empty activity log says what will show up');
@@ -597,7 +625,8 @@ try {
     .filter({ hasText: /^Read from http:\/\/127\.0\.0\.1/ })
     .waitFor();
   await page.getByRole('tab', { name: 'Record', exact: true }).click();
-  await page.locator('.dev-panel-header').getByRole('tab', { name: 'Inspect', exact: true }).click();
+  await page.locator('#tools-more').click();
+  await page.getByRole('menuitemradio', { name: 'Inspect', exact: true }).click();
   assert(
     await page.locator('#pane-source').evaluate((el) => el.classList.contains('active')),
     'Inspect reopens Source',
@@ -620,7 +649,8 @@ try {
   await page.locator('#chat-input').press('Shift+Enter');
   await page.locator('#chat-input').pressSequentially('Second line');
   assert.equal(await page.locator('#chat-input').inputValue(), 'First line\nSecond line');
-  await page.locator('.dev-panel-header').getByRole('tab', { name: 'Inspect', exact: true }).click();
+  await page.locator('#tools-more').click();
+  await page.getByRole('menuitemradio', { name: 'Inspect', exact: true }).click();
   await capture('inspect-dark');
   await page.getByRole('tab', { name: 'Record', exact: true }).click();
   await page.locator('#conn-pill').click();

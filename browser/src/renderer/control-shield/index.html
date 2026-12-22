@@ -17,8 +17,8 @@
     --lime: #cdf01e;
     --amber: #f5b14c;
     --oya: var(--lime);
-    --mint: color-mix(in srgb, var(--lime) 45%, var(--paper));
-    --cyan: color-mix(in srgb, var(--lime) 25%, var(--paper));
+    --mint: var(--lime);
+    --cyan: var(--lime);
     --raised: color-mix(in srgb, var(--paper) 10%, var(--ink));
     --muted: color-mix(in srgb, var(--paper) 62%, var(--ink));
     --soft: color-mix(in srgb, var(--paper) 75%, var(--ink));
@@ -57,7 +57,7 @@
   }
   /* Watch-only, said quietly: a hairline, nothing more. */
   body {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oya) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 13%, transparent);
     box-sizing: border-box;
   }
 
@@ -156,8 +156,8 @@
     width: 34px;
     height: 34px;
     pointer-events: none;
-    border: 0 solid color-mix(in srgb, var(--mint) 80%, transparent);
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--oya) 60%, transparent));
+    border: 0 solid var(--mint);
+    filter: drop-shadow(0 0 5px var(--oya));
     opacity: 0;
     transform: translate(var(--hx), var(--hy)) scale(1.2);
     transition:
@@ -220,9 +220,9 @@
     background: linear-gradient(
       180deg,
       transparent 10%,
-      color-mix(in srgb, var(--cyan) 5%, transparent) 50%,
-      color-mix(in srgb, var(--oya) 14%, transparent) 88%,
-      color-mix(in srgb, var(--mint) 30%, transparent)
+      color-mix(in srgb, var(--paper) 5%, transparent) 50%,
+      color-mix(in srgb, var(--paper) 14%, transparent) 88%,
+      color-mix(in srgb, var(--paper) 30%, transparent)
     );
   }
   /* The line: a white hairline inside a wide, soft mint glow, brightest in the middle. */
@@ -236,8 +236,8 @@
     background: linear-gradient(90deg, transparent, var(--mint) 12%, var(--paper) 50%, var(--mint) 88%, transparent);
     box-shadow:
       0 0 6px 1px color-mix(in srgb, var(--paper) 80%, transparent),
-      0 0 22px 4px color-mix(in srgb, var(--oya) 65%, transparent),
-      0 0 80px 16px color-mix(in srgb, var(--cyan) 25%, transparent);
+      0 0 22px 4px var(--oya),
+      0 0 80px 16px color-mix(in srgb, var(--paper) 25%, transparent);
   }
   .beam i {
     position: absolute;
@@ -245,8 +245,8 @@
     right: 0;
     top: 0;
     height: 100vh;
-    background: radial-gradient(circle, color-mix(in srgb, var(--mint) 40%, transparent) 0.7px, transparent 1.2px) 0 0 /
-      12px 12px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--paper) 40%, transparent) 0.7px, transparent 1.2px) 0
+      0 / 12px 12px;
     will-change: transform;
   }
   /*
@@ -607,7 +607,7 @@
       inset 0 1px 0 color-mix(in srgb, var(--paper) 12%, transparent),
       0 8px 24px color-mix(in srgb, var(--ink) 40%, transparent),
       0 2px 6px color-mix(in srgb, var(--ink) 25%, transparent),
-      0 0 18px color-mix(in srgb, var(--oya) 14%, transparent);
+      0 0 18px color-mix(in srgb, var(--paper) 14%, transparent);
     opacity: 0;
     filter: blur(8px);
     transform: translateX(14px) scale(0.96);
@@ -627,8 +627,8 @@
     background: linear-gradient(
       90deg,
       color-mix(in srgb, var(--paper) 8%, transparent),
-      color-mix(in srgb, var(--mint) 30%, transparent) 65%,
-      color-mix(in srgb, var(--oya) 75%, transparent)
+      color-mix(in srgb, var(--paper) 30%, transparent) 65%,
+      var(--oya)
     );
     mask:
       linear-gradient(#000 0 0) content-box exclude,
@@ -802,7 +802,7 @@
     border-radius: 50%;
     background:
       radial-gradient(ellipse 70% 42% at 50% 6%, color-mix(in srgb, var(--paper) 25%, transparent), transparent 70%),
-      radial-gradient(ellipse 60% 30% at 50% 100%, color-mix(in srgb, var(--oya) 15%, transparent), transparent 70%);
+      radial-gradient(ellipse 60% 30% at 50% 100%, color-mix(in srgb, var(--paper) 15%, transparent), transparent 70%);
   }
   /* The core: two soft lights, green and cyan, circling behind the mark like something alive in the glass. */
   .orb .core {
@@ -841,7 +841,7 @@
     position: absolute;
     inset: -8px;
     border-radius: 50%;
-    border: 1px solid color-mix(in srgb, var(--mint) 44%, transparent);
+    border: 1px solid color-mix(in srgb, var(--paper) 44%, transparent);
     opacity: 0;
     transform: rotateX(74deg);
     animation: orbit-3d 7s linear infinite paused;
@@ -858,7 +858,7 @@
     background: var(--paper);
     box-shadow:
       0 0 6px 2px var(--mint),
-      0 0 14px 3px color-mix(in srgb, var(--oya) 50%, transparent);
+      0 0 14px 3px var(--oya);
   }
   .talking .orb .orbit {
     opacity: 1;
@@ -879,7 +879,7 @@
     border-radius: 50%;
     box-shadow:
       0 0 0 1.5px var(--mint),
-      0 0 18px color-mix(in srgb, var(--oya) 65%, transparent);
+      0 0 18px var(--oya);
     opacity: 0;
   }
   .orb .pulse.go {
@@ -910,7 +910,7 @@
     filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ink) 60%, transparent));
   }
   .mark .back {
-    transform-origin: 47px 47px;
+    transform-origin: 45.7px 45.7px;
   }
   .scanning .mark .back {
     animation: orbit 4.8s var(--glide) infinite;
@@ -962,9 +962,9 @@
         <!-- The Oya mark: the green ring behind, offset, and the white ring in front. -->
         <svg class="mark" viewBox="0 0 100 100">
           <g class="back">
-            <circle cx="53" cy="53" r="19" fill="none" style="stroke: var(--oya)" stroke-width="9.5" />
+            <circle cx="54.3" cy="54.3" r="26.5" fill="none" style="stroke: var(--oya)" stroke-width="12.5" />
           </g>
-          <circle cx="47" cy="47" r="19" fill="none" style="stroke: var(--paper)" stroke-width="9.5" />
+          <circle cx="45.7" cy="45.7" r="26.5" fill="none" style="stroke: var(--paper)" stroke-width="12.5" />
         </svg>
       </div>
       <div class="pulse"></div>

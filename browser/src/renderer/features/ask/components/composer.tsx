@@ -22,6 +22,8 @@ interface ComposerProps {
   ask: AskViewModel;
   /** The panel, to focus the box when it opens on Ask. */
   panel: RendererServices['panel'];
+  /** Opens the Model tab, from the model chip. */
+  onModel: () => void;
 }
 
 /** The pending files as chips, each with a remove button, and a note when a pick stopped. */
@@ -53,7 +55,7 @@ function fitText(el: HTMLTextAreaElement, text: string): void {
 }
 
 /** The Ask box: fits its text up to a limit, and takes focus when the panel opens on Ask and once an answer is in. */
-function useAskBox({ ask, panel }: ComposerProps) {
+function useAskBox({ ask, panel }: Pick<ComposerProps, 'ask' | 'panel'>) {
   const { input, sending } = useViewModel(ask);
   const { open, pane } = useViewModel(panel);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -125,7 +127,7 @@ function SendButtons({ ask }: AskProps) {
 }
 
 /** The input bar. */
-export function Composer({ ask, panel }: ComposerProps) {
+export function Composer({ ask, panel, onModel }: ComposerProps) {
   const { input, items } = useViewModel(ask);
   const box = useAskBox({ ask, panel });
   return (
@@ -147,7 +149,7 @@ export function Composer({ ask, panel }: ComposerProps) {
         <div className="chat-composer-row">
           <AttachButton ask={ask} />
           <ProfileChip ask={ask} />
-          <ModelChip ask={ask} />
+          <ModelChip ask={ask} onModel={onModel} />
           <SendButtons ask={ask} />
         </div>
       </div>

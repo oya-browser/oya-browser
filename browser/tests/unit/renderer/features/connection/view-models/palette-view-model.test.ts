@@ -136,6 +136,11 @@ describe('keyboard discovery', () => {
     for (const id of ['library', 'back', 'forward'] as const) await app.palette.run(id);
     for (const method of ['showLibrary', 'goBack', 'goForward']) assert.equal(app.fake.called(method).length, 1);
   });
+  it('opens the workflows page', async () => {
+    const app = build();
+    await app.palette.run('workflows');
+    assert.equal(app.fake.called('showWorkflows').length, 1);
+  });
   it('opens workspace panes from forwarded shortcuts', async () => {
     const app = build();
     for (const [command, pane] of [

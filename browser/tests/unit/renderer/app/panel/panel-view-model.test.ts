@@ -42,6 +42,13 @@ describe('PanelViewModel', () => {
     assert.equal(vm.state.open, false);
   });
 
+  it('shows the Model tab like any other pane, and opens the panel on it', async () => {
+    const { vm, fake } = panel();
+    await vm.open('model');
+    assert.equal(vm.state.pane, 'model');
+    assert.equal(fake.called('toggleDevPanel').length, 1);
+  });
+
   it('remembers the Inspect pane last shown, for the Inspect tab', () => {
     const { vm } = panel();
     vm.show('network');

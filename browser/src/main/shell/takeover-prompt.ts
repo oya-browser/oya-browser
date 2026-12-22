@@ -20,7 +20,7 @@ export const SIGN_IN_TAKEOVER: MessageBoxOptions = {
   message: 'This sign-in needs you',
   defaultId: 1,
   detail:
-    'A passkey, a code or your phone cannot be answered by the agent. Switch to Human Mode to sign in, then back to OyaAI Mode.',
+    'OyaAI cannot answer a passkey, a code or your phone. Switch to Human Mode to sign in, then back to OyaAI Mode.',
 };
 
 /** Main-process services used for a native, window-parented confirmation. */

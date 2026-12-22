@@ -15,16 +15,25 @@
   z-index: 1;
 }
 /* The Oya mark, drawn flat; while the agent works its green ring circles the other, slowly. */
+.oya-mark,
+.tab-mark {
+  /* The dock icon's tile (build/dock-icon.svg: ink, corner 15 of 64). */
+  background: var(--ink);
+  border-radius: 23.4%;
+  /* A faint edge, so the tile still reads on ink chrome and in the dark theme. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 28%, transparent);
+}
 .oya-mark circle {
   fill: none;
-  stroke-width: 80;
+  /* The dock icon's proportions (build/dock-icon.svg at eight times its 64 box), as ui/orb.tsx draws them. */
+  stroke-width: 64;
 }
 .oya-mark .mark-back {
   stroke: var(--lime);
-  transform-origin: 236px 236px;
+  transform-origin: 234px 234px;
 }
 .oya-mark .mark-front {
-  stroke: var(--text);
+  stroke: var(--paper);
 }
 .oya-mark[data-state='thinking'] .mark-back {
   animation: chrome-orbit 2.8s var(--glide) infinite;

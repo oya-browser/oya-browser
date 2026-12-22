@@ -66,11 +66,12 @@ describe('background runs', () => {
 
   it('records the error and its status when the work fails, and announces it', async () => {
     const { id } = runs.start(KEY, 'b-1', async () => {
-      throw Object.assign(new Error('Step 2 failed'), { status: 422 });
+      throw Object.assign(new Error('Step 2 failed'), { status: 422, code: 'free_minutes_used' });
     });
     await settle();
     const run = runs.get(OWNER, id);
     assert.deepEqual([run.status, run.error, run.errorStatus], ['failed', 'Step 2 failed', 422]);
+    assert.equal(run.errorCode, 'free_minutes_used');
     assert.equal(events[1].type, 'run.failed');
     assert.deepEqual(events[1].detail, { runId: id, owner: OWNER, error: 'Step 2 failed' });
   });

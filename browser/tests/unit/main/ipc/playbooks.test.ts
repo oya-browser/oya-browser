@@ -35,3 +35,32 @@ it('reports server failures without claiming a library edit succeeded', async (t
     error: 'Read-only project',
   });
 });
+it('starts a showcase example on its own route, with the id as one path segment', async (t) => {
+  const routes: unknown[] = [];
+  t.mock.method(ServerApi.prototype, 'postToBrowser', async (route: unknown) => {
+    routes.push(route);
+    throw new Error('Connect Oya Desktop to this project to run a showcase.');
+  });
+  const answer = await new PlaybookHandlers(deps()).call({ action: 'showcase', example: 'a/b' });
+  assert.deepEqual(routes, ['showcase/a%2Fb/runs']);
+  assert.match(String(answer.error), /Connect Oya Desktop/);
+});
+it('answers whether an example could start, with the same sign-in refusal as a showcase example', async () => {
+  const ctx = deps();
+  assert.deepEqual(await new PlaybookHandlers(ctx).call({ action: 'ready' }), {});
+  ctx.socket.ready = false;
+  ctx.config.values.apiKey = '';
+  assert.equal((await new PlaybookHandlers(ctx).call({ action: 'ready' })).code, 'signed_out');
+});
+it('asks a browser with no project to sign in before a showcase example', async () => {
+  const ctx = deps();
+  ctx.socket.ready = false;
+  ctx.config.values.apiKey = '';
+  const answer = await new PlaybookHandlers(ctx).call({ action: 'showcase', example: 'availity' });
+  assert.deepEqual(answer, { error: 'Sign in with Oya to run this example.', code: 'signed_out' });
+  ctx.config.values.apiKey = 'test';
+  assert.match(
+    String((await new PlaybookHandlers(ctx).call({ action: 'showcase', example: 'availity' })).error),
+    /reconnecting/,
+  );
+});

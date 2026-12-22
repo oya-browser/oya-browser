@@ -124,7 +124,7 @@ export interface TabSummary {
   /** Whether the tab shows the start page. */
   home: boolean;
   /** Local collection drawn by the shell, never inside the website view. */
-  collection?: import('./library.ts').LibraryKind;
+  collection?: import('./library.ts').ShellPageKind;
   /** The page's icon as a data URL, once fetched. */
   favicon: string | null;
   /** Whether commands target this tab, including a selected popup. */
@@ -412,6 +412,8 @@ export interface ShellCalls {
   openClaim(): Promise<void>;
   /** Opens local bookmarks and browsing history. */
   showLibrary(kind?: import('./library.ts').LibraryKind): Promise<void>;
+  /** Opens the workflow studio's full page in a tab of its own, or selects it when it is open. */
+  showWorkflows(): Promise<void>;
   /** Reads only the active local collection in the current profile. */
   readLibrary(tabId: number): Promise<LibraryPresentation>;
   /** Changes an existing saved page after checking this tab and profile. */
@@ -768,6 +770,8 @@ export const CALL_CHANNELS = {
   toggleDevPanel: 'toggle-dev-panel',
   /** Opens a tab; answers its id. */
   showLibrary: 'show-library',
+  /** Opens or selects the workflow studio's full page. */
+  showWorkflows: 'show-workflows',
   readLibrary: 'read-library',
   libraryAction: 'library-action',
   downloadAction: 'download-action',

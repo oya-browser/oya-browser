@@ -34,31 +34,6 @@
   background: var(--accent);
   opacity: 0.4;
 }
-.dev-panel-header {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-.dev-tab {
-  padding: 8px 14px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--secondary);
-  cursor: pointer;
-  border: none;
-  background: none;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s;
-}
-.dev-tab:hover {
-  color: var(--secondary);
-}
-.dev-tab.active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-}
 .dev-tab-btn {
   background: none;
   border: none;
@@ -104,30 +79,6 @@
   width: 24px;
   height: 24px;
 }
-.dev-panel-header {
-  padding: 0 16px;
-  gap: 22px;
-  height: 42px;
-  border-bottom: 1px solid var(--border);
-}
-.dev-tab {
-  padding: 10px 0 9px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--secondary);
-}
-.dev-tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  background: transparent;
-}
-.dev-tab:hover {
-  color: var(--text);
-  background: transparent;
-}
 .dev-pane {
   min-height: 0;
   overflow: hidden;
@@ -171,9 +122,6 @@
   .tool-heading {
     display: none;
   }
-  .dev-panel-header {
-    height: 34px;
-  }
 }
 @keyframes pane-enter {
   from {
@@ -197,7 +145,7 @@
   user-select: none;
 }
 .dev-panel ::selection {
-  background: color-mix(in srgb, var(--accent-fill) 32%, transparent);
+  background: color-mix(in srgb, var(--text) 32%, transparent);
 }
 .tool-heading {
   height: 48px;
@@ -209,41 +157,6 @@
   gap: 8px;
   font-size: 14px;
   letter-spacing: -0.01em;
-}
-.dev-panel-header {
-  height: auto;
-  margin: 0 16px 12px;
-  padding: 3px;
-  gap: 2px;
-  border: 0;
-  border-radius: 0;
-  background: var(--muted-surface);
-}
-.dev-tab,
-.dev-tab:hover,
-.dev-tab.active {
-  border: 0;
-}
-.dev-tab {
-  flex: 1;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 0;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--secondary);
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
-}
-.dev-tab:hover {
-  color: var(--text);
-}
-.dev-tab.active {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
 }
 .dev-panel-header + .inspect-nav,
 .dev-panel-header ~ .dev-pane {
@@ -272,42 +185,11 @@
 .inspect-nav:not([hidden]) ~ .dev-pane {
   border-top: 0;
 }
-@media (max-width: 959px) {
-  .dev-panel-header {
-    margin: 8px 12px;
-  }
-  .dev-tab {
-    height: 26px;
-    padding: 0 8px;
-  }
-}
 /* ── The agent panel: a clean sheet beside the page ── */
 .dev-panel {
   background: var(--surface);
   border-left: 0;
   box-shadow: -0.5px 0 0 var(--hairline);
-}
-/* Segmented control: a raised thumb on a recessed track. */
-.dev-panel-header {
-  padding: 2px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-.dev-tab {
-  height: 28px;
-  border-radius: 0;
-  font-weight: 500;
-  transition:
-    background-color 200ms var(--ease),
-    color 200ms var(--ease),
-    box-shadow 240ms var(--ease);
-}
-.dev-tab.active {
-  background: var(--surface);
-  font-weight: 590;
-}
-:root[data-theme='dark'] .dev-tab.active {
-  background: color-mix(in srgb, var(--text) 12%, var(--surface));
 }
 .dev-panel-header + .inspect-nav,
 .dev-panel-header ~ .dev-pane {
@@ -318,12 +200,16 @@
   border-radius: var(--radius-sm);
 }
 .inspect-nav button.active {
-  background: color-mix(in srgb, var(--accent-fill) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 .dev-pane.active {
   animation: pane-enter 320ms var(--ease);
 }
 @media (max-width: 959px) {
+  /* Docked, the heading above the tabs is hidden: the track keeps its own gap from the panel's top edge. */
+  .dev-panel .dev-panel-header {
+    margin-top: 8px;
+  }
   .dev-pane.active {
     display: flex;
     flex-direction: column;
@@ -353,26 +239,65 @@
   width: 18px;
   height: 18px;
 }
+/* ── The tool tabs: a recessed track, the tab in view raised and underlined. This one block styles them; nothing else does. ── */
 .dev-panel-header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
   margin: 0 16px 12px;
   padding: 3px;
-  border-radius: 0;
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 .dev-tab {
+  /* Sized by its label, then sharing what is left: equal shares cut the longest label off at the panel's narrowest. */
+  flex: 1 1 auto;
+  min-width: 0;
   height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
   border-radius: 0;
+  background: none;
+  color: var(--secondary);
   font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
   transition:
     background-color var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
+    color var(--t-fast) var(--ease);
+}
+.dev-tab:hover {
+  color: var(--text);
 }
 .dev-tab.active {
-  background: var(--glass-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+:root[data-theme='dark'] .dev-tab.active {
+  background: color-mix(in srgb, var(--text) 12%, var(--surface));
+}
+/* The underline stays under the focus ring, which is a shadow too. */
+.dev-tab.active:focus-visible {
   box-shadow:
-    var(--glass-edge),
-    0 1px 3px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
+    inset 0 -2px 0 var(--text),
+    var(--glow);
+}
+/* ── A pane's heading: its title, then quiet actions. One row, the same in every pane. ── */
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.pane-head h2 {
+  margin: 0 auto 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
 /* ── Sub-tabs: Inspect's match Record's, an underline under the one in view ── */
 .inspect-nav button {
@@ -425,4 +350,34 @@
   box-shadow:
     inset 0 0 0 0.5px var(--hairline),
     var(--glow);
+}
+
+/* ── The row: four tabs, then "More" (three dots) for the tools kept out of it ── */
+.dev-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  gap: inherit;
+  min-width: 0;
+}
+.more-tools {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+}
+/* Always the dots alone, so the row never shifts: the pane's own heading names the tool in view. */
+.dev-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  padding: 0;
+}
+.dev-more svg {
+  width: 16px;
+  height: 16px;
+}
+.more-menu button[aria-checked='true'] {
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--text);
 }

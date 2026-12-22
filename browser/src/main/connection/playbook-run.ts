@@ -18,12 +18,12 @@ export class PlaybookRunner {
     this.api = new ServerApi(deps);
   }
   /** Submit at most once, preserving ownership when the server refuses the run. */
-  async start(body: Payload): Promise<Payload> {
+  async start(body: Payload, route = 'runs'): Promise<Payload> {
     this.requireIdle();
     const abort = new AbortController();
     this.deps.chatAbort = abort;
     const held = this.deps.control.snapshot().mode === 'human' && !!this.deps.control.snapshot().mine;
-    return this.submit(body, abort, held).catch(async (error: unknown) => {
+    return this.submit(route, body, abort, held).catch(async (error: unknown) => {
       await this.finish(abort, held);
       throw error;
     });
@@ -34,10 +34,10 @@ export class PlaybookRunner {
       throw new Error('Finish the current recording or agent run first.');
   }
   /** Return control before starting, then supervise the background run. */
-  private async submit(body: Payload, abort: AbortController, held: boolean): Promise<Payload> {
+  private async submit(route: string, body: Payload, abort: AbortController, held: boolean): Promise<Payload> {
     const state = this.deps.control.snapshot();
     if (state.mode === 'human' || state.mode === 'paused') await this.deps.control.change('return');
-    const run = (await readApiAnswer(await this.api.postToBrowser('runs', body))) as Payload;
+    const run = (await readApiAnswer(await this.api.postToBrowser(route, body))) as Payload;
     const key = this.identity();
     void this.follow(String(run.id), key, abort, held);
     return run;

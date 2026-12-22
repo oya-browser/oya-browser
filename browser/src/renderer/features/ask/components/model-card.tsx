@@ -1,18 +1,21 @@
 /**
- * The "Connect an AI model" card (`#chat-model`): the provider chips, the
- * model picker, the key, and Save. It takes focus on the key when it opens.
+ * The Model tab (`#pane-model`): the one place the project's model is set. Its
+ * form (`#chat-model`) has the provider chips, the model picker, the key, and
+ * Save; signed out, it offers sign-in, as there is no model to set until then.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useViewModel } from '../../../hooks/index.ts';
-import { Button, Icon } from '../../../ui/index.ts';
+import { Button } from '../../../ui/index.ts';
 import './model-card.css';
 import { ASK_TEXT } from '../model/constants.ts';
-import { keyHint, type ModelSetupViewModel } from '../view-models/model-setup-view-model.ts';
+import { keyHint, modelSentence, type ModelSetupViewModel } from '../view-models/model-setup-view-model.ts';
 import { ModelPicker } from './model-picker.tsx';
+import { SignInCard } from './sign-in-card.tsx';
+import type { RendererServices } from '../../../app/services.ts';
 
-/** What the card's parts are given. */
+/** What the form's parts are given. */
 interface ModelCardProps {
-  /** The setup cards. */
+  /** The model settings. */
   model: ModelSetupViewModel;
 }
 
@@ -44,13 +47,9 @@ function ProviderChips({ model }: ModelCardProps) {
   );
 }
 
-/** The key field, with what it expects; focused when the card opens. */
+/** The key field, with what it expects. */
 function KeyField({ model }: ModelCardProps) {
-  const { open, key, status } = useViewModel(model);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (open) field.current?.focus();
-  }, [open]);
+  const { key, status } = useViewModel(model);
   const hint = keyHint(status, model.entry);
   return (
     <div className="model-field">
@@ -60,7 +59,6 @@ function KeyField({ model }: ModelCardProps) {
       <input
         type="password"
         id="chat-model-key"
-        ref={field}
         autoComplete="off"
         spellCheck={false}
         aria-describedby="chat-model-key-help"
@@ -103,44 +101,54 @@ function Credentials({ model }: ModelCardProps) {
   );
 }
 
-/** The card's buttons: Get a key and Save, or Sign in with ChatGPT until the project is signed in. */
+/** The form's buttons: Get a key and Save (which waits while a save is on its way), or Sign in with ChatGPT until the project is signed in. */
 function CardActions({ model }: ModelCardProps) {
-  const { optional } = useViewModel(model);
-  const signIn = needsSignIn(model);
+  const { saving, saved, status } = useViewModel(model);
   return (
     <div className="chat-card-actions">
       <Button type="button" id="chat-model-get" hidden={!!model.entry?.signIn} onClick={() => model.getKey()}>
         Get a key
       </Button>
-      <Button type="button" id="chat-model-cancel" hidden={!optional} onClick={() => model.hide()}>
-        Cancel
-      </Button>
-      {signIn ? (
-        <Button type="button" variant="primary" id="chat-model-signin" onClick={() => void model.signInWithProvider()}>
+      <span className="model-saved" id="chat-model-saved" role="status">
+        {saved ? ASK_TEXT.modelSaved : ''}
+      </span>
+      {needsSignIn(model) ? (
+        <Button
+          type="button"
+          variant="primary"
+          compact
+          id="chat-model-signin"
+          onClick={() => void model.signInWithProvider()}
+        >
           {ASK_TEXT.signInButton}
         </Button>
       ) : (
-        <Button type="submit" variant="primary" id="chat-model-save">
-          Save
+        <Button
+          type="submit"
+          variant="primary"
+          compact
+          id="chat-model-save"
+          disabled={saving}
+          aria-busy={saving}
+          hidden={!status.catalog.length}
+        >
+          {saving ? ASK_TEXT.modelSaving : 'Save'}
         </Button>
       )}
     </div>
   );
 }
 
-/** The card's head: "Connect an AI model" until the project has a key, then "AI model". */
+/** The pane's heading ("Connect an AI model" until the project has a key, then "AI model"), and whose model Ask runs on. */
 function ModelCardHead({ model }: ModelCardProps) {
   const { status } = useViewModel(model);
   return (
-    <div className="model-card-head">
-      <span className="tool-mark" data-icon="spark">
-        <Icon name="spark" />
-      </span>
-      <div>
+    <>
+      <header className="pane-head">
         <h2 id="chat-model-title">{status.hasLlmKey ? ASK_TEXT.modelTitle : ASK_TEXT.connectTitle}</h2>
-        <p>Ask runs on your own key. It is saved to your project, so the console shows the same.</p>
-      </div>
-    </div>
+      </header>
+      <p className="model-sentence">{modelSentence(status)}</p>
+    </>
   );
 }
 
@@ -164,14 +172,13 @@ function EndpointField({ model }: ModelCardProps) {
   );
 }
 
-/** The model card. */
-export function ModelCard({ model }: ModelCardProps) {
-  const { open, error } = useViewModel(model);
+/** The form: what the project's model is, and the fields to change it. */
+function ModelForm({ model }: ModelCardProps) {
+  const { error, refusal } = useViewModel(model);
   return (
     <form
-      className="chat-card model-card"
+      className="chat-card model-card model-form"
       id="chat-model"
-      hidden={!open}
       onSubmit={(e) => (e.preventDefault(), void model.save())}
     >
       <ModelCardHead model={model} />
@@ -188,10 +195,34 @@ export function ModelCard({ model }: ModelCardProps) {
         <ModelPicker picker={model.picker} />
       </div>
       <Credentials model={model} />
-      <p className="chat-card-error" id="chat-model-error" role="alert" hidden={!error}>
-        {error}
+      <p className="chat-card-error" id="chat-model-error" role="alert" hidden={!(error || refusal)}>
+        {error || refusal}
       </p>
       <CardActions model={model} />
     </form>
+  );
+}
+
+/** What the Model tab is given. */
+export interface ModelPaneProps extends ModelCardProps {
+  /** The workspace panel: the pane in view. */
+  panel: RendererServices['panel'];
+}
+
+/** The Model tab. Entering it re-reads the server; leaving it forgets a typed key. */
+export function ModelPane({ model, panel }: ModelPaneProps) {
+  const { pane } = useViewModel(panel);
+  const { signedIn } = useViewModel(model);
+  const active = pane === 'model';
+  useEffect(() => {
+    if (!active) return;
+    void model.enter();
+    return () => model.leave();
+  }, [active, model]);
+  return (
+    <div className={active ? 'dev-pane active' : 'dev-pane'} id="pane-model">
+      <SignInCard model={model} id="model-signin" title={ASK_TEXT.modelSignIn} />
+      {signedIn && <ModelForm model={model} />}
+    </div>
   );
 }

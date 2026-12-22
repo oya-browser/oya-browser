@@ -1,8 +1,8 @@
 /**
  * The Ask button (index.html's #btn-dev): opens the workspace panel where it
  * was left (on Record while recording), or closes it. It shows the panel's
- * state (active, aria-expanded) and a recording dot while a workflow is
- * recorded.
+ * state (active, aria-expanded); the Record button beside it is the one sign
+ * that a workflow is being recorded.
  */
 import { useViewModel } from '../../../hooks/index.ts';
 import type { RendererServices } from '../../../app/services.ts';
@@ -21,13 +21,12 @@ export function AskButton({ panel, shell }: AskButtonProps) {
       className={askClass(open, recording)}
       id="btn-dev"
       aria-expanded={open}
-      title={recording ? TEXT.askRecordingTitle : TEXT.askTitle}
+      title={TEXT.askTitle}
       onClick={() => void panel.toggle(recording)}
     >
-      <span className="agent-dot" aria-hidden="true"></span>
       <svg className="oya-mark agent-mark" viewBox="0 0 512 512" aria-hidden="true">
-        <circle className="mark-back" cx="276" cy="276" r="160" />
-        <circle className="mark-front" cx="236" cy="236" r="160" />
+        <circle className="mark-back" cx="278" cy="278" r="136" />
+        <circle className="mark-front" cx="234" cy="234" r="136" />
       </svg>
       <span className="button-label">{TEXT.ask}</span>
     </button>

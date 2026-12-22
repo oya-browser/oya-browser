@@ -136,3 +136,36 @@ test('clear targets the current document and leaves the channel armed', async ()
   await f.channel.stop();
   await assert.rejects(f.channel.clear(), /stopped/);
 });
+/** An embedded frame that never arms; `named` gives it the patched engine's owner lookup. */
+function withSilentChild(f: ReturnType<typeof fixture>, named: boolean) {
+  const child = Object.assign(new EventEmitter(), {
+    detached: false,
+    url: 'about:blank',
+    parent: f.frame,
+    _executeJavaScriptInOyaWorld: async () => Promise.reject(new Error('The frame did not answer')),
+    ...(named ? { _oyaOwnerFrameToken: () => 'token' } : {}),
+  });
+  f.frame.framesInSubtree.push(child);
+  return child;
+}
+test('an embedded frame that will not arm adds no step where the engine cannot name frames', async () => {
+  const f = fixture();
+  withSilentChild(f, false);
+  await f.channel.start();
+  assert.deepEqual(f.batches, []);
+  await f.channel.stop();
+});
+test('an embedded frame that will not arm is still flagged where the engine can name it', async () => {
+  const f = fixture();
+  withSilentChild(f, true);
+  await f.channel.start();
+  assert.equal(f.batches.length, 1);
+  assert.equal(f.batches[0].steps[0].action, 'unsupported_frame');
+  await f.channel.stop();
+});
+test('a page that will not arm refuses Start whatever its embedded frames do', async () => {
+  const f = fixture();
+  withSilentChild(f, false);
+  f.frame._executeJavaScriptInOyaWorld = async () => Promise.reject(new Error('The page did not answer'));
+  await assert.rejects(f.channel.start(), /did not answer/);
+});

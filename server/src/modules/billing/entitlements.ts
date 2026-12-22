@@ -15,6 +15,13 @@ import { Reservations, SERVER } from './reservations.ts';
 import { standingOf, type Standing } from './standing.ts';
 import type { Subscription } from './repository.ts';
 import { FOUNDERS_CALL, LICENSE_URL, type Admission } from '../../platform/license/index.ts';
+import {
+  freeMinutesRefusal,
+  freeMinutesUsed,
+  freeModelOnly,
+  FREE_HOSTED_MINUTES,
+  windowStart,
+} from './free-minutes.ts';
 
 /** What admission needs from the rest of the server. */
 export type EntitlementDeps = CreditReader & {
@@ -42,6 +49,8 @@ export type EntitlementDeps = CreditReader & {
   ownsModel(key: string): boolean;
   /** The model a key's runs use. */
   modelOf(key: string): string;
+  /** The model the deployment's own key runs when a project has chosen none. */
+  defaultModel(): string;
   /** The self-hosted license: whether this many cloud browsers at once is covered. */
   licenseAdmit(count: number): Admission;
   /** Whether the license says this is Oya's own hosted deployment, which has no self-hosted cap. */
@@ -86,11 +95,37 @@ export class Entitlements {
     if (!hosted()) return;
     const standing = await this.standingFor(key);
     if (!standing) return this.admitTrial(key);
-    await this.checkAllowance(standing, 'agent_steps', 'steps', 'agent steps');
-    if (this.deps.ownsModel(key)) return;
-    const model = requestedModel || this.deps.modelOf(key);
+    const own = this.deps.ownsModel(key);
+    // On Oya's model a Free person is held to the day's minutes, which the month's steps would cut short in a day or two.
+    if (own || standing.plan !== 'free') await this.checkAllowance(standing, 'agent_steps', 'steps', 'agent steps');
+    if (!own) await this.admitHostedModel(standing, requestedModel || this.deps.modelOf(key));
+  }
+
+  /** Oya's own model: one it prices, within the plan's allowance and, on Free, the day's minutes. */
+  async admitHostedModel(standing: Standing, model: string) {
     if (!priced(model)) throw unpricedModel(model);
+    if (standing.plan === 'free' && model !== this.deps.defaultModel()) throw freeModelOnly(this.deps.defaultModel());
     await this.checkAllowance(standing, 'hosted_llm_microusd', 'llmMicroUsd', 'hosted model use');
+    await this.checkFreeMinutes(standing);
+  }
+
+  /** Refuses a Free person's next step on Oya's model once the last day's runs have used the free minutes. */
+  async checkFreeMinutes(standing: Standing) {
+    if (standing.plan !== 'free') return;
+    const used = await this.deps.usageSince(standing.userId, windowStart(this.deps.now()));
+    if (freeMinutesUsed(used)) throw freeMinutesRefusal(this.deps.upgradeUrl());
+  }
+
+  /**
+   * The free minutes a day a key's runs get on Oya's model, for the app to say so; 0 when the key brings its own
+   * model, nobody owns it, its owner pays, or this is not the hosted deployment.
+   */
+  async freeMinutes(key: string) {
+    if (!hosted() || this.deps.ownsModel(key)) return 0;
+    const userId = await this.deps.ownerOf(key);
+    if (!userId) return 0;
+    const { plan } = standingOf(userId, await this.deps.find(userId), this.deps.now());
+    return plan === 'free' ? FREE_HOSTED_MINUTES : 0;
   }
 
   /** A key nobody has claimed runs a day's trial of agent steps; past it, the way on is a free account. */

@@ -49,6 +49,20 @@ describe('agentLoop', () => {
     delete process.env.CHAT_MAX_ITERATIONS;
   });
 
+  it('books a run’s time on the operator’s model, and nothing for a person’s own model', async () => {
+    const usage = await import('../../../../src/platform/usage.ts');
+    let now = Date.now();
+    mock.method(Date, 'now', () => (now += 1000));
+    const booked = () => usage.current(KEY).hosted_llm_seconds;
+    const before = booked();
+    stubLlm([textReply('DONE: one')]);
+    await agentLoop(ctx(), start());
+    assert.equal(booked(), before);
+    stubLlm([textReply('DONE: two')]);
+    await agentLoop(ctx({ llm: { ...LLM, hosted: true } }), start());
+    assert.ok(booked() > before);
+  });
+
   it('a run that outlives its request waits for a browser that dropped its socket, then runs the tool', async () => {
     browser.disconnect();
     stubLlm([toolReply(['click', { element_id: 1 }]), textReply('DONE: clicked')]);

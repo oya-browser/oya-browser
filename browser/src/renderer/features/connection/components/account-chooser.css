@@ -51,7 +51,7 @@
   opacity: 0.45;
 }
 
-/* The person: a soft green disc with a hairline ring, so it reads as Oya's, not a stock avatar. */
+/* The person: a lime disc with an ink ring, so it reads as Oya's, not a stock avatar. */
 .chooser-avatar {
   display: grid;
   flex: none;
@@ -59,13 +59,9 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 30% 25%,
-    color-mix(in srgb, var(--accent-fill) 34%, transparent),
-    color-mix(in srgb, var(--accent-fill) 10%, transparent) 70%
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--accent);
+  background: var(--accent-fill);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 650;
 }
@@ -117,8 +113,8 @@
   overflow: hidden;
   padding: 1px 7px;
   border-radius: 0;
-  background: color-mix(in srgb, var(--accent-fill) 12%, transparent);
-  color: var(--accent);
+  background: var(--accent-fill);
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 600;
   text-overflow: ellipsis;

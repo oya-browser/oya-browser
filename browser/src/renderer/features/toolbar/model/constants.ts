@@ -40,7 +40,6 @@ export const TEXT = {
   /** The Ask button's label and titles. */
   ask: 'Assistant',
   askTitle: 'Open Assistant (⌘/Ctrl Shift D)',
-  askRecordingTitle: 'Oya Agent · recording',
   /** The find bar's name, and its field's placeholder. */
   find: 'Find in page',
   /** The find bar's count when the page has no match. */

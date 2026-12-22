@@ -7,7 +7,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewModel } from '../../../hooks/index.ts';
-import { Icon, Orb } from '../../../ui/index.ts';
+import { Button, Icon, Orb } from '../../../ui/index.ts';
 import { ASK_TEXT, EXAMPLE_TASKS } from '../model/constants.ts';
 import { isErrorReply, replyHtml, questionOf } from '../model/reply.ts';
 import type { AskViewModel, ChatMessage } from '../view-models/ask-view-model.ts';
@@ -21,6 +21,8 @@ interface AskProps {
   onViewPlaybook?: (name: string) => void;
   /** The conversation. */
   ask: AskViewModel;
+  /** Opens the Model tab, for a notice a person's own key lifts. */
+  onModel?: () => void;
 }
 
 /** What one message is given. */
@@ -49,9 +51,16 @@ function EmptyState({ ask }: AskProps) {
       <p>Give Oya a task on this page or anywhere on the web. You can take the wheel at any moment.</p>
       <div className="chat-examples">
         {EXAMPLE_TASKS.map(({ task, label }) => (
-          <button key={task} type="button" data-task={task} onClick={() => void ask.ask(task)}>
+          <Button
+            key={task}
+            type="button"
+            variant="secondary"
+            compact
+            data-task={task}
+            onClick={() => void ask.ask(task)}
+          >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -105,7 +114,7 @@ function useNewestInView(deps: unknown[]) {
 }
 
 /** The conversation. */
-export function Messages({ ask, onViewPlaybook }: AskProps) {
+export function Messages({ ask, onViewPlaybook, onModel }: AskProps) {
   const { items } = useViewModel(ask);
   const { card } = useViewModel(ask.run);
   const list = useNewestInView([items, card]);
@@ -120,7 +129,7 @@ export function Messages({ ask, onViewPlaybook }: AskProps) {
             {item.content}
           </div>
         ) : item.notice ? (
-          <PlanNoticeCard key={item.id} notice={item.notice} open={() => ask.openBilling()} />
+          <PlanNoticeCard key={item.id} notice={item.notice} open={() => ask.openBilling()} addKey={onModel} />
         ) : (
           <AgentMessage
             key={item.id}

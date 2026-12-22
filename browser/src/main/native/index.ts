@@ -14,7 +14,7 @@ export { useStockWorld, runInWorld } from './stock-world.ts';
 export { ANALYZER_WORLD_ID } from './constants.ts';
 export { watchNativeDialogs, type NativeDialogInfo, type NativeDialogReply, type NativeDialogPage } from './dialogs.ts';
 export { NativeRecordingInbox, type NativeRecordingMessage } from './recording.ts';
-export { nativeFramePath } from './frame-path.ts';
+export { framePathSupported, nativeFramePath } from './frame-path.ts';
 export type { NativeRecordingDocument } from './recording-document.ts';
 export { NativeDocumentRecorder } from './document-recorder.ts';
 export { NativeInspection } from './inspection.ts';

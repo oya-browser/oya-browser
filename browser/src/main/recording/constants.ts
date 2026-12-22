@@ -20,6 +20,9 @@ export const PLAYBOOK_SCHEMA_VERSION = 2;
 export const NATIVE_RECORDING_SETTLE_MS = 5000;
 /** Missing native capture is represented explicitly rather than claiming a complete demonstration. */
 export const NATIVE_CAPTURE_ISSUE = 'Native recording could not capture a document. Review this part of the workflow.';
+/** What the person did inside a frame whose place on the page the engine cannot name is said, not guessed at or dropped. */
+export const FRAME_CAPTURE_ISSUE =
+  'Oya could not record what you did inside an embedded frame here. Add this step by hand.';
 
 /** The status the server's rename answers when the playbook it names is gone: the save then makes a new one. */
 export const NOT_FOUND = 404;

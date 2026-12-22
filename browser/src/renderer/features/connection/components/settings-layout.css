@@ -146,6 +146,8 @@
 }
 .settings-content .secondary-button,
 .settings-content .primary-button {
+  --button-depth: 2px;
+  --button-lift: 1px;
   min-height: 32px;
   padding: 7px 12px;
   font-size: var(--text-sm);

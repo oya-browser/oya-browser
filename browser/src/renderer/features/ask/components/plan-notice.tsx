@@ -1,6 +1,6 @@
 /** A calm, actionable account limit message within the conversation. */
 import type { PlanNotice } from '../model/plan-notice.ts';
-import { Icon } from '../../../ui/index.ts';
+import { Button, Icon } from '../../../ui/index.ts';
 import './plan-notice.css';
 /** Presentation and the browser-owned destination, with no arbitrary links. */
 interface Props {
@@ -8,9 +8,11 @@ interface Props {
   notice: PlanNotice;
   /** Opens the connected workspace's billing page. */
   open: () => void;
+  /** Opens the model card, for a notice a person's own key lifts. */
+  addKey?: () => void;
 }
 /** Plan limits preserve the task context and provide one clear next action. */
-export function PlanNoticeCard({ notice, open }: Props) {
+export function PlanNoticeCard({ notice, open, addKey }: Props) {
   return (
     <section className="plan-notice" role="status" aria-label={notice.title}>
       <div className="plan-notice-top">
@@ -22,10 +24,15 @@ export function PlanNoticeCard({ notice, open }: Props) {
       <h2>{notice.title}</h2>
       {notice.usage && <p className="plan-notice-usage">{notice.usage}</p>}
       <p>{notice.body}</p>
-      <button type="button" className="plan-notice-action" onClick={open}>
+      {notice.keyAction && addKey && (
+        <Button type="button" variant="primary" compact block className="plan-notice-key" onClick={addKey}>
+          {notice.keyAction}
+        </Button>
+      )}
+      <Button type="button" variant="secondary" compact block className="plan-notice-action" onClick={open}>
         {notice.action}
         <span aria-hidden="true">↗</span>
-      </button>
+      </Button>
       <p className="plan-notice-footnote">
         Already upgraded? Check that this browser and your subscription use the same Oya account.
       </p>

@@ -56,7 +56,7 @@
 }
 .chat-save-row {
   display: flex;
-  gap: 6px;
+  gap: 12px;
 }
 .chat-save-name {
   flex: 1;
@@ -74,30 +74,7 @@
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.chat-save-confirm,
-.chat-save-cancel {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 0;
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.chat-save-confirm {
-  border: 0;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-}
-.chat-save-confirm:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-.chat-save-cancel {
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.chat-save-cancel:hover:not(:disabled) {
-  background: var(--hover);
-}
-.chat-save :disabled {
+.chat-save-name:disabled {
   opacity: 0.6;
   cursor: wait;
 }

@@ -167,6 +167,8 @@ body.mode-browsing .tab-bar {
 .tab-icon .tab-mark {
   width: 16px;
   height: 16px;
+}
+.tab-icon img {
   border-radius: 0;
 }
 .tab-icon svg.icon {
@@ -308,7 +310,7 @@ body.mode-browsing .tab-bar {
     box-shadow:
       inset 0 0 0 1px var(--accent-edge),
       0 0 0 1.5px var(--chrome-bar),
-      0 0 6px 1px color-mix(in srgb, var(--oya) 70%, transparent);
+      0 0 6px 1px var(--oya);
   }
 }
 /* ── Shared in a call: a still red ring round the icon, like the recording state; the agent light pulses, this does not ── */

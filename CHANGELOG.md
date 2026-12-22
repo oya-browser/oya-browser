@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.404](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.404) · 2026-12-22
+
 ### Added
 
 - While an agent works in the tab you are looking at, a banner says so, with a button to switch to Human Mode.

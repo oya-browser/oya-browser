@@ -19,7 +19,7 @@ import {
 } from './constants.ts';
 
 /** The services the layout uses. */
-type Deps = Pick<AppServices, 'tabs' | 'shell' | 'shield' | 'config' | 'findBar'>;
+type Deps = Pick<AppServices, 'tabs' | 'shell' | 'shield' | 'config' | 'findBar' | 'control' | 'agentTab'>;
 
 /** The dev panel's state and the active tab's bounds. */
 export class PanelLayout {
@@ -31,6 +31,8 @@ export class PanelLayout {
   progress = 0;
   /** Where a web page sits in the window, kept for an agent's page that no shown page can lend its size. */
   page: Rectangle | null = null;
+  /** The chrome's height as last laid out, so a control change that moves nothing lays out nothing. */
+  private top = 0;
   /** The slide animation, while it runs. */
   private motionTimer: NodeJS.Timeout | undefined = undefined;
   /** A pending save of the panel width. */
@@ -77,11 +79,26 @@ export class PanelLayout {
     if (this.deps.shell.window) this.apply(this.deps.tabs.getShownView(), progress);
   }
 
+  /** The chrome's height now: the agent banner's row counts while an agent holds the shown tab. */
+  private chromeTop(): number {
+    const { config, findBar, control, agentTab, tabs } = this.deps;
+    const { mode, connected, localClients } = control.snapshot();
+    // A lone local command, offline, holds the page for a moment: a row coming and going would move its next click.
+    const holds = mode === 'agent' && (connected || localClients > 0);
+    const agentRow = holds && !agentTab.humanMay(tabs.shownTabId);
+    return chromeHeight(config, agentRow) + findBar.height();
+  }
+
+  /** Control moved: makes or removes the banner's row where the bookmarks bar is off, leaving a panel mid-slide alone. */
+  syncAgentRow(): void {
+    if (this.chromeTop() !== this.top) this.layoutActiveTab(this.progress);
+  }
+
   /** Tells the shell the layout, moves the page, and keeps the shield over it. */
   private apply(view: BrowserView | null, progress: number): void {
     const bounds = this.deps.shell.window!.getContentBounds(); // layoutActiveTab checked it
-    const top = chromeHeight(this.deps.config) + this.deps.findBar.height();
-    const layout = shellLayout(bounds.width, bounds.height, progress, this.width, top);
+    this.top = this.chromeTop();
+    const layout = shellLayout(bounds.width, bounds.height, progress, this.width, this.top);
     this.deps.shell.send('shell-layout', { ...layout, panelOpen: this.open });
     const whole = { x: 0, y: 0, width: bounds.width, height: bounds.height };
     this.page = view && this.coversWindow(view) ? whole : layout.page;

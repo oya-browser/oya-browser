@@ -81,6 +81,66 @@ describe('PanelLayout', () => {
     assert.equal(ctx.shell.sentOn('shell-layout')[0].chromeHeight, CHROME_HEIGHT);
   });
 
+  describe('while an agent holds the shown tab', () => {
+    /** An agent of the server claims the shown tab. */
+    const claim = () => {
+      ctx.tabs.shownTabId = 1;
+      ctx.control.state = { mode: 'agent', mine: false, interactive: false, connected: true, localClients: 0 };
+      ctx.agentTab.claim(1);
+      ctx.layout.syncAgentRow();
+    };
+
+    it('leaves the page exactly where it was: the banner takes the bookmarks row', () => {
+      ctx.layout.layoutActiveTab();
+      const before = view.bounds;
+      const sent = ctx.shell.sentOn('shell-layout').length;
+      claim();
+      assert.equal(view.bounds, before, 'not even set again');
+      assert.equal(ctx.shell.sentOn('shell-layout').length, sent);
+    });
+
+    it('makes the row where the bookmarks bar is off, and gives it back after', () => {
+      ctx.config.values.ui = { bookmarksBar: false };
+      ctx.layout.layoutActiveTab();
+      claim();
+      assert.equal(view.bounds.y, CHROME_HEIGHT + BOOKMARKS_BAR_HEIGHT);
+      ctx.agentTab.release();
+      ctx.layout.syncAgentRow();
+      assert.equal(view.bounds.y, CHROME_HEIGHT);
+    });
+
+    it('makes no row on the person’s own tab', () => {
+      ctx.config.values.ui = { bookmarksBar: false };
+      claim();
+      ctx.tabs.shownTabId = 2;
+      ctx.layout.layoutActiveTab();
+      assert.equal(view.bounds.y, CHROME_HEIGHT);
+    });
+
+    it('does not move the page for a lone local command while offline', () => {
+      ctx.config.values.ui = { bookmarksBar: false };
+      ctx.layout.layoutActiveTab();
+      ctx.tabs.shownTabId = 1;
+      ctx.control.state = { mode: 'agent', mine: false, interactive: false, connected: false, localClients: 0 };
+      ctx.layout.syncAgentRow();
+      assert.equal(view.bounds.y, CHROME_HEIGHT);
+      ctx.control.state = { ...ctx.control.state, localClients: 1 };
+      ctx.layout.syncAgentRow();
+      assert.equal(view.bounds.y, CHROME_HEIGHT + BOOKMARKS_BAR_HEIGHT, 'an attached client holds it');
+    });
+
+    it('does not cut a panel slide short', () => {
+      ctx.config.values.ui = { bookmarksBar: false };
+      ctx.layout.layoutActiveTab();
+      ctx.tabs.shownTabId = 1;
+      ctx.layout.toggle();
+      const { progress } = ctx.layout;
+      claim();
+      assert.equal(ctx.layout.progress, progress);
+      assert.ok(progress < 1);
+    });
+  });
+
   it('moves the page down by the find bar while it is open on the shown tab', () => {
     ctx.findBar.height = () => FIND_BAR_HEIGHT;
     ctx.layout.layoutActiveTab();

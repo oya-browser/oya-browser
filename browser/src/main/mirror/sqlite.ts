@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { copyPrivately } from './copy.ts';
+import { copyPrivately, present, privately } from './copy.ts';
 
 /** The rows `sql` answers from a copy of `file`, or none when there is no such file. */
 export function sqliteRows<T>(file: string, sql: string): T[] {
-  if (!fs.existsSync(file)) return [];
+  if (!privately(() => present(file))) return [];
   const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'oya-db-')), 'db.sqlite');
   try {
     for (const suffix of ['', '-wal']) copyDatabaseFile(file + suffix, copy + suffix);

@@ -80,7 +80,7 @@ export const SAFARI_TABLE_START = 8;
  * run can recognise it, open the setting below and keep the expected refusal out of error reports.
  */
 export const FULL_DISK_ACCESS =
-  "macOS keeps other browsers' data private. To import, turn on Oya Browser in System Settings > Privacy & Security > Full Disk Access.";
+  "macOS keeps other browsers' data private. To import, turn on Oya Browser in System Settings > Privacy & Security > Full Disk Access. If it is not in the list, click + and choose it from Applications.";
 /** System Settings' Full Disk Access pane, where a person lets Oya read another browser's files. */
 export const FULL_DISK_ACCESS_PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles';
 /** The access question's answer that opens System Settings: the default, a single press of Enter. */

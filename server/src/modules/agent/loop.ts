@@ -38,7 +38,7 @@ import {
   toolsOnDemand,
   VERIFY_ROUNDS,
 } from './constants.ts';
-import { llmCost } from '../billing/index.ts';
+import { llmCost, outputTokens } from '../billing/index.ts';
 import { requestShape, traceCall, usageTraced } from './usage-trace.ts';
 import { LEFT_PUBLIC, leftPublic, readTools, refusedRead } from './read-only.ts';
 import { LOCKED, MORE_TOOLS, isExtra, unlocked } from './extra-tools.ts';
@@ -470,7 +470,7 @@ async function complete(ctx: LoopContext, allMessages) {
 function recordUsage(ctx: LoopContext, used) {
   ctx.usage ??= { input: 0, output: 0 };
   ctx.usage.input += used?.prompt_tokens || 0;
-  ctx.usage.output += used?.completion_tokens || 0;
+  ctx.usage.output += outputTokens(used);
   ctx.onUsage?.({ ...ctx.usage });
   billUsage(ctx, used);
 }
@@ -478,7 +478,7 @@ function recordUsage(ctx: LoopContext, used) {
 /** Counts a model call's tokens against the key, so the hourly chat cap sees them; on the operator's model, its cost too. */
 export function billUsage(ctx: Pick<LoopContext, 'apiKey' | 'llm'>, used) {
   bill(ctx.apiKey, 'input', 'chat_input_tokens', used?.prompt_tokens || 0);
-  bill(ctx.apiKey, 'output', 'chat_output_tokens', used?.completion_tokens || 0);
+  bill(ctx.apiKey, 'output', 'chat_output_tokens', outputTokens(used));
   if (ctx.llm.hosted) usage.record(ctx.apiKey, 'hosted_llm_microusd', llmCost(ctx.llm.model, used));
 }
 

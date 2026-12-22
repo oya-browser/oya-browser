@@ -5,6 +5,7 @@
  * sits below it.
  */
 import type { AppServices } from '../app/services.ts';
+import type { Rectangle } from 'electron';
 import type { ConfigStore } from '../app/config-store.ts';
 import { BOOKMARKS_BAR_HEIGHT, BOOKMARKS_BAR_ITEMS, CHROME_HEIGHT } from './constants.ts';
 
@@ -27,9 +28,21 @@ export interface BookmarksBarState {
 export const bookmarksBarShown = (config: Pick<ConfigStore, 'values'>): boolean =>
   config.values.ui?.bookmarksBar !== false;
 
-/** How tall the window's chrome is: the strip and toolbar, and the bar when it shows. */
-export const chromeHeight = (config: Pick<ConfigStore, 'values'>): number =>
-  CHROME_HEIGHT + (bookmarksBarShown(config) ? BOOKMARKS_BAR_HEIGHT : 0);
+/**
+ * How tall the window's chrome is: the strip and toolbar, and the row under them when something is in it:
+ * the bookmarks bar, or the agent banner (`agentRow`), which takes the bar's place so the agent's page keeps its size.
+ */
+export const chromeHeight = (config: Pick<ConfigStore, 'values'>, agentRow = false): number =>
+  CHROME_HEIGHT + (agentRow || bookmarksBarShown(config) ? BOOKMARKS_BAR_HEIGHT : 0);
+
+/**
+ * Where an agent's hidden page sits, given the shown page's bounds: always below the banner's row, as when it is
+ * shown. Without this, showing or leaving an agent's tab with the bookmarks bar off would resize its page mid-run.
+ */
+export function agentPageBounds(config: Pick<ConfigStore, 'values'>, shown: Rectangle): Rectangle {
+  const y = Math.max(shown.y, chromeHeight(config, true));
+  return { ...shown, y, height: Math.max(1, shown.y + shown.height - y) };
+}
 
 /** The bar as the shell draws it. */
 export function bookmarksBar(deps: Pick<Deps, 'config' | 'library'>): BookmarksBarState {

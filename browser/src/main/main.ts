@@ -267,14 +267,19 @@ app.once('will-quit', () => ctx.desktopSignIn.cancel());
 ctx.routines = new Routines(ctx);
 ctx.translation = new Translator(ctx, () => ctx.windows?.each((scope) => scope.tabs.sendTabList()));
 ctx.world = new World({ analyzerScript, worldName: ISOLATED_WORLD });
+/** One window's rows under its toolbar follow who holds its shown tab: the agent banner's and the find bar's. */
+function syncChrome(scope: Pick<AppServices, 'layout' | 'findBar'>): void {
+  scope.layout.syncAgentRow();
+  scope.findBar.sync();
+}
 ctx.agentTab = new AgentTab(ctx, () => {
   ctx.passkeys.sync();
   ctx.dialogs.controlChanged();
   // A claim takes the tab from the person: its translation is undone before the agent reads it.
   void ctx.translation.sync().catch(() => console.warn('[translation] original page restoration required'));
   ctx.windows?.each((scope) => {
+    syncChrome(scope);
     scope.shield.sync();
-    scope.findBar.sync();
     scope.tabs.sendTabList();
   });
 });
@@ -303,7 +308,7 @@ ctx.control = new DesktopControl({
       () => void ctx.translation.sync().catch(() => console.warn('[translation] original page restoration required')),
       () => ctx.dialogs.controlChanged(),
       () => ctx.shield.controlChanged(state),
-      () => ctx.windows?.each((scope) => scope.findBar.sync()),
+      () => ctx.windows?.each(syncChrome),
     ]),
 });
 ctx.personalLogins = new PersonalLogins(ctx, new LoginStore(app.getPath('userData'), electron.safeStorage));

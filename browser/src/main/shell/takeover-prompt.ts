@@ -7,7 +7,7 @@ import { TAKEOVER_CHOICE } from './constants.ts';
 const TAKEOVER_OPTIONS: MessageBoxOptions = {
   type: 'question',
   message: 'Switch to Human Mode?',
-  detail: 'OyaAI is working here. Switch to Human Mode to use the page, then back to OyaAI Mode when you are finished.',
+  detail: 'OyaAI will stop in every tab, not just this one. Switch back to AI Mode when you are finished.',
   buttons: ['Keep OyaAI working', 'Human Mode'],
   defaultId: 0,
   cancelId: 0,

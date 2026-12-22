@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ControlViewModel,
+  agentBanner,
   blockedActions,
   controlLook,
   modeSwitch,
@@ -29,6 +30,42 @@ async function bar(answers: Record<string, unknown> = {}) {
   await settle();
   return { fake, vm, look: () => controlLook(vm.state) };
 }
+
+describe('the agent banner', () => {
+  /** An agent holds the shown tab. */
+  const HELD = { ...AGENT, pageInteractive: false };
+  /** The banner over `control`. */
+  const over = (control: any, pending: any = '') => agentBanner({ control, error: '', pending });
+
+  it('shows while an agent holds the shown tab, with a way to take over', () => {
+    assert.deepEqual(over(HELD), { shown: true, canTake: true, busy: false });
+  });
+
+  it('stays away while AI Mode rests, and on the person’s own tab', () => {
+    assert.equal(over({ ...AGENT, pageInteractive: true }).shown, false);
+    assert.equal(over(AGENT).shown, false, 'before the main process says whose tab it is');
+  });
+
+  it('stays away in Human Mode, paused, under another operator, and before any state', () => {
+    const paused = { ...HELD, mode: 'paused' };
+    const other = { ...HELD, mode: 'human', mine: false };
+    for (const control of [MINE, paused, other, null]) assert.equal(over(control).shown, false);
+  });
+
+  it('stays away for a lone local command while offline, which comes and goes in a moment', () => {
+    assert.equal(over({ ...HELD, connected: false, localClients: 0 }).shown, false);
+    assert.equal(over({ ...HELD, connected: false, localClients: 1 }).shown, true, 'an attached client holds the page');
+  });
+
+  it('is busy while a takeover is being confirmed or under way', () => {
+    assert.equal(over(HELD, 'action').busy, true);
+    assert.equal(over({ ...HELD, busy: true }).busy, true);
+  });
+
+  it('offers no button where control cannot be taken', () => {
+    assert.equal(over({ ...HELD, supported: false }).canTake, false);
+  });
+});
 
 describe('the control status', () => {
   it('says offline, with no buttons, before any state has come', () => {

@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { init, pageview, identify, reset, trackedClick } from '@/lib/analytics';
 import { isPublicPage } from '@/lib/public-pages';
+import { impersonation } from '@/lib/auth/storage';
 import { useAuth } from '@/components/auth-provider';
 
 /** What the server handed the page. */
@@ -21,14 +22,18 @@ type Props = {
   host: string;
 };
 
-/** Identifies the person on sign-in and forgets them on sign-out, once the library is there to tell. */
+/**
+ * Identifies the person on sign-in and forgets them on sign-out, once the library is there to tell. While the session
+ * is still being restored nobody is known to be signed out, so nothing is forgotten yet. An admin in a "Login as" stays
+ * themselves: their clicks are not the customer's.
+ */
 function useAnalyticsIdentity(ready: boolean) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || impersonation()) return;
     if (user) identify(user.id);
-    else reset();
-  }, [ready, user]);
+    else if (!loading) reset();
+  }, [ready, user, loading]);
 }
 
 /** Records a pageview whenever the route changes, and the first one once the library has loaded. */

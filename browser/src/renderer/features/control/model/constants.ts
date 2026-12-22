@@ -48,6 +48,13 @@ export const TEXT = {
   failed: 'Could not change control.',
 } as const;
 
+/** The banner over an agent's tab: what is happening, and how to stop it. */
+export const BANNER = {
+  working: 'Oya agent is working in this tab.',
+  stop: 'To stop it, switch to Human Mode.',
+  take: 'Switch to Human Mode',
+} as const;
+
 /** The switch's two sides. */
 export const MODES = { agent: 'AI Mode', human: 'Human Mode' } as const;
 

@@ -2,7 +2,7 @@
  * Unit tests for what the admin page asks the server: the overview, a person
  * by email, and licenses issued and revoked. Over the scratch database.
  */
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { ownDataDir } from '../../support/data-dir.ts';
 
@@ -68,6 +68,17 @@ describe('admin service', () => {
     );
     assert.ok(!JSON.stringify(found).includes('h1'));
     await assert.rejects(admin.lookup('nobody@example.com', NOW), { status: 404 });
+  });
+
+  it('looks a person up by the account id analytics shows', async () => {
+    assert.equal((await admin.lookup(' u1 ', NOW)).profile.email, 'ana@example.com');
+    await assert.rejects(admin.lookup('no-such-id', NOW), { status: 404 });
+    // Postgres refuses to compare a uuid column with text that is not one.
+    const refused = mock.method(getConnection(), 'select', async () => {
+      throw Object.assign(new Error('invalid input syntax for type uuid'), { code: '22P02' });
+    });
+    await assert.rejects(admin.lookup('ana', NOW), { status: 404 });
+    refused.mock.restore();
   });
 
   it('builds the overview from accounts, installs, downloads and the fleet', async () => {

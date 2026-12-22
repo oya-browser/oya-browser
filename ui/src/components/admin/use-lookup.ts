@@ -44,7 +44,7 @@ function current(query: Query) {
 function selected(query: Query) {
   query.keep({
     found: null,
-    error: query.email ? '' : 'Enter a customer email.',
+    error: query.email ? '' : 'Enter a customer email or account ID.',
     pending: query.email,
     version: query.version,
     scope: query.scope,

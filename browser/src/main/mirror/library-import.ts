@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { installedSources, sourceBrowser, type ChromiumSource } from './locate.ts';
+import { macAccessDenied } from './copy.ts';
 import { readLibraryDetailed, type LibraryReadResult } from './library-read.ts';
 import type { LibraryImportSource, LibraryImportResult } from '../../shared/ipc.ts';
 import type { AppServices } from '../app/services.ts';
@@ -32,8 +33,9 @@ function contained(source: ChromiumSource, profile: string, realpath: LibraryImp
     const root = realpath(source.userDataDir);
     const relative = path.relative(root, realpath(path.join(source.userDataDir, profile)));
     return !!relative && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative);
-  } catch {
-    return false;
+  } catch (error) {
+    // Kept private by macOS: still offered, so choosing it can say how to allow it. Nothing in it can be read until then.
+    return macAccessDenied(error);
   }
 }
 

@@ -9,9 +9,10 @@
  */
 import type { BrowserView, BrowserWindow } from 'electron';
 import type { AppServices } from '../app/services.ts';
+import { agentPageBounds } from './bookmarks-bar.ts';
 
 /** What the stack reads: the agents' tabs and this window's tabs. */
-type Deps = Pick<AppServices, 'agentTab' | 'tabs' | 'overlays' | 'layout'>;
+type Deps = Pick<AppServices, 'agentTab' | 'tabs' | 'overlays' | 'layout' | 'config'>;
 
 /** The agents' views this window holds but does not show. */
 function hiddenAgentViews(deps: Deps): BrowserView[] {
@@ -42,14 +43,14 @@ export function keepAgentRendering(deps: Deps, win: BrowserWindow, shield: Brows
     // Released tabs can still be mounted underneath the page that just left.
     return mountOnly(win, null);
   }
-  for (const agent of agents) agent.setBounds(shown.getBounds());
+  for (const agent of agents) agent.setBounds(agentPageBounds(deps.config, shown.getBounds()));
   stackBeneath(win, agents, shown, shield);
 }
 
 /** Give a new agent view a usable viewport before clearing the stack. */
 function primeView(deps: Deps, win: BrowserWindow, agent: BrowserView): void {
   if (!agent.getBounds().width && deps.layout.page) {
-    agent.setBounds(deps.layout.page);
+    agent.setBounds(agentPageBounds(deps.config, deps.layout.page));
     win.addBrowserView(agent);
   }
 }

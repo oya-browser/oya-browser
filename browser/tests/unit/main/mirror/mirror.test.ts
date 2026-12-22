@@ -5,6 +5,7 @@
  */
 import { describe, it, beforeEach, afterEach, mock, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { Mirror } from '../../../../src/main/mirror/mirror.ts';
 import {
   MIRROR_ANSWER_TIMEOUT_MS,
@@ -177,6 +178,20 @@ describe('Mirror', () => {
     assert.deepEqual(ctx.opened, [FULL_DISK_ACCESS_PANE]);
     assert.deepEqual(ctx.statuses.at(-1), { done: true, error: FULL_DISK_ACCESS });
     assert.equal(ctx.config.values.pendingImport, 'edge');
+  });
+
+  it('tries a protected folder before opening the setting, so macOS has Oya in its list', async (t) => {
+    const { ctx, mirror } = refusedOnce();
+    const order: string[] = [];
+    t.mock.method(fs, 'readdirSync', (dir: string) => {
+      order.push(dir);
+      throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+    });
+    ctx.electron.shell.openExternal = async (url: string) => void order.push(url);
+    await mirror.reimport('chrome');
+    await flush();
+    assert.match(order[0], /Library\/Safari$/);
+    assert.equal(order[1], FULL_DISK_ACCESS_PANE);
   });
 
   it('leaves everything as it was when the person answers Not now', async () => {

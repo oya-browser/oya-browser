@@ -154,7 +154,7 @@ const openTab = async (name: string) => fireEvent.click(await screen.findByRole(
 
 /** Types an email in the top bar and looks it up. */
 async function search(email: string) {
-  fireEvent.change(await screen.findByLabelText('Customer email'), { target: { value: email } });
+  fireEvent.change(await screen.findByLabelText('Customer email or account ID'), { target: { value: email } });
   fireEvent.click(screen.getByText('Look up'));
 }
 
@@ -317,7 +317,7 @@ describe('AdminPage', () => {
     expect(screen.getByText('2.0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'ana@example.com' }));
     await vi.waitFor(() => expect(adminLookup).toHaveBeenCalledWith('jwt', 'ana@example.com'));
-    expect((screen.getByLabelText('Customer email') as HTMLInputElement).value).toBe('ana@example.com');
+    expect((screen.getByLabelText('Customer email or account ID') as HTMLInputElement).value).toBe('ana@example.com');
   });
 
   it('sends an admin without a second factor to the code page, and back here after', async () => {

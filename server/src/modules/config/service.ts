@@ -102,7 +102,7 @@ const llmView = (own, llm, host) => ({
   inherited: !own.openai_api_key && !!llm.openaiKey,
   has_openai_key: !!llm.openaiKey,
   openai_base_url: own.openai_base_url || host.openai_base_url,
-  chat_model: own.chat_model || llm.model,
+  chat_model: llm.openaiKey ? llm.model : own.chat_model || llm.model,
 });
 
 /** The view with the ExternalId to trust beside ecs, shown whether or not ECS is set so the role can be made first. */
@@ -246,11 +246,29 @@ const ownLlm = (own, defaults): LlmConfig => ({
   model: own.chat_model || defaults.model,
 });
 
-/** The LLM config of a key that runs on the deployment's credential. */
+/** Whether the catalog lists `model` under provider `id`. */
+const lists = (id: string, model: string) => LLM_DEFAULTS[id].models.some((m) => m.id === model);
+
+/** Whether the deployment runs on a known vendor other than the one the key picked its model from. */
+function otherVendor(own): boolean {
+  const base = runtimeConfig.getOpenAIBase().replace(/\/$/, '');
+  const ids = Object.keys(LLM_DEFAULTS);
+  const vendor = ids.find((id) => LLM_DEFAULTS[id].base === base);
+  if (!vendor) return false;
+  if (own.llm_provider) return own.llm_provider !== vendor;
+  // Saved without a provider: the catalog says whose model it is, and the older GPT models it dropped are OpenAI's.
+  const theirs = /^gpt-/.test(own.chat_model) ? vendor !== 'openai' : ids.some((id) => lists(id, own.chat_model));
+  return theirs && !lists(vendor, own.chat_model);
+}
+
+/**
+ * The LLM config of a key that runs on the deployment's credential. A model saved for another vendor (GPT, kept after
+ * its key was removed) is not sent: the deployment's vendor would refuse every run.
+ */
 const hostLlm = (own): LlmConfig => ({
   openaiKey: runtimeConfig.getOpenAIKey(),
   baseUrl: runtimeConfig.getOpenAIBase(),
-  model: own.chat_model || runtimeConfig.getChatModel(),
+  model: (!otherVendor(own) && own.chat_model) || runtimeConfig.getChatModel(),
 });
 
 /** No LLM at all: an agent's unclaimed key brings its own rather than spend the deployment's. */

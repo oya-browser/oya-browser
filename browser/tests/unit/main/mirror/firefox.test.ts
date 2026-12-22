@@ -92,7 +92,7 @@ describe('readFirefoxCookies', () => {
       created.push(dir);
       return dir;
     });
-    t.mock.method(fs, 'existsSync', () => true);
+    t.mock.method(fs, 'statSync', () => ({}));
     t.mock.method(fs, 'cpSync', () => {
       throw Object.assign(new Error('EPERM: operation not permitted, copyfile'), { code: 'EPERM' });
     });

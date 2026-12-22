@@ -1,5 +1,5 @@
 /** Import browser profiles through offline readers; never launch another browser or attach a debugger. */
-import { sourceBrowser, type Source } from './locate.ts';
+import { loginSources, sourceBrowser, type Source } from './locate.ts';
 import { captureDevice, type DeviceElectron } from './device.ts';
 import { captureChromium } from './chromium.ts';
 import type { SlimCookie } from './read.ts';
@@ -53,7 +53,8 @@ export function requireOfflineSource(source: Source, platform = process.platform
 
 /** Read supported offline profiles without starting a source browser or a debugging transport. */
 export async function captureAll(ctx: CaptureDeps, sourceId?: string): Promise<Capture | null> {
-  const source = sourceBrowser(sourceId);
+  const chosen = sourceId || loginSources()[0]?.id;
+  const source = chosen ? sourceBrowser(chosen) : null;
   if (!source) return null;
   requireOfflineSource(source);
   const profiles = source.kind === 'chromium' ? await captureChromium(source) : source.capture();

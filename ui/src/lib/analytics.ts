@@ -69,7 +69,10 @@ export function identify(id: string, properties: PersonProperties = {}) {
   client?.identify(id, properties);
 }
 
-/** Forgets who the person was, on sign-out, so the next person on this browser is not mistaken for them. */
+/**
+ * Forgets who the person was, on sign-out, so the next person on this browser is not mistaken for them. A visitor who
+ * never signed in keeps their id: resetting them would count every page load as a new visitor.
+ */
 export function reset() {
-  client?.reset();
+  if (client?.get_property('$user_state') === 'identified') client.reset();
 }

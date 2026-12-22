@@ -4,6 +4,7 @@
  * also order the stylesheets: the design system's, the panel's, then each
  * feature's, after the page-wide ones app/main.tsx loads first.
  */
+import { useEffect, useRef, type RefObject } from 'react';
 import { PasswordButton } from '../features/passwords/index.ts';
 import { NotificationsButton, NotificationsCenter } from '../features/notifications/index.ts';
 import { ProfilesCard } from '../features/profiles/index.ts';
@@ -21,10 +22,10 @@ import {
   ProfileButton,
   AppVersion,
 } from '../features/connection/index.ts';
-import { ControlBar, blockedActions } from '../features/control/index.ts';
+import { AgentBanner, ControlBar, agentBanner, blockedActions } from '../features/control/index.ts';
 import { BrandMark, ThemeSelect, PageBackdrop, Launch, useChromeRoot } from '../features/chrome/index.ts';
 import { TabBar, TabCard } from '../features/tabs/index.ts';
-import { BookmarksBar, FindBar, ShareChipButton, Toolbar } from '../features/toolbar/index.ts';
+import { BarLibrary, BookmarksBar, FindBar, ShareChipButton, Toolbar } from '../features/toolbar/index.ts';
 import { LibraryPage } from '../features/library/index.tsx';
 import { StartPage } from '../features/start/index.ts';
 import { PlaybooksPane } from '../features/playbooks/index.ts';
@@ -70,6 +71,32 @@ function ToolbarEnd({ vms }: ShellRootProps) {
   );
 }
 
+/** Keeps keyboard focus in the row when it changes hands: on the same button, or else on the banner's own. */
+function useRowFocus(banner: boolean): RefObject<string> {
+  const left = useRef('');
+  useEffect(() => {
+    const id = left.current;
+    left.current = '';
+    if (!id || document.activeElement !== document.body) return;
+    (document.getElementById(id) ?? document.getElementById('agent-banner-take'))?.focus();
+  }, [banner]);
+  return left;
+}
+
+/** The row under the toolbar: the bookmarks bar, or the agent banner in its place while an agent holds the shown tab. */
+function UnderToolbar({ vms }: ShellRootProps) {
+  const { shown } = agentBanner(useViewModel(vms.control));
+  const left = useRowFocus(shown);
+  return (
+    <>
+      <BookmarksBar vm={vms.toolbar.bookmarks} covered={shown} left={left} />
+      <AgentBanner vm={vms.control}>
+        <BarLibrary vm={vms.toolbar.bookmarks} left={left} />
+      </AgentBanner>
+    </>
+  );
+}
+
 /** The tab bar, the toolbar under it, the bookmarks bar under that, and the find bar when it is open. */
 function BrowserChrome({ vms }: ShellRootProps) {
   const { tabs, chrome, connection: c } = vms;
@@ -90,7 +117,7 @@ function BrowserChrome({ vms }: ShellRootProps) {
         <ControlBar vm={vms.control} />
         {incognito() ? null : <RecordButton vm={vms.studio} />}
       </Toolbar>
-      <BookmarksBar vm={vms.toolbar.bookmarks} />
+      <UnderToolbar vms={vms} />
       <FindBar vm={vms.toolbar.find} platform={vms.env.platform} />
     </>
   );

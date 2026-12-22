@@ -17,7 +17,7 @@ const { fingerprint } = await import('../../../../src/platform/audit.ts');
 const { resolveFresh } = await import('../../../../src/modules/config/chatgpt.ts');
 
 const KEY = 'request-llm-key';
-const ENV = ['OPENAI_API_KEY', 'CHAT_MODEL'];
+const ENV = ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'CHAT_MODEL'];
 let envBefore: Record<string, string | undefined>;
 
 /** Headers as the SDK sends them, lower-cased the way Node hands them over. */
@@ -52,6 +52,30 @@ describe('request model', () => {
   afterEach(() => {
     for (const [k, v] of Object.entries(envBefore)) restoreEnv(k, v);
     keyConfig.reset();
+  });
+
+  it("runs on the deployment's model when the key's saved one belongs to another vendor", async () => {
+    process.env.OPENAI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+    process.env.CHAT_MODEL = 'gemini-3.8-flash';
+    await keyConfig.set(KEY, { llm_provider: 'openai', chat_model: 'gpt-6-sol' });
+    assert.equal(saved().model, 'gemini-3.8-flash');
+    await keyConfig.set(KEY, { llm_provider: 'gemini', chat_model: 'gemini-3.7-flash' });
+    assert.equal(saved().model, 'gemini-3.7-flash', 'the same vendor: their pick stands');
+  });
+
+  it('knows whose model it is when it was saved without a provider', async () => {
+    process.env.OPENAI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+    process.env.CHAT_MODEL = 'gemini-3.8-flash';
+    for (const model of ['gpt-4o-mini', 'gpt-4o']) {
+      await keyConfig.set(KEY, { chat_model: model });
+      assert.equal(saved().model, 'gemini-3.8-flash', model);
+      assert.equal(keyConfig.get(KEY).chat_model, 'gemini-3.8-flash', 'settings show the model that runs');
+    }
+    process.env.OPENAI_BASE_URL = 'https://api.openai.com/v1';
+    await keyConfig.set(KEY, { chat_model: 'gpt-4o' });
+    assert.equal(saved().model, 'gpt-4o', 'on OpenAI, an older GPT model is still its own');
+    await keyConfig.set(KEY, { chat_model: 'a-model-nobody-lists' });
+    assert.equal(saved().model, 'a-model-nobody-lists', "an operator's own name for a model is kept");
   });
 
   describe('headers', () => {

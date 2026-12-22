@@ -36,6 +36,7 @@ function loadShield(view: BrowserView, appDir: string): void {
 /** The services the shield uses. */
 type Deps = Pick<
   AppServices,
+  | 'config'
   | 'electron'
   | 'appDir'
   | 'control'

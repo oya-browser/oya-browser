@@ -8,7 +8,7 @@
 import type { AppServices } from '../app/services.ts';
 import { captureAll, type Capture, type CaptureDeps, type ProfileCapture } from './capture.ts';
 import { seedStorage, type StorageElectron } from './storage.ts';
-import { installedSources, type ListedSource } from './locate.ts';
+import { loginSources, type ListedSource } from './locate.ts';
 import { readLibrary } from './library-read.ts';
 import { askToSwitch } from './switch-prompt.ts';
 import { WaitingImport } from './access-prompt.ts';
@@ -139,7 +139,7 @@ export class Mirror {
 
   /** The browsers on this machine an import can read, the default one first. */
   sources(): ListedSource[] {
-    return installedSources().filter((source) => process.platform !== 'win32' || source.id === 'firefox');
+    return loginSources();
   }
 
   /** Imports `sourceId` (the default browser when omitted) from scratch; the device stays fixed server-side. */

@@ -17,7 +17,7 @@ import { mint } from '../../platform/license/index.ts';
 import { sealText, openText } from '../../platform/secrets.ts';
 
 export { hosted, stripeKey } from './config.ts';
-export { llmCost } from './cost.ts';
+export { llmCost, outputTokens } from './cost.ts';
 export { verifySignature, stripeClient, type Stripe } from './stripe.ts';
 export { Entitlements, type EntitlementDeps } from './entitlements.ts';
 export { Subscriptions } from './subscriptions.ts';

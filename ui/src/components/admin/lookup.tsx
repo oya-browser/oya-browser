@@ -19,7 +19,7 @@ import type { Found, Overview } from './types';
 /** Where a Stripe customer opens in the Stripe dashboard. */
 const stripeCustomer = (id: string) => `https://dashboard.stripe.com/customers/${encodeURIComponent(id)}`;
 
-/** Find a customer by email, from anywhere on the page; `onSearch` runs as a search starts. */
+/** Find a customer by email or account ID, from anywhere on the page; `onSearch` runs as a search starts. */
 export function SearchBox({
   l,
   onSearch,
@@ -38,8 +38,8 @@ export function SearchBox({
         value={l.email}
         onChange={(e) => l.setEmail(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && go()}
-        placeholder="email@example.com"
-        aria-label="Customer email"
+        placeholder="Email or account ID"
+        aria-label="Customer email or account ID"
         className="h-full min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-dim"
       />
       <button onClick={go} className="text-xs font-medium text-text-muted hover:text-text">
@@ -157,7 +157,9 @@ export function CustomersTab({
         ) : (
           !l.error &&
           !l.pending && (
-            <p className="text-xs text-text-dim">Search by email in the bar above, or pick someone below.</p>
+            <p className="text-xs text-text-dim">
+              Search by email or account ID in the bar above, or pick someone below.
+            </p>
           )
         )}
       </Section>

@@ -62,3 +62,13 @@ it('explains a macOS privacy refusal of an Edge or Chrome database as Full Disk 
   assert.equal(created.length, 1);
   assert.equal(fs.existsSync(created[0]), false);
 });
+it('does not take a database macOS keeps private for a missing one, which would import nothing and ask nothing', (t) => {
+  asPlatform(t, 'darwin');
+  t.mock.method(fs, 'statSync', () => {
+    throw Object.assign(new Error('EPERM: operation not permitted, stat'), { code: 'EPERM' });
+  });
+  assert.throws(() => sqliteRows('/private/Chrome/Cookies', 'SELECT 1'), { message: FULL_DISK_ACCESS });
+});
+it('reads no rows from a database that is not there', () => {
+  assert.deepEqual(sqliteRows('/nowhere/Cookies', 'SELECT 1'), []);
+});

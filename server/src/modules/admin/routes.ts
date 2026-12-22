@@ -40,7 +40,7 @@ function auditAdmin(req, action: string, targetType: string, targetId: string) {
   audit({ action, actorKey: null, actorUser: req.user.id, targetType, targetId, req });
 }
 
-/** GET /admin/users?email=, one person's plan, usage and keys. Every lookup is audited, found or not. */
+/** GET /admin/users?email=, by email or account id: one person's plan, usage and keys. Every lookup is audited, found or not. */
 router.get('/admin/users', ...guard, async (req, res) => {
   const email = String(req.query.email || '');
   auditAdmin(req, 'admin.user.lookup', 'account', email.trim().toLowerCase());

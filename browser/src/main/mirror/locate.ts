@@ -266,6 +266,14 @@ export function installedSources(): ListedSource[] {
   return Object.hasOwn(SOURCES, process.platform) ? SOURCES[process.platform].list() : [];
 }
 
+/**
+ * The installed browsers whose logins can be read: on Windows only Firefox, since Chrome and Edge bind their cookies
+ * to themselves. The default pick comes from here too, or connecting with "import my logins" fails on every PC.
+ */
+export function loginSources(installed = installedSources(), platform: string = process.platform): ListedSource[] {
+  return installed.filter((source) => platform !== 'win32' || source.id === 'firefox');
+}
+
 /** The browser to mirror: the one named `id`, else the person's default (the first listed); null when there is none. */
 export function sourceBrowser(id?: string): Source | null {
   const chosen = id || installedSources()[0]?.id;

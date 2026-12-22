@@ -85,9 +85,13 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // First run opens on the connect screen; an Oya key is entered on the server form, which that screen no longer links to.
+  await page.locator('#btn-skip').waitFor();
   await page.evaluate(() => window.oyaShell.connection.setup.show('manual'));
   await page.locator('#cfg-key').fill('test');
   await page.locator('#btn-connect').click();
+  // Signing in ends on a page that says so, then an optional one.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Start using Oya' }).click();
   // Connected with no agent at work: the person is using the browser, so Human Mode shows.
   await page.locator('#control-action[aria-pressed="true"]').waitFor();
   const views = () =>
@@ -103,6 +107,7 @@ try {
   // Agent mode alone fences nothing: a connected desktop sits in it even when no agent runs.
   assert.notEqual(await page.locator('#url-bar').getAttribute('readonly'), '', 'idle agent mode leaves the page open');
   // The agent starts on the shown tab with a real command, which makes that tab its own.
+  await page.locator('#bookmarks-bar #history-open').focus();
   const loaded = await command('navigate', { url: fixtureUrl });
   assert.equal(loaded.ok, true, loaded.error);
   await page.waitForFunction(() => document.getElementById('start-page').hidden);
@@ -115,6 +120,7 @@ try {
     ),
   );
   assert(rejected, 'IPC enforces navigation ownership');
+  await agentBanner(page, views);
   await personBesideAgent(page, views);
   // Switching to Human Mode from a working agent asks first; the person answers "Human Mode".
   await app.evaluate(({ dialog }) => {
@@ -124,8 +130,12 @@ try {
       return { response: 1, checkboxChecked: false };
     };
   });
-  await page.locator('#control-action').click();
+  // From the banner this time: it asks the same question, and focus lands on the way back.
+  await page.locator('#agent-banner-take').click();
   await page.locator('#control-action[aria-pressed="true"]').waitFor();
+  await page.locator('#agent-banner').waitFor({ state: 'detached' });
+  await page.locator('#bookmarks-bar').waitFor();
+  await page.waitForFunction(() => document.activeElement.id === 'control-agent');
   assert.equal((await views()).length, 1, 'taking control removes the native shield');
   assert.equal(await page.locator('#control-agent').isEnabled(), true, 'AI Mode is on offer to hand back');
   await app.evaluate(async ({ app, BrowserWindow }) => {
@@ -202,7 +212,8 @@ try {
   await page.keyboard.press('Escape');
   assert.equal((await views()).length, 2);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await page.locator('.control-orbit').evaluate((el) => getComputedStyle(el).animationName), 'none');
+  for (const ring of await page.locator('.control-orbit').all())
+    assert.equal(await ring.evaluate((el) => getComputedStyle(el).animationName), 'none');
   for (const width of [1280, 800, 600]) {
     await app.evaluate(
       ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 600),
@@ -211,11 +222,16 @@ try {
     await page.waitForFunction((width) => innerWidth === width, width);
     const rect = await page.locator('#control-action').boundingBox();
     assert(rect.x >= 0 && rect.x + rect.width <= width, 'handoff remains visible at compact widths');
+    const take = await page.locator('#agent-banner-take').boundingBox();
+    assert(take.x >= 0 && take.x + take.width <= width, 'the banner button fits at compact widths');
+    const cut = await page.locator('.agent-banner-text').evaluate((el) => el.scrollWidth > el.clientWidth);
+    assert(!cut, `the banner text fits at ${width}`);
   }
   rejectNext = true;
   await page.locator('#control-action').click();
   // A refused takeover is explained in a native error dialog, with the server's reason.
   await expectDialog(app, 'Another operator has control');
+  await page.locator('#agent-banner').waitFor();
   assert.equal((await views()).length, 2, 'failed takeover stays watch-only');
   state = { mode: 'human', mine: false, expiresAt: Date.now() + 300000, revision: state.revision + 1 };
   socket.send(JSON.stringify({ type: 'control_mode', mode: state.mode, state }));
@@ -261,6 +277,38 @@ async function shownPage(application) {
 }
 
 /**
+ * An agent's tab says so in the bookmarks bar's row, moving nothing; it stays while the agent is quiet,
+ * and declining the takeover leaves it, with focus where it was. With the bookmarks bar off, the row is made once.
+ */
+async function agentBanner(page, views) {
+  const banner = page.locator('#agent-banner');
+  await banner.waitFor();
+  assert.equal(
+    await page.evaluate(() => document.activeElement.closest('#agent-banner') && document.activeElement.id),
+    'history-open',
+    'a button in use in the bookmarks bar keeps the keyboard when the banner takes the row',
+  );
+  assert.match(await banner.innerText(), /Oya agent is working in this tab\. To stop it, switch to Human Mode\./);
+  assert.equal(await page.locator('#bookmarks-bar').isVisible(), false, 'the bookmarks bar gives up its row');
+  assert.equal(await page.locator('#agent-banner #history-open').isVisible(), true, 'its buttons stay in the row');
+  const [box, sheet] = [await banner.boundingBox(), (await views())[0].bounds];
+  assert.equal(box.y + box.height, sheet.y, 'the banner ends where the page starts');
+  // Longer than the activity light's few seconds: quiet between steps is still the agent's tab.
+  await page.waitForFunction(() => document.documentElement.dataset.agentActive !== 'true');
+  assert.equal(await banner.isVisible(), true);
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  });
+  await page.locator('#agent-banner-take').click();
+  await page.locator('#agent-banner-take[aria-disabled="false"]').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'agent-banner-take');
+  await page.evaluate(() => window.oyaBrowser.setBookmarksBar(false));
+  assert.deepEqual((await views())[0].bounds, sheet, "turning the bookmarks bar off does not move the agent's page");
+  await page.evaluate(() => window.oyaBrowser.setBookmarksBar(true));
+  if (process.env.BANNER_SHOT) await page.screenshot({ path: process.env.BANNER_SHOT });
+}
+
+/**
  * While the agent drives its tab, the person opens another and uses it: no shield there,
  * keys reach it, the address bar works; the agent keeps acting on its own tab, still
  * painting beneath; the agent's tab stays fenced and cannot be closed by the person.
@@ -273,6 +321,7 @@ async function personBesideAgent(page, views) {
   // On their own tab the person sees Human Mode, and can still choose it to take over from the agent.
   await page.locator('#control-action[aria-pressed="true"]').waitFor();
   assert.equal(await page.locator('#control-action').isEnabled(), true, 'Human Mode still takes over');
+  assert.equal(await page.locator('#agent-banner').count(), 0, 'no banner on their own tab');
   const stack = await views();
   assert.deepEqual(
     stack.map((v) => v.url),

@@ -125,12 +125,18 @@ export type TokenPrice = {
   output: number;
 };
 
+/** When Gemini 3.8 Flash's launch price ends and its list price, twice that, starts. */
+const GEMINI_LIST_PRICE_FROM = Date.parse('2027-01-01T00:00:00Z');
+
 /** What the hosted models cost. */
 export const MODEL_PRICES: Record<string, TokenPrice> = {
   'gpt-4o-mini': { input: 0.15, output: 0.6 },
   'gpt-4.1-mini': { input: 0.4, output: 1.6 },
   'gpt-4.1': { input: 2, output: 8 },
   'gpt-4o': { input: 2.5, output: 10 },
+  get 'gemini-3.8-flash'() {
+    return Date.now() < GEMINI_LIST_PRICE_FROM ? { input: 0.75, output: 3.75 } : { input: 1.5, output: 7.5 };
+  },
 };
 
 /** A model not in the table: the hosted key refuses to run one, so this only prices a call already made. */

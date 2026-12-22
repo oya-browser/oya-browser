@@ -75,10 +75,26 @@ export async function license(id: string): Promise<LicenseRow | null> {
 /** Every account's profile. */
 export const profiles = () => getConnection().select('profiles', {});
 
-/** The profile with this email, or null. */
-export async function profileByEmail(email: string) {
-  const [row] = await getConnection().select('profiles', { email });
+/** The profile with this email or account id, or null. Analytics lists people by id only, so an id must lead to a person. */
+export async function profileBy(emailOrId: string) {
+  if (!emailOrId.includes('@')) return profileById(emailOrId).catch(notAnId);
+  const [row] = await getConnection().select('profiles', { email: emailOrId });
   return row || null;
+}
+
+/** Postgres's answer to a value that is not a valid uuid: no account can have such an id. */
+const INVALID_TEXT = '22P02';
+
+/** A storage error with its database code. */
+interface Coded {
+  /** The database's error code. */
+  code?: string;
+}
+
+/** A malformed id finds no account (404, not a 500); any other storage failure stands. */
+export function notAnId(e: Coded) {
+  if (e?.code === INVALID_TEXT) return null;
+  throw e;
 }
 
 /** Every usage row since an ISO time. ponytail: scans all keys' rows, a per-person monthly table if usage grows large. */

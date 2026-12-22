@@ -212,9 +212,9 @@ export const adminRevokeLicense = (token: string, id: string) =>
     headers: authHeaders(token),
   });
 
-/** One person by email: plan, usage this period and key prefixes. Admins only. */
+/** One person by email or account ID: plan, usage this period and key prefixes. Admins only. */
 export const adminLookup = (token: string, email: string) =>
-  account(`/admin/users?email=${encodeURIComponent(email)}`, 'No account with that email', {
+  account(`/admin/users?email=${encodeURIComponent(email)}`, 'No account with that email or ID', {
     headers: authHeaders(token),
   });
 

@@ -8,7 +8,7 @@
 import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { hosted } from './config.ts';
-import { MODEL_PRICES, PLANS, type Plan, TRIAL_AGENT_STEPS, TRIAL_WINDOW_HOURS } from './constants.ts';
+import { PLANS, type Plan, TRIAL_AGENT_STEPS, TRIAL_WINDOW_HOURS } from './constants.ts';
 import { includedFor, type CreditReader } from './adjustments.ts';
 import { priced } from './cost.ts';
 import { Reservations, SERVER } from './reservations.ts';
@@ -104,7 +104,7 @@ export class Entitlements {
 
   /** Oya's own model: one it prices, within the plan's allowance and, on Free, the day's minutes. */
   async admitHostedModel(standing: Standing, model: string) {
-    if (!priced(model)) throw unpricedModel(model);
+    if (!priced(model)) throw unpricedModel(model, this.deps.defaultModel());
     if (standing.plan === 'free' && model !== this.deps.defaultModel()) throw freeModelOnly(this.deps.defaultModel());
     await this.checkAllowance(standing, 'hosted_llm_microusd', 'llmMicroUsd', 'hosted model use');
     await this.checkFreeMinutes(standing);
@@ -247,9 +247,9 @@ export class Entitlements {
 }
 
 /** The 400 for a hosted model this server does not run on its own key. */
-const unpricedModel = (model: string) =>
+const unpricedModel = (model: string, offered: string) =>
   new HttpError(
     Status.BAD_REQUEST,
-    `The hosted model runs ${Object.keys(MODEL_PRICES).join(', ')}, not "${model}". Set your own model key to use another.`,
+    `Oya's own model is ${offered}, not "${model}". Set your own model key to use another.`,
     { code: 'model_not_hosted' },
   );

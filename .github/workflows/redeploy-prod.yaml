@@ -91,6 +91,10 @@ jobs:
         OYA_PROFILE_SECRET: ${{ secrets.OYA_PROFILE_SECRET }}
         # Signs the audit trail; one key per environment, kept in the Keychain too. Empty falls back to a key derived from OYA_PROFILE_SECRET.
         OYA_AUDIT_HMAC_KEY: ${{ secrets.OYA_AUDIT_HMAC_KEY }}
+        # Oya's own model, as deploy-prod.yaml sets it: rebuilding the secret without these takes it down.
+        OPENAI_API_KEY: ${{ secrets.HOSTED_MODEL_API_KEY }}
+        OPENAI_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai
+        CHAT_MODEL: gemini-3.8-flash
       run: |
         # Blank input keeps what prod runs now; the repository secret is the last resort.
         RUNNING=$(kubectl get secret app-secrets -n ${{ env.NAMESPACE }} \
@@ -101,6 +105,7 @@ jobs:
         : "${OYA_PROFILE_SECRET:?Missing OYA_PROFILE_SECRET deployment secret}"
         # Without it the server refuses to start: Supabase sign-in needs OYA_STORAGE=postgres and DATABASE_URL.
         : "${DATABASE_URL:?Missing DATABASE_URL deployment secret (the Supabase project Postgres connection string)}"
+        : "${OPENAI_API_KEY:?Missing HOSTED_MODEL_API_KEY deployment secret}"
         : "${SNAPSHOT:?No snapshot given, none deployed, and the DAYTONA_SNAPSHOT secret is empty}"
         echo "Deploying with DAYTONA_SNAPSHOT=${SNAPSHOT}"
         kubectl create secret generic app-secrets \
@@ -119,6 +124,9 @@ jobs:
           --from-literal=TURNSTILE_SECRET_KEY="${TURNSTILE_SECRET_KEY}" \
           --from-literal=OYA_PROFILE_SECRET="${OYA_PROFILE_SECRET}" \
           --from-literal=OYA_AUDIT_HMAC_KEY="${OYA_AUDIT_HMAC_KEY}" \
+          --from-literal=OPENAI_API_KEY="${OPENAI_API_KEY}" \
+          --from-literal=OPENAI_BASE_URL="${OPENAI_BASE_URL}" \
+          --from-literal=CHAT_MODEL="${CHAT_MODEL}" \
           --from-literal=DAYTONA_API_KEY="${DAYTONA_API_KEY}" \
           --from-literal=DAYTONA_SNAPSHOT="${SNAPSHOT}" \
           --from-literal=DAYTONA_API_URL="${DAYTONA_API_URL}" \

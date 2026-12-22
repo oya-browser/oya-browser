@@ -1,0 +1,55 @@
+/**
+ * The agent banner (agent-banner.tsx): one row in the bookmarks bar's place and
+ * at its height (BOOKMARKS_BAR_HEIGHT), so showing it never moves the page.
+ */
+.agent-banner {
+  position: absolute;
+  top: 88px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px 0 14px;
+  border-bottom: 0.5px solid var(--hairline);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+body.mode-browsing .agent-banner {
+  display: flex;
+}
+.agent-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-banner .control-orbit {
+  display: block;
+  flex-shrink: 0;
+  opacity: 1;
+}
+/* Turns only while the agent is acting; still between steps. */
+:root[data-agent-active='true'] .agent-banner .control-orbit {
+  animation: control-orbit 2.4s linear infinite;
+}
+.agent-banner .button-compact {
+  flex-shrink: 0;
+  min-height: 24px;
+}
+/* Narrower, the second sentence goes first: the button says it too, and the status reads it out. */
+@media (max-width: 959px) {
+  .agent-banner-stop {
+    display: none;
+  }
+}
+/* Then the buttons it kept from the bookmarks bar; their shortcuts still work. */
+@media (max-width: 720px) {
+  .agent-banner .library-buttons {
+    display: none;
+  }
+}

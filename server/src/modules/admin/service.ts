@@ -1,5 +1,5 @@
 /**
- * What the admin page asks for: the overview, one person looked up by email,
+ * What the admin page asks for: the overview, one person looked up by email or id,
  * and the self-hosted licenses (issue, list, revoke). Admins only; the routes
  * check that before anything here runs.
  */
@@ -134,9 +134,9 @@ async function customerResult(profile, subscription, standing, now: number) {
   return { profile, standing, subscription, ...details };
 }
 
-/** One person by email: allowance-period usage and key prefixes, never whole keys. */
-export async function lookup(email: string, now = Date.now()) {
-  const profile = await repo.profileByEmail(email.trim().toLowerCase());
+/** One person by email or account id: allowance-period usage and key prefixes, never whole keys. */
+export async function lookup(emailOrId: string, now = Date.now()) {
+  const profile = await repo.profileBy(emailOrId.trim().toLowerCase());
   if (!profile) throw notFound('Account');
   const id = String(profile.id),
     subscription = await billing.find(id);

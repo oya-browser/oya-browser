@@ -4,7 +4,7 @@
  * too, with soft edges where more wait), All bookmarks at its end, and a way to hide it. Before any
  * bookmark, it says how to make one.
  */
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useViewModel } from '../../../hooks/index.ts';
 import { Icon, IconButton } from '../../../ui/index.ts';
 import type { BookmarksBarViewModel } from '../view-models/bookmarks-bar-view-model.ts';
@@ -16,6 +16,21 @@ import './bookmarks-bar.css';
 export interface BookmarksBarProps {
   /** The bar's ViewModel. */
   vm: BookmarksBarViewModel;
+  /** Something else is in its row (the agent banner), so it and its buttons are out of reach. */
+  covered?: boolean;
+  /** Takes the id of the row's button that had focus when the row changed hands. */
+  left: RefObject<string>;
+}
+
+/** Notes in `left` which of the row's buttons had focus as this goes, so whatever takes the row can give it back. */
+function useLeaving(left: RefObject<string>): void {
+  useLayoutEffect(
+    () => () => {
+      const at = document.activeElement;
+      if (at?.closest('#bookmarks-bar, #agent-banner')) left.current = at.id || 'none';
+    },
+    [left],
+  );
 }
 
 /** Which edges of `list` have more bookmarks past them: 'start', 'end', 'both' or ''. */
@@ -54,7 +69,7 @@ function useSideScroll(ref: RefObject<HTMLUListElement | null>, count: number): 
 }
 
 /** The bar's bookmarks, or how to add one. */
-function Bookmarks({ vm }: BookmarksBarProps) {
+function Bookmarks({ vm }: Pick<BookmarksBarProps, 'vm'>) {
   const { bookmarks } = useViewModel(vm);
   const list = useRef<HTMLUListElement>(null);
   useSideScroll(list, bookmarks.length);
@@ -73,11 +88,17 @@ function Bookmarks({ vm }: BookmarksBarProps) {
   );
 }
 
-/** The bookmarks bar. */
-export function BookmarksBar({ vm }: BookmarksBarProps) {
-  const { shown } = useViewModel(vm);
+/** The bar's collection buttons for whatever took its row; none when the bar is off, since the toolbar has them then. */
+export function BarLibrary({ vm, left }: Omit<BookmarksBarProps, 'covered'>) {
+  useLeaving(left);
+  return useViewModel(vm).shown ? <LibraryButtons vm={vm} /> : null;
+}
+
+/** What the bar holds while the row is its own. */
+function BarContents({ vm, left }: Omit<BookmarksBarProps, 'covered'>) {
+  useLeaving(left);
   return (
-    <div className="bookmarks-bar" id="bookmarks-bar" hidden={!shown} role="toolbar" aria-label={TEXT.bookmarks}>
+    <>
       <Bookmarks vm={vm} />
       <LibraryButtons vm={vm} />
       <IconButton
@@ -87,6 +108,22 @@ export function BookmarksBar({ vm }: BookmarksBarProps) {
         icon="close"
         onClick={() => vm.hide()}
       />
+    </>
+  );
+}
+
+/** The bookmarks bar. */
+export function BookmarksBar({ vm, covered = false, left }: BookmarksBarProps) {
+  const { shown } = useViewModel(vm);
+  return (
+    <div
+      className="bookmarks-bar"
+      id="bookmarks-bar"
+      hidden={!shown || covered}
+      role="toolbar"
+      aria-label={TEXT.bookmarks}
+    >
+      {covered ? null : <BarContents vm={vm} left={left} />}
     </div>
   );
 }

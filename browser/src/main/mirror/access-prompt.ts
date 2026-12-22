@@ -5,6 +5,7 @@
  */
 import type { MessageBoxOptions } from 'electron';
 import type { AppServices } from '../app/services.ts';
+import { listForAccess } from './safari.ts';
 import { OPEN_ACCESS_SETTINGS, NOT_NOW, FULL_DISK_ACCESS_PANE } from './constants.ts';
 import { accountOf } from '../app/saved-accounts.ts';
 
@@ -18,17 +19,20 @@ const QUESTION: MessageBoxOptions = {
   type: 'warning',
   message: 'Allow Oya Browser to read your other browser',
   detail:
-    "macOS keeps other browsers' data private, so the import could not read your logins. Click Open Settings, then turn on Oya Browser under Full Disk Access. If macOS asks, choose Quit & Reopen. Oya finishes the import as soon as it can read the files.",
+    "macOS keeps other browsers' data private, so the import could not read your logins. Click Open Settings, then turn on Oya Browser under Full Disk Access. If it is not in the list, click + and choose it from Applications. If macOS asks, choose Quit & Reopen. Oya finishes the import as soon as it can read the files.",
   buttons: ['Open Settings', 'Not now'],
   ...{ defaultId: OPEN_ACCESS_SETTINGS, cancelId: NOT_NOW, noLink: true },
 };
 
-/** Whether the person chose to open the Full Disk Access setting. */
+/** Asks to allow access and, on Open Settings, opens the setting with Oya in its list; whether it was opened. */
 export async function askForAccess(deps: Deps): Promise<boolean> {
   const { dialog } = deps.electron;
   const win = deps.shell.window;
   const { response } = await (win ? dialog.showMessageBox(win, QUESTION) : dialog.showMessageBox(QUESTION));
-  return response === OPEN_ACCESS_SETTINGS;
+  if (response !== OPEN_ACCESS_SETTINGS) return false;
+  listForAccess();
+  void deps.electron.shell.openExternal(FULL_DISK_ACCESS_PANE);
+  return true;
 }
 
 /**
@@ -54,7 +58,6 @@ export class WaitingImport {
     if (!(await askForAccess(this.deps))) return;
     this.deps.config.merge({ pendingImport: sourceId || '', pendingImportAccount: accountOf(this.deps.config.values) });
     this.deps.config.save();
-    void this.deps.electron.shell.openExternal(FULL_DISK_ACCESS_PANE);
     this.resumeOnReturn();
   }
 

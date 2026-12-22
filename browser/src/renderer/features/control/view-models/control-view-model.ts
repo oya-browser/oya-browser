@@ -202,6 +202,26 @@ export function takeable(state: ControlState): boolean {
   return !action.hidden && !action.disabled;
 }
 
+/** The banner over an agent's tab. */
+export interface AgentBannerLook {
+  /** An agent holds the shown tab, working or between two steps. */
+  shown: boolean;
+  /** Taking over is possible here. */
+  canTake: boolean;
+  /** A takeover is being confirmed or under way. */
+  busy: boolean;
+}
+
+/** The banner for this state. Holding the tab decides it, not activity, which stops between steps and would make it flicker. */
+export function agentBanner(state: ControlState): AgentBannerLook {
+  const { action } = controlLook(state);
+  const c = state.control;
+  // The main process makes the banner's row by the same rule (PanelLayout.chromeTop).
+  const holds = c?.mode === 'agent' && (!!c.connected || (c.localClients ?? 0) > 0);
+  const shown = holds && c.pageInteractive === false;
+  return { shown, canTake: !action.hidden, busy: action.disabled };
+}
+
 /** Whether each page action is marked blocked: all of them while watch-only, except a record button that can take control. */
 export function blockedActions(state: ControlState): Blocked {
   const interactive = !!state.control?.interactive;

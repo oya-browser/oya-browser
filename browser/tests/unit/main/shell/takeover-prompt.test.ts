@@ -8,6 +8,7 @@ function fixture(
   answer: () => Promise<{ /** Native dialog button index. */ response: number }> = async () => ({ response: 0 }),
 ) {
   const changes: string[] = [];
+  const details: Array<string | undefined> = [];
   let prompts = 0;
   const state = { mode: 'agent', interactive: false, busy: false };
   const deps = {
@@ -20,20 +21,26 @@ function fixture(
     shell: { window: { isDestroyed: () => false } },
     electron: {
       dialog: {
-        showMessageBox: async () => {
+        showMessageBox: async (_window: unknown, options: { /** What the dialog explains. */ detail?: string }) => {
           prompts++;
+          details.push(options.detail);
           return answer();
         },
       },
     },
   };
-  return { prompt: new TakeoverPrompt(deps as any), changes, state, count: () => prompts };
+  return { prompt: new TakeoverPrompt(deps as any), changes, state, details, count: () => prompts };
 }
 it('declining leaves automation in control', async () => {
   const f = fixture();
   await f.prompt.request();
   assert.deepEqual(f.changes, []);
   assert.equal(f.count(), 1);
+});
+it('says that taking over stops the agent in every tab', async () => {
+  const f = fixture();
+  await f.prompt.request();
+  assert.match(f.details[0] ?? '', /every tab/);
 });
 it('accepting acquires control once', async () => {
   const f = fixture(async () => ({ response: 1 }));

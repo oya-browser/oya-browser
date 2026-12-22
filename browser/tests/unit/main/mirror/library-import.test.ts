@@ -149,3 +149,11 @@ it('finishes with the notice, not an error, when nothing was imported and nothin
   const result = importer.import('edge', 'Default');
   assert.deepEqual([result.bookmarks, result.warnings], [0, ['Bookmarks were not imported.']]);
 });
+it('still offers a browser macOS keeps private, so choosing it can ask for access', (t) => {
+  asPlatform(t, 'darwin');
+  const { importer, seams } = fixture(t);
+  seams.realpath = (() => {
+    throw Object.assign(new Error('EPERM: operation not permitted, lstat'), { code: 'EPERM' });
+  }) as any;
+  assert.equal(importer.sources()[0].profiles.length, 2);
+});

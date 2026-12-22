@@ -34,6 +34,18 @@ export interface SafariSource {
 
 /** Safari's data directory. */
 const safariDir = (): string => path.join(os.homedir(), 'Library', 'Safari');
+/**
+ * Tries a folder only Full Disk Access opens, and keeps nothing of it: macOS lists an app in that setting only after
+ * the app was refused there, so without this Oya Browser is missing from the list the person is sent to.
+ */
+export function listForAccess(): void {
+  try {
+    fs.readdirSync(safariDir());
+  } catch {
+    // The refusal is what puts Oya in the list.
+  }
+}
+
 /** Where Safari keeps its cookies, under the home directory. */
 const SAFARI_COOKIES = [
   'Library',

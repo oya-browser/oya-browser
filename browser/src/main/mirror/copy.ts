@@ -8,9 +8,19 @@ import { FULL_DISK_ACCESS } from './constants.ts';
 /** A LevelDB/lock file, skipped so a copy never carries the source's lock. */
 export const isLock = (src: string): boolean => /(^|[\\/])(LOCK|lockfile)$/i.test(src);
 
+/** Whether `file` is there. One macOS keeps private throws: `existsSync` calls it missing, and an import then finds nothing. */
+export function present(file: string): boolean {
+  try {
+    return !!fs.statSync(file);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return false;
+    throw error;
+  }
+}
+
 /** Copies one file or directory tree when it exists, leaving lock files behind. */
 export function copyIfPresent(from: string, to: string): void {
-  if (fs.existsSync(from)) fs.cpSync(from, to, { recursive: true, filter: (s) => !isLock(s) });
+  if (present(from)) fs.cpSync(from, to, { recursive: true, filter: (s) => !isLock(s) });
 }
 
 /** Source-file permission codes, or the annotated refusal from a private database copy, need macOS guidance. */

@@ -8,7 +8,7 @@ import { HttpError, invalid, notFound } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { forceTransfer } from '../control/membership.ts';
 import { reasonOf } from './billing.ts';
-import { profileById } from './repository.ts';
+import { notAnId, profileById } from './repository.ts';
 
 /** Drops every replica's cached owner of a project, from the composition root. */
 export type OwnerChanged = (projectId: string) => Promise<void>;
@@ -40,21 +40,6 @@ export interface Moved {
   to: string;
   /** Why the admin moved it. */
   reason: string;
-}
-
-/** Postgres's answer to a value that is not a valid uuid: no account can have such an id. */
-const INVALID_TEXT = '22P02';
-
-/** A storage error with its database code. */
-interface Coded {
-  /** The database's error code. */
-  code?: string;
-}
-
-/** A malformed id finds no account (404, not a 500); any other storage failure stands. */
-function notAnId(e: Coded) {
-  if (e?.code === INVALID_TEXT) return null;
-  throw e;
 }
 
 /** The recipient by id, with their email, or 404 when no account has it. */

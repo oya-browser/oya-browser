@@ -509,6 +509,7 @@ function mainCtx(real = {}) {
     layout: {
       open: false,
       layoutActiveTab() {},
+      syncAgentRow() {},
       windowLeftFullScreen() {},
       reveal() {},
       closeAll() {},

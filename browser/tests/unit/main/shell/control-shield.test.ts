@@ -109,7 +109,7 @@ describe('ControlShield', () => {
   beforeEach(() => {
     ctx = mainCtx({ shield: ControlShield });
     page = new FakeBrowserView();
-    page.setBounds({ x: 0, y: 88, width: 900, height: 700 });
+    page.setBounds({ x: 0, y: 118, width: 900, height: 670 });
     ctx.tabs = { getActiveView: () => page, getShownView: () => page };
     ctx.shell.window.setBrowserView(page);
   });
@@ -177,6 +177,21 @@ describe('ControlShield', () => {
     assert.equal(ctx.shell.window.views.at(-1), ctx.shield.view, "the shield is back over the agent's tab");
   });
 
+  it("keeps a hidden agent's page the size it has when shown, with the bookmarks bar off", () => {
+    const agentPage = new FakeBrowserView();
+    const tabs = [
+      { id: 1, view: agentPage },
+      { id: 2, view: page },
+    ];
+    ctx.config.values.ui = { bookmarksBar: false };
+    page.setBounds({ x: 0, y: 88, width: 900, height: 700 });
+    ctx.tabs = { list: tabs, shownTabId: 2, find: () => tabs[0], getActiveView: () => page, getShownView: () => page };
+    ctx.control.state = { mode: 'agent', mine: false, interactive: false, connected: true, localClients: 0 };
+    ctx.agentTab.claim(1);
+    ctx.shield.sync();
+    assert.deepEqual(agentPage.bounds, { x: 0, y: 118, width: 900, height: 670 });
+  });
+
   describe('with two agents at work', () => {
     let second: any, shown: number;
     beforeEach(() => {
@@ -223,7 +238,7 @@ describe('ControlShield', () => {
     });
 
     it("sizes an agent's page that never showed while the start page is shown, without leaving it over the start page", () => {
-      ctx.layout.page = { x: 0, y: 88, width: 900, height: 700 };
+      ctx.layout.page = { x: 0, y: 118, width: 900, height: 670 };
       ctx.tabs.getShownView = () => null;
       ctx.shell.window.removeBrowserView(page);
       ctx.shield.sync();
@@ -232,7 +247,7 @@ describe('ControlShield', () => {
     });
 
     it("never puts an agent's page over an open overlay", () => {
-      ctx.layout.page = { x: 0, y: 88, width: 900, height: 700 };
+      ctx.layout.page = { x: 0, y: 118, width: 900, height: 670 };
       ctx.overlays.names.add('shell');
       ctx.shield.sync();
       assert.deepEqual(second.bounds, ctx.layout.page);

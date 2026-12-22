@@ -6,6 +6,24 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- While an agent works in the tab you are looking at, a banner says so, with a button to switch to Human Mode.
+
+- Admins can look an account up by its ID.
+
+### Fixed
+
+- Oya's own model answers again for people who have not added a model key. It now runs on Gemini 3.8 Flash.
+
+- Use of Oya's own model is counted with the thinking the model was charged for, not only the text it wrote.
+
+- A model picked for another provider no longer stops a project that runs on Oya's own model.
+
+- On a Mac, importing from Chrome, Edge, Brave or Arc asks for Full Disk Access when macOS blocks it, instead of finding nothing. Oya Browser is put in that list, and the message says how to add it by hand.
+
+- On Windows, connecting with "import my logins" no longer fails on Edge or Chrome, whose logins cannot be read. It imports from Firefox when that is installed.
+
 ## [1.0.403](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.403) · 2026-12-22
 
 ### Added

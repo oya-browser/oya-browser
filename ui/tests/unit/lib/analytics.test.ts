@@ -7,7 +7,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /** A PostHog stand-in that records what it is told. */
-const posthog = { init: vi.fn(), capture: vi.fn(), identify: vi.fn(), reset: vi.fn() };
+const posthog = {
+  init: vi.fn(),
+  capture: vi.fn(),
+  identify: vi.fn(),
+  reset: vi.fn(),
+  get_property: vi.fn((): string => 'identified'),
+};
 vi.mock('posthog-js', () => ({ default: posthog }));
 
 describe('analytics', () => {
@@ -65,5 +71,13 @@ describe('analytics', () => {
     expect(posthog.capture.mock.calls).toEqual([['$pageview'], ['sign_up_success', { plan: 'free' }]]);
     expect(posthog.identify).toHaveBeenCalledWith('u-1', { email: 'ana@example.com' });
     expect(posthog.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the id of a visitor who never signed in, so page loads are not counted as new visitors', async () => {
+    const analytics = await import('@/lib/analytics');
+    await analytics.init({ key: 'phc_test', host: 'https://ph.example.test' });
+    posthog.get_property.mockReturnValueOnce('anonymous');
+    analytics.reset();
+    expect(posthog.reset).not.toHaveBeenCalled();
   });
 });

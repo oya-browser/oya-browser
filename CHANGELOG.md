@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.403](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.403) · 2026-12-22
+
 ### Added
 
 - Starter ($900 a month, 50 browsers at once) and Growth ($3,500 a month, 250 browsers at once). Both cover Oya Cloud and include a self-hosted license: each payment puts a new key on the billing page. Growth's enterprise edition, SLA and BAA are set up on a call with the founders. Extra browser hours are $0.25. Needs migration `037_starter_growth_plans.sql`, which the deploy workflows apply.

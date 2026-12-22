@@ -315,7 +315,7 @@ const drainStores = () =>
   Promise.allSettled([
     drainAudit(),
     drainLogins(),
-    Promise.all([usage.drain(), drainDownloads(), stopReporting()]),
+    Promise.all([usage.drain(), drainDownloads()]),
     personas.drain(),
     keyConfig.drain(),
     analytics.drain(),
@@ -334,9 +334,8 @@ const closeStorage = async () => {
 /** Keep browser sockets and control storage available while assistant turns finish. */
 async function drainWorkers() {
   stopCheckins();
-  stopCloudRoutines();
   // Together, so both fit the pod's grace period: an assistant's reply waits on its own browser agent's chat.
-  await Promise.all([stopPool(), stopAssistants(), drainChats()]);
+  await Promise.all([stopPool(), stopAssistants(), drainChats(), stopCloudRoutines(), stopReporting()]);
   await Promise.all([stopWorkers(), stopOwnerChanges()]);
 }
 

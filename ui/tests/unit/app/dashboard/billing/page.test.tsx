@@ -4,9 +4,9 @@
  * to Stripe.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import BillingPage from '@/app/dashboard/billing/page';
-import { billingCheckout, billingInvoices, billingPortal, billingUpcoming, getBilling } from '@/lib/api';
+import { billingCheckout, billingInvoices, billingPortal, billingUpcoming, getBilling, getLicense } from '@/lib/api';
 
 const auth = { token: 'jwt' as string | null, user: { email: 'ana@example.com' } as object | null, loading: false };
 vi.mock('@/components/auth-provider', () => ({ useAuth: () => auth }));
@@ -18,7 +18,6 @@ vi.mock('@/lib/api', () => ({
   billingCheckout: vi.fn(),
   billingPortal: vi.fn(),
   getLicense: vi.fn(() => Promise.resolve({ enabled: false, license: null })),
-  licenseCheckout: vi.fn(),
   licensePortal: vi.fn(),
 }));
 
@@ -48,6 +47,7 @@ function loaded(billing: object = DEVELOPER, invoices: object[] = [], upcoming: 
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/dashboard/billing');
   vi.clearAllMocks();
   Object.assign(auth, { token: 'jwt', user: { email: 'ana@example.com' }, loading: false });
 });
@@ -97,7 +97,7 @@ describe('BillingPage', () => {
   });
 
   it('offers a Free person the plans, and says why Checkout could not open', async () => {
-    vi.mocked(billingCheckout).mockRejectedValue(new Error('The startup plan is not on sale yet.'));
+    vi.mocked(billingCheckout).mockRejectedValue(new Error('The growth plan is not on sale yet.'));
     loaded({
       ...DEVELOPER,
       plan: 'free',
@@ -105,9 +105,38 @@ describe('BillingPage', () => {
       until: null,
       included: { cloudSeconds: 3600, steps: 500, proxyBytes: 0, llmMicroUsd: 500000, overage: false },
     });
-    fireEvent.click(await screen.findByText('Startup — $2,500/mo'));
-    expect(await screen.findByText('The startup plan is not on sale yet.')).toBeTruthy();
+    fireEvent.click(await screen.findByText('Growth, $3,500/month'));
+    expect(await screen.findByText('The growth plan is not on sale yet.')).toBeTruthy();
     expect(screen.getByText(/^This month since /)).toBeTruthy();
+  });
+
+  it('sends a Growth subscriber to the call where their enterprise edition, SLA and BAA are set up', async () => {
+    loaded({ ...DEVELOPER, plan: 'growth' });
+    expect((await screen.findByText('Book it with the founders')).getAttribute('href')).toMatch(/calendly/);
+    cleanup();
+    loaded();
+    await screen.findByText('developer');
+    expect(screen.queryByText('Book it with the founders')).toBeNull();
+  });
+
+  it('just paid, sells nothing more until the plan has changed, then shows it without a refresh', async () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/dashboard/billing?license=paid');
+    const issuedAt = DEVELOPER.since;
+    const included = { plan: 'starter', browsers: 50, key: 'KEY', expiresAt: '2099-01-01T00:00:00Z', issuedAt };
+    vi.mocked(getLicense).mockResolvedValue({ enabled: true, license: null, included } as never);
+    loaded({ ...DEVELOPER, plan: 'free', status: null, canSubscribe: true, canManage: false });
+    await act(async () => {});
+    expect(screen.getByText(/Updating your plan/)).toBeTruthy();
+    expect(screen.queryByText('Starter, $900/month')).toBeNull();
+    vi.mocked(getBilling).mockRejectedValueOnce(new Error('busy'));
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.getByText(/Updating your plan/)).toBeTruthy();
+    vi.mocked(getBilling).mockResolvedValue({ ...DEVELOPER, plan: 'starter', canSubscribe: false });
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.getByText('Change card, see receipts or cancel')).toBeTruthy();
+    expect(screen.queryByText(/Updating your plan/)).toBeNull();
+    vi.useRealTimers();
   });
 
   it('says so when the payment failed', async () => {

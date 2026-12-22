@@ -38,7 +38,7 @@ const basePricesFor = (plan: PlanName) => [
 export const planOfPrice = (priceId: string | undefined): PlanName =>
   (priceId && PAID_PLANS.find((plan) => basePricesFor(plan).includes(priceId))) || 'free';
 
-/** The billing periods a self-hosted license is sold for. */
+/** The billing periods a license sold by the browser renews on; it is closed to new buyers. */
 export const LICENSE_INTERVALS = ['month', 'year'] as const;
 
 /** A license billing period. */

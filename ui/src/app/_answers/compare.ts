@@ -74,7 +74,7 @@ export const OYA: Vendor = {
     openSource: 'SDK and CLI under MIT; control plane source-available (Sustainable Use License)',
     providers:
       'Yes: Oya Cloud, Browserbase, Steel, Anchor, Browser Use or your own Chrome, with failover; HIPAA mode uses no outside browser vendors',
-    price: 'Free desktop app and 1 cloud browser hour; $500 a month for 100 hours',
+    price: 'Free desktop app and 1 cloud browser hour; $900 a month for 100 hours',
     kind: 'Self-serve: desktop app, Oya Cloud, or your own infrastructure',
     mfa: 'Sealed TOTP; staff take over for a text-message code and hand back',
     mcpSetup:
@@ -85,7 +85,7 @@ export const OYA: Vendor = {
     mcpCloud:
       'Oya Cloud and self-hosted community (free up to 5 browsers) or enterprise edition (Docker, ECS, GCP, Kubernetes)',
     mcpPrice:
-      'Free desktop app (500 agent steps/mo); Oya Cloud 1 free browser hour, then $500/mo for 100 hours; source-available community edition',
+      'Free desktop app (500 agent steps/mo); Oya Cloud 1 free browser hour, then $900/mo for 100 hours; source-available community edition',
     devKind:
       'Browser and control plane for signed-in agent workflows: desktop app, Oya Cloud, self-hosted, MCP and CDP',
   },

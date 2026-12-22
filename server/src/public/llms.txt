@@ -82,7 +82,7 @@ Cookies and personas are scoped to the API key; browsers sharing a persona share
 
 ## Pricing, compliance and benchmarks
 
-- [Pricing](https://oyabrowser.com/pricing): free desktop app, free self-hosting up to 5 cloud browsers, Developer ($500/mo), Startup ($2,500/mo), Enterprise with HIPAA BAA
+- [Pricing](https://oyabrowser.com/pricing): free desktop app, free self-hosting up to 5 cloud browsers, Starter ($900/mo), Growth ($3,500/mo, HIPAA BAA on request), Enterprise
 - [Trust center](https://enterprise.oyabrowser.com/trust): security, HIPAA controls, SOC 2 Type I, subprocessors
 - [BAA and HIPAA mode](https://oyabrowser.com/baa): signed BAAs on Oya Cloud and enterprise self-hosted
 - [Release notes](https://oyabrowser.com/release-notes): server, desktop, SDK and CLI

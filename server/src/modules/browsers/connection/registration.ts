@@ -20,6 +20,7 @@ import {
   DEFAULT_PROVIDER,
   MAX_ANNOUNCED_ACTIONS,
   SERVER_RUN,
+  UNREAD_PLAN_BROWSERS,
 } from './constants.ts';
 import { releaseBrowser } from './release.ts';
 import { container } from '../../../app/container.ts';
@@ -76,8 +77,7 @@ export async function adopt(reg: Registration, provider: string) {
     provider,
     persona: reg.persona.id,
     personaLimit: reg.persona.maxConcurrent,
-    // An unread plan holds no browser back: this may be a paying customer's, reconnecting.
-    maxConcurrent: await browserLimit(reg.apiKey, 0),
+    maxConcurrent: await browserLimit(reg.apiKey, UNREAD_PLAN_BROWSERS),
   });
 }
 

@@ -1,8 +1,12 @@
 /** Visible pricing completes the workflow story with capacity choices and an enterprise conversation. */
 import { TRUST_CENTER_URL } from '@/lib/site';
 import Link from 'next/link';
-import { PUBLIC_PLANS, PAID_USAGE_NOTE, type PublicPlan } from './pricing-content';
+import { BAA_NOTE, PUBLIC_PLANS, PAID_USAGE_NOTE, type PublicPlan } from './pricing-content';
 import styles from './pricing.module.css';
+
+/** What running Oya on your own servers costs. */
+const SELF_HOSTING_NOTE =
+  'Self-hosting is free up to 5 browsers at once. For more, you need Starter, Growth or Enterprise. The desktop app doesn’t count.';
 
 /** Heading tag used for each plan card: h3 under the home page's h2, h2 under /pricing's h1. */
 export type PlanHeading = 'h2' | 'h3';
@@ -49,10 +53,10 @@ export function PricingPlans({
         ))}
       </div>
       <p className={styles.note}>Monthly cloud plans include the allowances shown. {PAID_USAGE_NOTE}</p>
-      <p className={styles.note}>Self-hosting is free up to 5 cloud browsers at once, then $20 a browser a month.</p>
+      <p className={styles.note}>{SELF_HOSTING_NOTE}</p>
       <p className={styles.note}>
-        Use synthetic data while developing on desktop. For protected health information (PHI), use Oya Cloud or the
-        enterprise edition under a Business Associate Agreement (BAA).{' '}
+        Use synthetic data while developing on desktop. For protected health information (PHI), you need a signed
+        Business Associate Agreement (BAA). {BAA_NOTE}{' '}
         <a className="link" href={TRUST_CENTER_URL}>
           Review security and compliance
         </a>

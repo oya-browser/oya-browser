@@ -155,8 +155,8 @@ function planInTime(key: string) {
 
 /**
  * How many browsers this key's project may hold: the host's limit, raised to what its owner's plan
- * sells; 0 for no limit. A plan that cannot be read, or not in time, answers `unread`, so a passing
- * storage failure is never an error here.
+ * sells; 0 for no limit. A plan that cannot be read, or not in time, answers `unread` or the host's
+ * limit if that is higher, so a passing storage failure is never an error here.
  */
 export async function browserLimit(key: string, unread = QUOTAS.browsers) {
   if (!QUOTAS.browsers) return 0;
@@ -164,7 +164,7 @@ export async function browserLimit(key: string, unread = QUOTAS.browsers) {
     return Math.max(QUOTAS.browsers, await planInTime(key));
   } catch (e) {
     console.warn(`[limits] could not read a plan's browser limit: ${e.message}`);
-    return unread;
+    return Math.max(QUOTAS.browsers, unread);
   }
 }
 

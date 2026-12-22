@@ -1,6 +1,7 @@
 /** Exercises Keel's unauthenticated receiver, durable rows and refusal paths through HTTP. */
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import express from 'express';
 import { ownDataDir } from '../../support/data-dir.ts';
 
@@ -24,7 +25,9 @@ const PING = {
 async function post(body: unknown, path = '/api/telemetry/keel/ping', routes = router) {
   const app = express().use(express.json()).use('/api', routes, browserRouter);
   app.use((err, req, res, _next) => sendError(res, err, req));
-  const server = app.listen(0);
+  // On 127.0.0.1 itself: another program there could hold the same port as a wildcard listener, and answer instead.
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
   try {
     const port = (server.address() as any).port;
     const res = await fetch(`http://127.0.0.1:${port}${path}`, {

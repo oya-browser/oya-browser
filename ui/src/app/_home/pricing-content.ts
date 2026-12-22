@@ -27,39 +27,56 @@ export const PUBLIC_PLANS: PublicPlan[] = [
     price: '$0',
     period: 'to start',
     description: 'Try your first task on desktop.',
-    includes: ['Free desktop app', '500 agent steps a month', '1 cloud browser hour'],
+    includes: [
+      'Free desktop app',
+      '500 agent steps a month',
+      '1 cloud browser hour',
+      '1 cloud browser at once',
+      '5 self-hosted browsers at once',
+    ],
     action: 'Download free',
     href: '/#download',
   },
   {
-    name: 'Developer',
-    price: '$500',
+    name: 'Starter',
+    price: '$900',
     period: '/month',
-    description: 'Take your workflow to the cloud.',
-    includes: ['100 cloud browser hours', '1 GB of proxy', '5,000 agent steps', 'Additional browser hours: $0.10/hour'],
-    action: 'Choose Developer',
-    href: '/dashboard',
+    description: 'Run workflows in the cloud or on your own servers.',
+    includes: [
+      '50 cloud browsers at once',
+      'Self-hosted license: 50 browsers at once, community edition',
+      '100 cloud browser hours',
+      '1 GB of proxy',
+      '5,000 agent steps',
+      'Additional browser hours: $0.25/hour',
+      'No BAA or SLA',
+    ],
+    action: 'Choose Starter',
+    href: '/dashboard/billing',
   },
   {
-    name: 'Startup',
-    price: '$2,500',
+    name: 'Growth',
+    price: '$3,500',
     period: '/month',
-    description: 'Run more of your team’s portal work.',
+    description: 'For healthcare teams and larger workloads.',
     includes: [
+      '250 cloud browsers at once',
+      'Self-hosted license: 250 browsers at once',
       '500 cloud browser hours',
       '5 GB of proxy',
       '50,000 agent steps',
-      'Additional browser hours: $0.08/hour',
+      'Additional browser hours: $0.25/hour',
+      'Set up on a call with the founders: enterprise edition, SLA and BAA',
     ],
-    action: 'Choose Startup',
-    href: '/dashboard',
+    action: 'Choose Growth',
+    href: '/dashboard/billing',
   },
   {
     name: 'Enterprise',
     price: 'Custom',
     period: 'pricing',
-    description: 'Scope the capacity your team needs.',
-    includes: ['For larger teams', 'Self-hosting above 50 cloud browsers', 'PHI workloads under a signed BAA'],
+    description: 'For more than 250 browsers at once.',
+    includes: ['More than 250 browsers at once', 'BAA on request, signed before you use PHI', 'SLA, terms in contract'],
     action: 'Book a meeting',
     href: foundersCall,
   },
@@ -67,6 +84,10 @@ export const PUBLIC_PLANS: PublicPlan[] = [
 
 /** Shared usage charges apply only to paid plans after their included allowances. */
 export const PAID_USAGE_NOTE = 'Paid-plan usage beyond these allowances: $8/GB of proxy and $0.002/agent step.';
+
+/** Who a BAA covers, said the same way everywhere: paying is not the same as having one signed. */
+export const BAA_NOTE =
+  'On Oya Cloud, a BAA is available on the Growth and Enterprise plans. Request it and have it signed before you use PHI; paying for a plan doesn’t put one in place.';
 
 /** Pricing and compliance questions shown on /pricing, in buyer order, reused verbatim from the home FAQ. */
 const PRICING_FAQ_ORDER = [

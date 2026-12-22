@@ -27,7 +27,7 @@ async function requireProfile(id: string) {
 /** Sets or removes complimentary plan access without changing the paid subscription. */
 export async function setPlan(id: string, body: Record<string, unknown>, actor: string) {
   if (body.plan !== null && !billing.isPlan(body.plan))
-    throw invalid('plan', 'free, developer, startup or null', body.plan);
+    throw invalid('plan', `${Object.keys(billing.PLANS).join(', ')} or null`, body.plan);
   const reason = reasonOf(body.reason);
   await requireProfile(id);
   await billing.saveOverride(id, body.plan as string | null, actor, reason);

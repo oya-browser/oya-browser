@@ -157,7 +157,7 @@ export interface AuditRow {
 export const FAQ = [
   {
     q: 'Do you sign a BAA?',
-    a: 'Yes. We sign BAAs. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
+    a: 'Yes. On Oya Cloud, a BAA is available on the Growth and Enterprise plans. Request it and have it signed before you use PHI; paying for a plan doesn’t put one in place. Free, Starter and the community edition aren’t covered. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
   },
   {
     q: 'Can it touch PHI?',
@@ -165,7 +165,7 @@ export const FAQ = [
   },
   {
     q: 'Can we host it ourselves?',
-    a: 'Yes. The control plane is source-available and runs on Docker, ECS, GCP or Kubernetes, so HIPAA workloads stay in your own infrastructure. Every playbook also exports as Playwright code you keep.',
+    a: 'Yes. The control plane is source-available and runs on Docker, ECS, GCP or Kubernetes, so HIPAA workloads stay in your own infrastructure. Up to 5 browsers at once are free; Starter includes a license for 50 at once, and Growth for 250. Every playbook also exports as Playwright code you keep.',
   },
   {
     q: 'What happens when a portal changes?',
@@ -173,7 +173,7 @@ export const FAQ = [
   },
   {
     q: 'How much does it cost?',
-    a: 'The desktop app is free, and so are 500 agent steps a month. Oya Cloud: Free gives 1 cloud browser hour; Developer is $500 a month for 100 hours, 1 GB of proxy and 5,000 agent steps; Startup is $2,500 a month for 500 hours, 5 GB and 50,000 steps. Past that, $0.10 or $0.08 a browser hour, $8 a GB and $0.002 a step. Self-hosting is free up to 5 cloud browsers at once. Above that, buy a license at oyabrowser.com/dashboard/billing for $20 a browser a month, up to 50; for more, book a time with the founders.',
+    a: 'The desktop app is free, with 500 agent steps a month. Free also includes 1 cloud browser hour and 1 cloud browser at once. Starter is $900 a month for 50 browsers at once, 100 hours, 1 GB of proxy and 5,000 steps. Growth is $3,500 a month for 250 browsers at once, 500 hours, 5 GB and 50,000 steps. Past that, a browser hour is $0.25, proxy is $8 a GB and a step is $0.002. Both include a self-hosted license. Self-hosting is free up to 5 browsers at once; for more, you need Starter, Growth or Enterprise. For more than 250 browsers, book a time with the founders.',
   },
 ];
 

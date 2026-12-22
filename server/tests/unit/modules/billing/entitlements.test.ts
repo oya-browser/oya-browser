@@ -31,6 +31,7 @@ function fixture({
   hostedDeployment = true,
   unclaimed = false,
   trialSteps = 0,
+  licensed = 0,
 } = {}) {
   const billed: string[] = [];
   const license: number[] = [];
@@ -52,6 +53,7 @@ function fixture({
     modelOf: () => model.name,
     defaultModel: () => 'gpt-4o-mini',
     licenseAdmit: (count) => (license.push(count), { ok: count <= 5, message: 'needs a license' }),
+    licensed: () => licensed,
     hostedDeployment: () => hostedDeployment,
     upgradeUrl: () => 'https://console.test/dashboard/billing',
     now: () => clock.now,
@@ -92,6 +94,7 @@ describe('Entitlements', () => {
     const { e } = fixture({ used });
     e.deps.creditsFor = async () => ({ cloud_seconds: 3600, hosted_llm_microusd: 1_000_000 });
     await e.admitCloud('k-u');
+    await e.attribute('k-u'); // it connected, so Free's one place is not still held
     await e.admitAgent('k-u');
     used.cloud_seconds += 3600;
     await assert.rejects(e.admitCloud('k-u'), { code: 'plan_limit' });
@@ -136,26 +139,43 @@ describe('Entitlements', () => {
     await e.admitCloud('k-u');
   });
 
+  it('runs one cloud browser at once on Free, 50 on Starter and 250 on Growth, and keeps older plans at theirs', async () => {
+    const caps = { starter: 50, growth: 250, developer: 25, startup: 100 };
+    const free = fixture({ cloud: ['k-u'] });
+    await assert.rejects(free.e.admitCloud('k-u'), { message: /The free plan runs 1 cloud browser at once/ });
+    for (const [plan, cap] of Object.entries(caps)) {
+      const { e } = fixture({ rows: { u: paid(plan) }, cloud: Array(cap - 1).fill('k-u') });
+      await e.admitCloud('k-u');
+      await assert.rejects(e.admitCloud('k-u'), { code: 'plan_concurrency' });
+    }
+  });
+
   it('counts cloud browsers at once across all of a person’s keys', async () => {
-    const { e } = fixture({ cloud: ['k-u', 'k-u-2', 'k-other'] });
+    const { e } = fixture({ rows: { u: paid('developer') }, cloud: [...Array(23).fill('k-u'), 'k-u-2', 'k-other'] });
     await e.admitCloud('k-u');
     await assert.rejects(e.admitCloud('k-u'), { code: 'plan_concurrency' });
   });
 
   it('counts starts still on their way, so a burst of starts cannot pass the cap together', async () => {
-    const { e } = fixture();
-    await e.admitCloud('k-u', 2);
+    const { e } = fixture({ rows: { u: paid('developer') } });
+    await e.admitCloud('k-u', 24);
     await assert.rejects(e.admitCloud('k-u', 2), { code: 'plan_concurrency' });
+  });
+
+  it('gives the last place to one of two starts made at the same moment', async () => {
+    const { e } = fixture();
+    const both = await Promise.allSettled([e.admitCloud('k-u'), e.admitCloud('k-u')]);
+    assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
   });
 
   it('frees a held place when the browser connects, or after a while', async () => {
     const { e, clock } = fixture();
-    await e.admitCloud('k-u', 3);
+    await e.admitCloud('k-u');
     await e.attribute('k-u');
     await e.admitCloud('k-u');
     await assert.rejects(e.admitCloud('k-u'), { code: 'plan_concurrency' });
     clock.now += RESERVATION_MS + 1;
-    await e.admitCloud('k-u', 3);
+    await e.admitCloud('k-u');
   });
 
   it('refuses a person whose last payment failed', async () => {
@@ -346,9 +366,9 @@ describe('Entitlements', () => {
       await assert.rejects(e.admitCloud('k-u'), { code: 'license_required' });
     });
 
-    it('raises no browser limit, and reads no owner to say so', async () => {
-      const { e } = fixture({ hostedDeployment: false });
-      assert.equal(await e.planConcurrency(DOWN), 0);
+    it('raises a project’s browser limit to what the server’s license covers, reading no owner to say so', async () => {
+      assert.equal(await fixture({ hostedDeployment: false, licensed: 50 }).e.planConcurrency(DOWN), 50);
+      assert.equal(await fixture({ hostedDeployment: false }).e.planConcurrency(DOWN), 0);
     });
 
     it('has no plans to hold agents or proxies to', async () => {

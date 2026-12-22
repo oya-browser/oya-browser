@@ -31,6 +31,7 @@ function fixture() {
       },
     },
     byInvoice: async (id) => (id === 'in_L' ? { id: 'L1', stripe_subscription_id: 'sub_L' } : null),
+    revokeInvoice: async () => 1,
     revokeUnder: async (sub, at) => (revoked.push([sub, at]), 1),
     now: () => NOW,
   };
@@ -70,6 +71,17 @@ describe('revokeForEvent', () => {
       },
     );
     assert.equal(revoked.length, 0);
+  });
+
+  it('asks Stripe to retry a plan refund that arrives before its key is recorded', async (t) => {
+    process.env.STRIPE_PRICES_STARTER = 'base_starter';
+    t.after(() => delete process.env.STRIPE_PRICES_STARTER);
+    const { deps } = fixture();
+    const get = deps.stripe.get;
+    const lines = { data: [{ amount: 90000, price: { id: 'base_starter' } }] };
+    deps.stripe.get = async (path, query) => ({ ...(await get(path, query)), lines });
+    const refund = on('charge.refunded', { refunded: true, payment_intent: 'pi_plan' });
+    await assert.rejects(revokeForEvent(refund, deps as any), { status: 503 });
   });
 
   it('revokes them when the license payment is disputed', async () => {

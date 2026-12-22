@@ -36,6 +36,10 @@ export async function revokedUnder(subscriptionId: string) {
   return rows.some((row) => row.revoked_at);
 }
 
+/** Revokes the license issued for one Stripe invoice; answers how many. */
+export const revokeInvoice = (invoiceId: string, at: string) =>
+  getConnection().update(TABLE, { stripe_invoice_id: invoiceId, revoked_at: null }, { revoked_at: at });
+
 /** Revokes every live license bought under a Stripe subscription; answers how many. */
 export const revokeUnder = (subscriptionId: string, at: string) =>
   getConnection().update(TABLE, { stripe_subscription_id: subscriptionId, revoked_at: null }, { revoked_at: at });

@@ -28,7 +28,7 @@ steps when a page changes. People can watch any session and take control at any 
 This repository contains the community edition: the browser, the control plane, the web console,
 the CLI, and the SDKs: [TypeScript on npm](https://www.npmjs.com/package/@oya-ai/browser)
 (`npm install @oya-ai/browser`) and [Python on PyPI](https://pypi.org/project/oya-browser/)
-(`pip install oya-browser`). HIPAA compliance and a signed BAA come with Oya Cloud and the
+(`pip install oya-browser`). HIPAA compliance and BAAs come with Oya Cloud and the
 enterprise edition.
 
 - [Features](#features)
@@ -335,7 +335,7 @@ An enterprise edition, including a HIPAA-ready offering, is maintained separatel
 
 - Questions and discussion: [Discord](https://discord.gg/wqSeXJPygn)
 - Bug reports and feature requests: [GitHub Issues](https://github.com/oya-browser/oya-browser/issues)
-- Self-hosted license (more than 5 cloud browsers): [oyabrowser.com/dashboard/billing](https://oyabrowser.com/dashboard/billing#self-hosted)
+- Self-hosted license (more than 5 cloud browsers, included with Starter and Growth): [oyabrowser.com/dashboard/billing](https://oyabrowser.com/dashboard/billing#self-hosted)
 - Enterprise: [book a time with the founders](https://calendly.com/d/dvrm-r65-kkx/oya-founder-call)
 
 ## Contributing

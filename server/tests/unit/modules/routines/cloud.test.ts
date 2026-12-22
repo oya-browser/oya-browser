@@ -16,7 +16,7 @@ const { control } = await import('../../../../src/modules/control/service.ts');
 const { getConnection } = await import('../../../../src/platform/storage/index.ts');
 const { container } = await import('../../../../src/app/container.ts');
 const { ownerUnavailable } = await import('../../../../src/modules/auth/api-keys.ts');
-const { ROUTINE_ADMIT_ATTEMPTS, ROUTINE_ADMIT_RETRY_MS } =
+const { ROUTINE_ADMIT_ATTEMPTS, ROUTINE_ADMIT_RETRY_MS, ROUTINE_ROOM_POLL_MS } =
   await import('../../../../src/modules/routines/constants.ts');
 
 const KEY = 'cloud-routines-key';
@@ -228,6 +228,58 @@ describe('cloud routines', () => {
       });
       assert.equal(await admitWithTicks(), refusal);
       assert.equal(admitCloud.mock.callCount(), 1);
+    });
+  });
+
+  describe('waiting for room on the plan', () => {
+    const full = () => Object.assign(new Error('in use'), { status: 402, code: 'plan_concurrency' });
+    /** Lets everything already due happen. */
+    const settle = async () => {
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    };
+
+    it('takes turns while the plan’s browsers are all in use, as for two routines due together', async () => {
+      const made = await routines.create(KEY, CLOUD);
+      let calls = 0;
+      mock.method(cloud.steps, 'launch', async () => (++calls < 3 ? Promise.reject(full()) : 'b-cloud'));
+      mock.method(cloud.steps, 'connected', async () => {});
+      mock.method(cloud.steps, 'ask', async () => ({ reply: 'done' }));
+      mock.timers.enable({ apis: ['setTimeout'] });
+      await cloud.runNow(KEY, made.id);
+      for (let i = 0; i < 3; i++) {
+        await settle();
+        mock.timers.tick(ROUTINE_ROOM_POLL_MS);
+      }
+      await settle();
+      mock.timers.reset();
+      assert.equal(calls, 3);
+      assert.equal((await routines.list(KEY)).find((r) => r.id === made.id)?.runs[0].status, 'done');
+    });
+
+    it('ends a run as interrupted when the server stops while it is asking for room', async () => {
+      const made = await routines.create(KEY, CLOUD);
+      let answer: (e: Error) => void = () => {};
+      mock.method(cloud.steps, 'launch', () => new Promise((_, no) => (answer = no)));
+      await cloud.runNow(KEY, made.id);
+      await settle();
+      const stopped = cloud.stopCloudRoutines();
+      answer(full());
+      await stopped;
+      assert.equal((await routines.list(KEY)).find((r) => r.id === made.id)?.runs[0].status, 'interrupted');
+    });
+
+    it('ends a waiting run as interrupted when the server stops, so the routine can run again', async () => {
+      const made = await routines.create(KEY, CLOUD);
+      mock.method(cloud.steps, 'launch', async () => Promise.reject(full()));
+      mock.timers.enable({ apis: ['setTimeout'] });
+      await cloud.runNow(KEY, made.id);
+      await settle();
+      await cloud.stopCloudRoutines();
+      assert.equal((await routines.list(KEY)).find((r) => r.id === made.id)?.runs[0].status, 'interrupted');
+      await cloud.runNow(KEY, made.id);
+      await settle();
+      await cloud.stopCloudRoutines();
+      mock.timers.reset();
     });
   });
 

@@ -1,9 +1,20 @@
 # Admin plan access and usage grants
 
-Hosted checkout prices are configured by `STRIPE_PRICES_DEVELOPER` and
-`STRIPE_PRICES_STARTUP`: the current base price comes first, followed by the
+Hosted checkout prices are configured by `STRIPE_PRICES_STARTER` and
+`STRIPE_PRICES_GROWTH`: the current base price comes first, followed by the
 four metered prices. Preserve every previously sold base price in
-`STRIPE_LEGACY_BASE_PRICES_DEVELOPER` or `STRIPE_LEGACY_BASE_PRICES_STARTUP`.
+`STRIPE_LEGACY_BASE_PRICES_STARTER` or `STRIPE_LEGACY_BASE_PRICES_GROWTH`.
+
+Developer and Startup are no longer sold. Keep their `STRIPE_PRICES_*` and
+`STRIPE_LEGACY_BASE_PRICES_*` settings while anyone is subscribed to them:
+without them, a subscriber drops to Free at the next webhook. To move one to
+Starter or Growth, replace the base price on their existing subscription in
+Stripe and invoice immediately. Never open a second subscription.
+
+Each payment for Starter or Growth also issues a self-hosted license key, shown
+on the customer's billing page. A full refund or a dispute revokes the key that
+payment issued and leaves the plan running. Complimentary access issues no key.
+
 These extra IDs keep existing subscriptions on their paid plan when Stripe
 sends a webhook; they are never added to a new checkout.
 
@@ -18,7 +29,7 @@ In **Admin → Customers**, look up the customer's email. Their customer panel
 contains **Plan access** and **Extra allowance**. Both actions require a reason
 and the existing administrator authentication (including MFA when configured).
 
-- **Plan access** sets Free, Developer or Startup access until an administrator
+- **Plan access** sets Free, Starter, Growth, Developer or Startup access until an administrator
   chooses **Follow subscription**. This is an access override; it does not create,
   change or cancel a Stripe subscription or its charges. Complimentary access
   stops at the selected plan's included allowances. Hosted AI credit can be
@@ -32,7 +43,7 @@ and the existing administrator authentication (including MFA when configured).
   Grants persist with the issuing administrator. The audit log records both plan
   changes and grants. Retrying the same grant request id cannot issue it twice.
 
-Deploy `server/migrations/022_admin_billing.sql` through the normal migration
+Deploy `server/migrations/022_admin_billing.sql` and `037_starter_growth_plans.sql` through the normal migration
 runner before starting the updated server on Postgres/Supabase. Hosted dev and production workflows apply this additive migration before rollout.
 SQLite creates the new tables on startup. No live billing changes are made by the migration.
 

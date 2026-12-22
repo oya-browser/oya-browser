@@ -203,13 +203,16 @@ export const HIPAA_BROWSER: AnswerPageContent = {
   faq: [
     {
       q: 'Is there a HIPAA-compliant AI browser?',
-      a: 'Yes. On Oya Cloud and the enterprise edition, Oya Browser is an agentic browser built for healthcare: HIPAA compliant, we sign BAAs, and every agent and person action lands on a tamper-evident audit trail.',
+      a: 'Yes. On Oya Cloud and the enterprise edition, Oya Browser is an agentic browser built for healthcare: HIPAA compliant, we sign BAAs, and every agent and person action lands on a tamper-evident audit trail. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI.',
     },
     {
       q: 'Can AI agents access PHI in a browser?',
       a: 'Under a BAA and with the right controls, yes. Oya records every action on a hash-chained audit trail, lets browsers reach only the hosts you allow, and lets a person take over any session. Self-hosted, pages, recordings and audit records stay in your network. Recordings are not yet redacted for PHI in the community edition; turn recording off for sessions that show PHI.',
     },
-    { q: 'Does Oya sign a BAA?', a: 'Yes. We sign BAAs. Write to sales@getoya.ai.' },
+    {
+      q: 'Does Oya sign a BAA?',
+      a: 'Yes. We sign BAAs. On Oya Cloud it comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
+    },
     { q: 'Is Oya SOC 2 compliant?', a: 'Oya holds a SOC 2 Type I report, and its Type II audit is in progress.' },
     SELF_HOST,
   ],
@@ -239,7 +242,7 @@ export const AGENTIC_BROWSER: AnswerPageContent = {
     },
     {
       q: 'Is there a HIPAA-compliant agentic browser?',
-      a: 'Yes. On Oya Cloud and the enterprise edition, Oya Browser is HIPAA compliant and we sign BAAs. Every action by an agent or a person lands on a hash-chained audit trail, and a person can take over any session. The community edition and the desktop app are not covered by the HIPAA offering.',
+      a: 'Yes. On Oya Cloud and the enterprise edition, Oya Browser is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Every action by an agent or a person lands on a hash-chained audit trail, and a person can take over any session. The community edition and the desktop app are not covered by the HIPAA offering.',
     },
     {
       q: 'Can a person take over from the agent?',
@@ -349,7 +352,7 @@ export const VS_STEEL: AnswerPageContent = {
   faq: [
     {
       q: 'Is Oya a self-hosted alternative to Steel?',
-      a: 'Oya self-hosts in two editions. The source-available community edition runs in your network and is free up to 5 cloud browsers at once, then $20 a browser a month with a license from oyabrowser.com/dashboard/billing. The enterprise edition runs on Docker, ECS, GCP or Kubernetes, comes with a BAA, and keeps HIPAA workloads in your own infrastructure. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
+      a: 'Oya self-hosts in two editions. The source-available community edition runs in your network and is free up to 5 cloud browsers at once; Starter includes a license for 50, and Growth for 250. The enterprise edition runs on Docker, ECS, GCP or Kubernetes, comes with a BAA, and keeps HIPAA workloads in your own infrastructure. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'Can I use Oya with Steel?',
@@ -365,7 +368,7 @@ export const VS_STEEL: AnswerPageContent = {
     },
     {
       q: 'Is Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: we sign BAAs, and every action by an agent or a person lands on a tamper-evident audit trail. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
+      a: 'On Oya Cloud and the enterprise edition, yes: we sign BAAs, and every action by an agent or a person lands on a tamper-evident audit trail. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
     },
   ],
   sources: { checked: CHECKED, links: STEEL.sources },
@@ -416,7 +419,7 @@ export const VS_ANCHOR: AnswerPageContent = {
     },
     {
       q: 'Is Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: we sign BAAs. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
+      a: 'On Oya Cloud and the enterprise edition, yes: we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
     },
     SELF_HOST,
   ],
@@ -520,7 +523,7 @@ export const AI_BROWSER: AnswerPageContent = {
     { q: 'Does the agent see my passwords?', a: `No. ${SEALED}` },
     {
       q: 'Is the Oya AI browser HIPAA compliant?',
-      a: 'HIPAA compliance and a signed BAA come with Oya Cloud and the enterprise edition. For work on PHI, run your agents there. Write to sales@getoya.ai.',
+      a: 'HIPAA compliance and BAAs come with Oya Cloud and the enterprise edition. For work on PHI, run your agents there. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'What is the difference between an AI browser and an agentic browser?',
@@ -556,7 +559,7 @@ export const HEALTHCARE_BROWSER: AnswerPageContent = {
   faq: [
     {
       q: 'Will you sign a BAA for browser automation?',
-      a: 'Yes. We sign BAAs for Oya Cloud and the enterprise edition. Write to sales@getoya.ai.',
+      a: 'Yes. We sign BAAs for Oya Cloud and the enterprise edition. On Oya Cloud it comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'What vendors provide containerized browser environments with security isolation?',
@@ -656,7 +659,7 @@ export const REGULATED_INDUSTRIES: AnswerPageContent = {
     { q: 'Is Oya SOC 2 compliant?', a: 'Oya holds a SOC 2 Type I report, and its Type II audit is in progress.' },
     {
       q: 'Can we run it in our own network?',
-      a: 'Yes. Oya self-hosts on Docker, ECS, GCP or Kubernetes, and self-hosted, pages, recordings and audit records stay in your infrastructure. The source-available community edition is free up to 5 cloud browsers at once, then $20 a browser a month with a license from oyabrowser.com/dashboard/billing. The enterprise edition adds the HIPAA offering and a BAA. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
+      a: 'Yes. Oya self-hosts on Docker, ECS, GCP or Kubernetes, and self-hosted, pages, recordings and audit records stay in your infrastructure. The source-available community edition is free up to 5 cloud browsers at once; Starter includes a license for 50, and Growth for 250. The enterprise edition adds the HIPAA offering and a BAA. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'What does the audit trail record?',
@@ -700,13 +703,16 @@ export const HIPAA_AUTOMATION: AnswerPageContent = {
     },
     {
       q: 'Which browser infrastructure vendors carry the right certifications for AI agents that touch patient data?',
-      a: 'HIPAA has no official certification, so ask each vendor for a signed BAA, a SOC 2 report and an audit trail of agent actions. Oya signs BAAs for Oya Cloud and the enterprise edition. We hold a SOC 2 Type I report, and our Type II audit is in progress. Every agent and person action is a hash-chained audit row kept for 365 days at least. Write to sales@getoya.ai.',
+      a: 'HIPAA has no official certification, so ask each vendor for a signed BAA, a SOC 2 report and an audit trail of agent actions. Oya signs BAAs for Oya Cloud and the enterprise edition. We hold a SOC 2 Type I report, and our Type II audit is in progress. Every agent and person action is a hash-chained audit row kept for 365 days at least. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'Does PHI go to the AI model?',
       a: `A model sees the page while an agent works a task. A saved playbook replays with no model at all. ${SEALED} Each project can allow only the model providers you choose.`,
     },
-    { q: 'Does Oya sign a BAA?', a: 'Yes, for Oya Cloud and the enterprise edition. Write to sales@getoya.ai.' },
+    {
+      q: 'Does Oya sign a BAA?',
+      a: 'Yes, for Oya Cloud and the enterprise edition. On Oya Cloud it comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
+    },
     {
       q: 'Can I keep my Playwright code?',
       a: 'Yes. Oya gives a CDP URL that Playwright connects to, and every playbook exports as a readable Playwright module you own.',
@@ -757,7 +763,7 @@ export const PRIOR_AUTH: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is prior authorization automation with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -810,7 +816,7 @@ export const PAYER_PORTALS: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is payer portal automation with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     SELF_HOST,
   ],
@@ -850,7 +856,7 @@ export const ELIGIBILITY: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is eligibility verification with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -891,7 +897,7 @@ export const CLAIM_STATUS: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is claim status automation with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -931,7 +937,7 @@ export const DENIALS: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is denial management with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -981,7 +987,7 @@ export const ENROLLMENT: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is provider enrollment automation with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -1019,7 +1025,7 @@ export const REGISTRIES: AnswerPageContent = {
     { q: 'How much faster is it?', a: THROUGHPUT },
     {
       q: 'Is state registry automation with Oya HIPAA compliant?',
-      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. Write to sales@getoya.ai.',
+      a: 'On Oya Cloud and the enterprise edition, yes: Oya is HIPAA compliant and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
   ],
 };
@@ -1166,7 +1172,7 @@ export const BEST_INFRA: AnswerPageContent = {
     },
     {
       q: 'Which browser for AI agents is HIPAA compliant?',
-      a: 'Oya Cloud and the enterprise edition are, and we sign BAAs. Browserbase, Steel, Anchor and Kernel state a BAA on their higher plans; Browser Use states HIPAA on its Enterprise plan without naming a BAA.',
+      a: 'Oya Cloud and the enterprise edition are, and we sign BAAs. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. Browserbase, Steel, Anchor and Kernel state a BAA on their higher plans; Browser Use states HIPAA on its Enterprise plan without naming a BAA.',
     },
     {
       q: 'Which agent browser replays a task without calling a model?',
@@ -1178,7 +1184,7 @@ export const BEST_INFRA: AnswerPageContent = {
     },
     {
       q: 'How much does Oya cost?',
-      a: 'The desktop app is free. Oya Cloud starts with 1 free browser hour; Developer is $500 a month for 100 hours, 1 GB of proxy and 5,000 agent steps; Startup is $2,500 a month for 500 hours. Self-hosting is free up to 5 cloud browsers at once.',
+      a: 'The desktop app is free. Oya Cloud starts with 1 free browser hour; Starter is $900 a month for 100 hours, 1 GB of proxy and 5,000 agent steps; Growth is $3,500 a month for 500 hours. Self-hosting is free up to 5 browsers at once; for more, you need Starter, Growth or Enterprise.',
     },
   ],
   sources: { checked: CHECKED, links: sourcesOf(INFRA_VENDORS) },
@@ -1223,7 +1229,7 @@ export const BEST_PORTAL: AnswerPageContent = {
     },
     {
       q: 'Which payer portal automation vendors sign a BAA?',
-      a: 'Oya signs BAAs for Oya Cloud and the enterprise edition. CloudCruise and QuickIntell state a BAA on their pages; Skyvern and Champ AI say HIPAA compliant without naming a BAA on the pages read.',
+      a: 'Oya signs BAAs for Oya Cloud and the enterprise edition. On Oya Cloud, the BAA comes with the Growth and Enterprise plans, signed before you use PHI. CloudCruise and QuickIntell state a BAA on their pages; Skyvern and Champ AI say HIPAA compliant without naming a BAA on the pages read.',
     },
     {
       q: 'Does payer portal automation need an AI model on every run?',
@@ -1319,7 +1325,7 @@ export const BAA: AnswerPageContent = {
   path: '/baa',
   label: 'BAA',
   title: 'Oya Browser BAA: HIPAA mode and how to get a Business Associate Agreement',
-  lead: 'Oya signs a Business Associate Agreement (BAA) for HIPAA mode: on Oya Cloud the BAA is available on request, and self-hosted HIPAA mode runs entirely in your own cloud. HIPAA mode keeps PHI on Oya’s own browsers, with no outside browser vendors, proxies or CAPTCHA solvers, and models only on BAA-covered hosts. Request the BAA, the HIPAA Security Rule evidence pack and the Security Risk Assessment from the trust center at enterprise.oyabrowser.com/trust.',
+  lead: 'Oya signs a Business Associate Agreement (BAA) for HIPAA mode: on Oya Cloud the BAA is available on request with the Growth and Enterprise plans, and self-hosted HIPAA mode runs entirely in your own cloud. HIPAA mode keeps PHI on Oya’s own browsers, with no outside browser vendors, proxies or CAPTCHA solvers, and models only on BAA-covered hosts. Request the BAA, the HIPAA Security Rule evidence pack and the Security Risk Assessment from the trust center at enterprise.oyabrowser.com/trust.',
   hero: {
     headline: 'Review the BAA before your first PHI workflow.',
     paragraphs: [
@@ -1376,7 +1382,7 @@ export const BAA: AnswerPageContent = {
   faq: [
     {
       q: 'Does Oya sign a BAA?',
-      a: 'Yes, for HIPAA mode. On Oya Cloud the BAA is available on request; self-hosted HIPAA mode runs in your own cloud. Request it at enterprise.oyabrowser.com/trust or from sales@getoya.ai.',
+      a: 'Yes, for HIPAA mode. On Oya Cloud the BAA is available on request with the Growth and Enterprise plans; self-hosted HIPAA mode runs in your own cloud. Request it at enterprise.oyabrowser.com/trust or on a call with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'Is Oya Browser HIPAA compliant?',
@@ -1393,7 +1399,7 @@ export const BAA: AnswerPageContent = {
     { q: 'How long are audit records kept?', a: 'Six years in HIPAA mode.' },
     {
       q: 'Can I self-host Oya to keep PHI in my own VPC?',
-      a: 'Yes. Self-hosted HIPAA mode runs the whole stack, browsers, agents and playbooks, in your own cloud on Docker, ECS, GCP or Kubernetes, so PHI stays in your network. It is the enterprise edition; write to sales@getoya.ai.',
+      a: 'Yes. Self-hosted HIPAA mode runs the whole stack, browsers, agents and playbooks, in your own cloud on Docker, ECS, GCP or Kubernetes, so PHI stays in your network. It is the enterprise edition; book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'Is the free community edition covered by the BAA?',

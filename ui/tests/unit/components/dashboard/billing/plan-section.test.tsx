@@ -38,8 +38,8 @@ describe('PlanSection', () => {
   it('shows a Free person their use this month and the plans to upgrade to', async () => {
     vi.mocked(getBilling).mockResolvedValue(plan('free'));
     render(<PlanSection open />);
-    expect(await screen.findByText('Developer — $500/mo')).toBeTruthy();
-    expect(screen.getByText('Startup — $2,500/mo')).toBeTruthy();
+    expect(await screen.findByText('Starter, $900/month')).toBeTruthy();
+    expect(screen.getByText('Growth, $3,500/month')).toBeTruthy();
     expect(
       screen.getByText('Prices shown apply to new subscriptions. Existing subscriptions keep their current prices.'),
     ).toBeTruthy();
@@ -49,11 +49,11 @@ describe('PlanSection', () => {
 
   it('opens Checkout for the plan clicked', async () => {
     vi.mocked(getBilling).mockResolvedValue(plan('free'));
-    vi.mocked(billingCheckout).mockRejectedValue(new Error('The startup plan is not on sale yet.'));
+    vi.mocked(billingCheckout).mockRejectedValue(new Error('The growth plan is not on sale yet.'));
     render(<PlanSection open />);
-    fireEvent.click(await screen.findByText('Startup — $2,500/mo'));
-    expect(await screen.findByText('The startup plan is not on sale yet.')).toBeTruthy();
-    expect(billingCheckout).toHaveBeenCalledWith('jwt', 'startup');
+    fireEvent.click(await screen.findByText('Growth, $3,500/month'));
+    expect(await screen.findByText('The growth plan is not on sale yet.')).toBeTruthy();
+    expect(billingCheckout).toHaveBeenCalledWith('jwt', 'growth');
   });
 
   it('offers a paid person the billing page instead, and says when a payment failed', async () => {
@@ -83,7 +83,7 @@ it('shows support access with checkout rather than a nonexistent billing portal'
   vi.mocked(getBilling).mockResolvedValue(plan('developer', { status: 'admin', canManage: false }));
   render(<PlanSection open />);
   expect(await screen.findByText(/support access/)).toBeTruthy();
-  expect(screen.getByText('Developer — $500/mo')).toBeTruthy();
+  expect(screen.getByText('Starter, $900/month')).toBeTruthy();
   expect(screen.queryByText('Manage billing')).toBeNull();
 });
 
@@ -91,5 +91,12 @@ it('keeps Stripe management available when support overrides an existing subscri
   vi.mocked(getBilling).mockResolvedValue(plan('free', { status: 'admin', canManage: true }));
   render(<PlanSection open />);
   expect(await screen.findByText('Manage billing')).toBeTruthy();
-  expect(screen.queryByText('Developer — $500/mo')).toBeNull();
+  expect(screen.queryByText('Starter, $900/month')).toBeNull();
+});
+
+it('offers the plans again to someone whose subscription ended, beside their receipts', async () => {
+  vi.mocked(getBilling).mockResolvedValue(plan('free', { status: 'canceled', canManage: true, canSubscribe: true }));
+  render(<PlanSection open />);
+  expect(await screen.findByText('Starter, $900/month')).toBeTruthy();
+  expect(screen.getByText('Manage billing')).toBeTruthy();
 });

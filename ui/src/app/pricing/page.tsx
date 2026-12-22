@@ -15,9 +15,9 @@ import { SITE_NAME, SITE_ALTERNATE_TYPES } from '@/lib/site';
 import { breadcrumbNode, faqNode, jsonLd, jsonLdGraph } from '@/lib/structured-data';
 import styles from './pricing-page.module.css';
 
-/** Page description shared across search snippets and social cards (153 chars). */
+/** Page description shared across search snippets and social cards (157 chars). */
 const DESCRIPTION =
-  'Oya Browser pricing: free desktop app, free self-hosting up to 5 cloud browsers, Developer ($500/mo), Startup ($2,500/mo), and Enterprise with HIPAA BAA.';
+  'Oya Browser pricing: free desktop app, free self-hosting up to 5 browsers, Starter ($900/mo), Growth ($3,500/mo) with a HIPAA BAA on request, and Enterprise.';
 
 /** Metadata and canonical URL for /pricing. */
 export const metadata: Metadata = {

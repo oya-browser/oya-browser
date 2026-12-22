@@ -76,12 +76,12 @@ describe('siteStructuredData', () => {
     expect(FOUNDER_SAME_AS).toContain('https://www.wikidata.org/wiki/Q142450841');
   });
 
-  it('derives numeric offers for Free, Developer and Startup and skips Custom Enterprise', () => {
+  it('derives numeric offers for Free, Starter and Growth and skips Custom Enterprise', () => {
     const offers = softwareOffers(PUBLIC_PLANS) as { name: string; price: string; priceCurrency: string }[];
     expect(offers.map(({ name, price, priceCurrency }) => [name, price, priceCurrency])).toEqual([
       ['Free', '0', 'USD'],
-      ['Developer', '500', 'USD'],
-      ['Startup', '2500', 'USD'],
+      ['Starter', '900', 'USD'],
+      ['Growth', '3500', 'USD'],
     ]);
   });
 });

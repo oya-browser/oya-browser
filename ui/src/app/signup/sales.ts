@@ -46,7 +46,7 @@ export const ENTERPRISE_PITCH: PitchContent = {
     ],
     [
       'Scale past 5 concurrent browsers',
-      'Self-hosting is free up to 5 at once. Beyond that, we price for your volume.',
+      'Self-hosting is free up to 5 at once. Starter covers 50, Growth covers 250, and beyond that we price for your volume.',
     ],
     [
       'An audit trail you can hand to security',

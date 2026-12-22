@@ -156,14 +156,6 @@ export const billingPortal = (token: string) =>
 export const getLicense = (token: string) =>
   account('/billing/license', 'Could not load your license', { headers: authHeaders(token) });
 
-/** A Stripe Checkout page to buy a self-hosted license for `browsers` browsers, billed each `interval`. */
-export const licenseCheckout = (token: string, browsers: number, interval: string) =>
-  account<Redirect>('/billing/license/checkout', 'Could not open checkout', {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify({ browsers, interval }),
-  });
-
 /** The Stripe page to change the license's card, see its receipts or cancel it. */
 export const licensePortal = (token: string) =>
   account<Redirect>('/billing/license/portal', 'Could not open billing', {

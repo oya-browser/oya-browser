@@ -19,7 +19,6 @@ function fakeBilling() {
   };
   const licenses = {
     view: async (id) => (asked.push(['license', id]), { enabled: true, license: null }),
-    checkout: async (id, n, interval) => (asked.push(['license-checkout', id, n, interval]), { url: 'lc' }),
     portal: async (id) => (asked.push(['license-portal', id]), { url: 'lp' }),
     applyEvent: async (e) => void asked.push(['license-event', e.type]),
   };
@@ -65,25 +64,28 @@ describe('billing routes', () => {
 
   it('opens Checkout for the plan asked for, and the Portal', async () => {
     const { billing, asked } = fakeBilling();
-    assert.deepEqual((await call(billing, 'post', '/billing/checkout', { plan: 'startup' })).body, { url: 'c' });
+    assert.deepEqual((await call(billing, 'post', '/billing/checkout', { plan: 'growth' })).body, { url: 'c' });
     assert.deepEqual((await call(billing, 'post', '/billing/portal')).body, { url: 'p' });
     assert.deepEqual(asked, [
-      ['checkout', 'u1', 'startup'],
+      ['checkout', 'u1', 'growth'],
       ['portal', 'u1'],
     ]);
   });
 
-  it('answers the person’s self-hosted license, opens its Checkout with the count and period asked, and its Portal', async () => {
+  it('answers the person’s self-hosted license, and opens its Portal', async () => {
     const { billing, asked } = fakeBilling();
     assert.deepEqual((await call(billing, 'get', '/billing/license')).body, { enabled: true, license: null });
-    const body = { browsers: 12, interval: 'year' };
-    assert.deepEqual((await call(billing, 'post', '/billing/license/checkout', body)).body, { url: 'lc' });
     assert.deepEqual((await call(billing, 'post', '/billing/license/portal')).body, { url: 'lp' });
     assert.deepEqual(asked, [
       ['license', 'u1'],
-      ['license-checkout', 'u1', 12, 'year'],
       ['license-portal', 'u1'],
     ]);
+  });
+
+  it('no longer sells a license by the browser, and says which plans include one', async () => {
+    const { billing } = fakeBilling();
+    const buying = call(billing, 'post', '/billing/license/checkout', { browsers: 12, interval: 'year' });
+    await assert.rejects(buying, { status: 410, code: 'license_not_sold', message: /Starter and Growth/ });
   });
 
   it('says a self-hosted server sells no licenses itself', async () => {
@@ -101,6 +103,16 @@ describe('billing routes', () => {
       ['event', 'customer.subscription.updated'],
       ['license-event', 'customer.subscription.updated'],
     ]);
+  });
+
+  it('says which event failed, and fails it so Stripe sends it again', async (t) => {
+    const said = t.mock.method(console, 'error', () => {});
+    const { billing, asked } = fakeBilling();
+    billing.licenses.applyEvent = async () => Promise.reject(new Error('no signing key'));
+    const req = webhook({ id: 'evt_1', type: 'invoice.paid' });
+    await assert.rejects(billingWebhook(billing)(req, new FakeResponse()), /no signing key/);
+    assert.match(String(said.mock.calls[0].arguments[0]), /invoice\.paid evt_1 failed: no signing key/);
+    assert.deepEqual(asked, [['event', 'invoice.paid']]);
   });
 
   it('refuses an event anyone else signed, so nobody can grant themselves a plan', async () => {

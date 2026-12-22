@@ -39,26 +39,29 @@ export function createBilling(wiring: BillingWiring, fetchFn: typeof fetch = fet
   const shared = { ...repository, now: () => Date.now(), stripe: stripeClient(stripeKey, fetchFn) };
   const subscriptions = new Subscriptions({ ...shared, returnUrl: back });
   const entitlements = new Entitlements({ ...wiring, ...shared, upgradeUrl: back });
-  const licenses = licenseSales(shared, subscriptions, back);
+  const licenses = licenseSales(shared, back);
   return { entitlements, subscriptions, reporter: new UsageReporter(shared), invoices: new Invoices(shared), licenses };
 }
 
-/** Self-hosted license sales, opening Checkout the way plans do. */
-const licenseSales = (shared, subscriptions: Subscriptions, back: () => string) =>
+/** Self-hosted licenses, over the licenses table and Stripe. */
+const licenseSales = (shared, back: () => string) =>
   new LicenseSales({
     ...{ ...licenseRepository, stripe: shared.stripe, now: shared.now, returnUrl: back, mint },
-    ...{ openCheckout: (params) => subscriptions.openCheckout(params), seal: sealText, open: openText },
+    ...{ seal: sealText, open: openText },
   });
 
 /** Billing as the container provides it. */
 export type Billing = ReturnType<typeof createBilling>;
 
-/** Reports usage to Stripe on an interval, on the hosted deployment only; answers the stop function. */
+/** Reports usage to Stripe on an interval, on the hosted deployment only, one report at a time: two at once would each bill the same growth. Answers the stop function, which waits for a report under way. */
 export function startReporting(reporter: UsageReporter) {
-  if (!hosted()) return () => {};
-  const timer = setInterval(() => reporter.report().catch(() => {}), REPORT_INTERVAL_MS);
+  if (!hosted()) return async () => {};
+  let running: Promise<void> | undefined;
+  let stopped = false;
+  const report = () => reporter.report(() => stopped).catch(() => {});
+  const timer = setInterval(() => (running ??= report().then(() => (running = undefined))), REPORT_INTERVAL_MS);
   timer.unref?.();
-  return () => clearInterval(timer);
+  return async () => ((stopped = true), clearInterval(timer), running);
 }
 
 export { overrideFor, saveOverride, saveGrant, grantById, grantsFor, creditsFor } from './adjustment-repository.ts';

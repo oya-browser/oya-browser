@@ -50,6 +50,23 @@ describe('billing facade', () => {
     assert.equal(reports, 1);
   });
 
+  it('never starts a report while one is still going, which would bill the same use twice', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test';
+    mock.timers.enable({ apis: ['setInterval'] });
+    let reports = 0;
+    let finish = () => {};
+    const slow = () => (reports++, new Promise<void>((done) => (finish = done)));
+    const stop = startReporting({ report: slow } as any);
+    mock.timers.tick(REPORT_INTERVAL_MS * 2);
+    assert.equal(reports, 1);
+    finish();
+    await new Promise((r) => setImmediate(r));
+    mock.timers.tick(REPORT_INTERVAL_MS);
+    assert.equal(reports, 2);
+    finish();
+    await stop();
+  });
+
   it('reports nothing on a self-hosted server', () => {
     mock.timers.enable({ apis: ['setInterval'] });
     let reports = 0;

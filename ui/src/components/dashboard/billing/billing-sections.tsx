@@ -8,7 +8,8 @@ import { Section, Table } from '@/components/admin/parts';
 import { NEW_SUBSCRIPTION_PRICE_NOTE, PERCENT, FOUNDERS_CALL, UPGRADES } from './constants';
 import { dateOf, figure, money, share, usageRows } from './model';
 import type { BillingPageState, Invoice, Upcoming } from './use-billing-page';
-import type { Billing } from './use-plan';
+import { managesPlan, offersPlans, type Billing } from './use-plan';
+import { justPaid } from './license-model';
 
 /** A button that sends the person to Stripe. */
 function Go({
@@ -33,12 +34,39 @@ function UpgradeChoices({ upgrade }: Pick<BillingPageState, 'upgrade'>) {
   return (
     <>
       {UPGRADES.map((plan) => (
-        <Go key={plan.id} primary onClick={() => void upgrade(plan.id)}>{`${plan.label} — ${plan.price}`}</Go>
+        <Go key={plan.id} primary onClick={() => void upgrade(plan.id)}>{`${plan.label}, ${plan.price}`}</Go>
       ))}
       <p className="basis-full text-xs text-text-secondary">{NEW_SUBSCRIPTION_PRICE_NOTE}</p>
     </>
   );
 }
+
+/** What can be done about the plan. Just paid, nothing is for sale until Stripe confirms: a second purchase would charge twice. */
+function PlanActions({ b, s }: { /** The plan. */ b: Billing; /** The page's state. */ s: BillingPageState }) {
+  if (offersPlans(b) && justPaid())
+    return (
+      <p role="status" className="text-sm text-text-secondary">
+        Payment received. Updating your plan…
+      </p>
+    );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {offersPlans(b) && <UpgradeChoices upgrade={s.upgrade} />}
+      {managesPlan(b) && <Go onClick={() => void s.manage()}>Change card, see receipts or cancel</Go>}
+    </div>
+  );
+}
+
+/** What Growth includes that a person arranges with the founders rather than finds on this page. */
+const GrowthSetup = () => (
+  <p className="text-sm text-text-secondary">
+    Your enterprise edition, SLA and BAA are set up on a call.{' '}
+    <a className="underline" href={FOUNDERS_CALL} target="_blank" rel="noreferrer">
+      Book it with the founders
+    </a>
+    . Have the BAA signed before you use protected health information (PHI).
+  </p>
+);
 
 /** The plan, its period, and upgrade or manage. */
 export function PlanCard({ b, s }: { /** The plan. */ b: Billing; /** The page's state. */ s: BillingPageState }) {
@@ -57,13 +85,8 @@ export function PlanCard({ b, s }: { /** The plan. */ b: Billing; /** The page's
         </p>
       )}
       {late && <p className="text-xs text-red">Your last payment failed. Update your card to keep using the cloud.</p>}
-      <div className="flex flex-wrap gap-2">
-        {!(b.canManage ?? b.plan !== 'free') ? (
-          <UpgradeChoices upgrade={s.upgrade} />
-        ) : (
-          <Go onClick={() => void s.manage()}>Change card, see receipts or cancel</Go>
-        )}
-      </div>
+      {b.plan === 'growth' && b.status !== 'admin' && <GrowthSetup />}
+      <PlanActions b={b} s={s} />
       {s.error && <p className="text-xs text-red">{s.error}</p>}
       <p className="text-[11px] text-text-dim">
         Need more?{' '}

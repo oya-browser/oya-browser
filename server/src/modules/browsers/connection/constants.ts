@@ -83,5 +83,8 @@ export const SERVER_RUN = new Set([CLOUD_PROVIDER, 'oya-selfhosted']);
 /** Native capture includes bounded storage reads; stopping must await its correlated answer. */
 export const PROFILE_CAPTURE_TIMEOUT_MS = 30_000;
 
+/** The most browsers a project may connect while its plan cannot be read: the largest plan's, so no paying customer's reconnect is refused. */
+export const UNREAD_PLAN_BROWSERS = 250;
+
 /** A lane's name: letters, digits, dots, dashes and underscores, short enough to log. */
 export const LANE_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;

@@ -42,7 +42,7 @@ function Body({ s }: { /** The page's state. */ s: ReturnType<typeof useBillingP
   return (
     <>
       <PlanCard b={b} s={s} />
-      <SelfHostedLicense />
+      <SelfHostedLicense billing={b} reloadPlan={s.reload} />
       <Reporting />
       <Usage b={b} />
       {s.data?.upcoming && <NextInvoice u={s.data.upcoming} />}

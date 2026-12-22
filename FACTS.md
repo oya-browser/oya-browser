@@ -17,8 +17,8 @@ until you fill it in.
 
 ## 1. BAA
 
-- **CONFIRM** Who gets one: the Enterprise plan ("PHI workloads under a signed BAA",
-  `ui/src/app/_home/pricing-content.ts`). Free, Developer and Startup do not.
+- Who gets one: Growth and Enterprise (`ui/src/app/_home/pricing-content.ts`). Free, Starter and the
+  older Developer and Startup plans do not.
 - **CONFIRM** How to request it: sales-assisted, from enterprise.oyabrowser.com/trust or sales@getoya.ai
   (`/baa`). Not self-serve.
 - **CONFIRM** Self-hosted HIPAA mode: does the customer sign a BAA with Oya at all? `/baa` says it "runs
@@ -75,15 +75,15 @@ until you fill it in.
 - **CONFIRM** Everything else (control plane, desktop app): Sustainable Use License 1.0, free for
   internal use up to 5 concurrent self-hosted cloud browsers; more needs a commercial license
   (`LICENSE.md`).
-- **CONFLICT** `/pricing` Enterprise card says "Self-hosting above 50 cloud browsers"; `LICENSE.md` and
-  llms.txt say 5. Which number? ______
+- A commercial license comes with Starter (50 browsers at once) and Growth (250); Enterprise covers more.
 - **CONFIRM** Python SDK `oya-browser` license: ______
 
 ## 6. Pricing (from `ui/src/app/_home/pricing-content.ts`)
 
-- **CONFIRM** Free: $0, desktop app, 500 agent steps/month, 1 cloud browser hour.
-- **CONFIRM** Developer: $500/month, 100 browser hours, 1 GB proxy, 5,000 agent steps, extra hours $0.10.
-- **CONFIRM** Startup: $2,500/month, 500 browser hours, 5 GB proxy, 50,000 agent steps, extra hours $0.08.
+- Free: $0, desktop app, 500 agent steps/month, 1 cloud browser hour, 1 cloud browser at once.
+- Starter: $900/month, 50 browsers at once, 100 browser hours, 1 GB proxy, 5,000 agent steps, extra hours $0.25.
+- Growth: $3,500/month, 250 browsers at once, 500 browser hours, 5 GB proxy, 50,000 agent steps, extra hours $0.25.
+- Developer ($20 or $500) and Startup ($99 or $2,500) are closed to new buyers; subscribers keep their terms.
 - **CONFIRM** Enterprise: custom; PHI under a signed BAA.
 - **CONFIRM** Overage: $8/GB proxy, $0.002/agent step.
 

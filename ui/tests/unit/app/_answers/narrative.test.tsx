@@ -28,8 +28,9 @@ it('preserves the established metadata values across all 29 routes', () => {
   // 2026-12-09 for search wording: the roster title and "payor" in the two payer portal leads.
   // Recaptured again on 2026-12-09: /best-ai-browser compares eight browsers, not six.
   // On 2026-12-19 only HIPAA automation and the payer tool comparison changed title and lead.
+  // On 2026-12-22 only /baa changed: its lead names the plans the BAA comes with.
   expect(createHash('sha256').update(JSON.stringify(metadata)).digest('hex')).toBe(
-    '2cb86b90c037bc00061beb0b4ad20606ee7da332c1718205be2a8056df610a09',
+    '023c2d9b10b48e52fe8fd176139e24fce73a4e1fdff246b801540fe88e412423',
   );
 });
 

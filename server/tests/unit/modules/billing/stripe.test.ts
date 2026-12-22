@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { formEncode, stripeClient, verifySignature } from '../../../../src/modules/billing/stripe.ts';
+import { formEncode, refusedForGood, stripeClient, verifySignature } from '../../../../src/modules/billing/stripe.ts';
 import { STRIPE_VERSION } from '../../../../src/modules/billing/constants.ts';
 
 /** The webhook secret the tests sign with. */
@@ -53,6 +53,34 @@ describe('stripeClient', () => {
       status: 502,
       message: 'Stripe: No such price',
     });
+  });
+
+  it('sends an idempotency key when asked to do something once', async () => {
+    const headers: any[] = [];
+    const fetchFn = async (_url, init) => (headers.push(init.headers), new Response('{}'));
+    const { post } = stripeClient(() => 'k', fetchFn as any);
+    await post('/x', {}, 'id-1');
+    await post('/x');
+    assert.deepEqual([headers[0]['idempotency-key'], 'idempotency-key' in headers[1]], ['id-1', false]);
+  });
+
+  it('tells a refusal for good from one worth asking again, and shows no caller which it was', async () => {
+    for (const [status, final] of [
+      [400, true],
+      [404, true],
+      [401, false],
+      [409, false],
+      [429, false],
+      [500, false],
+    ]) {
+      const fetchFn = async () => new Response('{}', { status: status as number });
+      const error = await stripeClient(() => 'k', fetchFn as any)
+        .post('/x')
+        .catch((e) => e);
+      assert.equal(refusedForGood(error), final, String(status));
+      assert.equal(Object.keys(error).includes('cause'), false);
+    }
+    assert.equal(refusedForGood(new Error('timed out')), false);
   });
 
   it('names the status when Stripe’s answer is not JSON', async () => {

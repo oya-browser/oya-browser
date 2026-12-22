@@ -51,35 +51,73 @@ const event = (type: string, price = 'base_dev', status = 'active', sub = 'sub_1
 });
 
 describe('Subscriptions', () => {
-  beforeEach(() => (process.env.STRIPE_PRICES_DEVELOPER = 'base_dev,min_dev,mb_dev,llm_dev,steps_dev'));
+  beforeEach(() => {
+    process.env.STRIPE_PRICES_DEVELOPER = 'base_dev,min_dev,mb_dev,llm_dev,steps_dev';
+    process.env.STRIPE_PRICES_STARTER = 'base_st,min_st,mb_st,llm_st,steps_st';
+  });
   afterEach(() => {
+    delete process.env.STRIPE_PRICES_STARTER;
+    delete process.env.STRIPE_LEGACY_BASE_PRICES_STARTER;
     delete process.env.STRIPE_PRICES_DEVELOPER;
     delete process.env.STRIPE_LEGACY_BASE_PRICES_DEVELOPER;
   });
 
   it('opens Checkout for a plan: its base price once, its metered prices by usage, tagged with the person', async () => {
     const { s, posts } = fixture();
-    assert.deepEqual(await s.checkout('u1', 'developer'), { url: 'https://stripe.test/checkout/sessions' });
+    assert.deepEqual(await s.checkout('u1', 'starter'), { url: 'https://stripe.test/checkout/sessions' });
     const { params } = posts[0];
-    assert.deepEqual(params.line_items[0], { price: 'base_dev', quantity: 1 });
-    assert.deepEqual(params.line_items[1], { price: 'min_dev' });
+    assert.deepEqual(params.line_items[0], { price: 'base_st', quantity: 1 });
+    assert.deepEqual(params.line_items[1], { price: 'min_st' });
     assert.equal(params.subscription_data.metadata.user_id, 'u1');
     assert.equal(params.customer, undefined);
   });
 
   it('offers only the current price bundle when earlier subscription prices are retained', async () => {
-    process.env.STRIPE_LEGACY_BASE_PRICES_DEVELOPER = 'old_dev';
+    process.env.STRIPE_LEGACY_BASE_PRICES_STARTER = 'old_st';
     const { s, posts } = fixture();
-    await s.checkout('u1', 'developer');
+    await s.checkout('u1', 'starter');
     assert.deepEqual(
       posts[0].params.line_items.map((item) => item.price),
-      ['base_dev', 'min_dev', 'mb_dev', 'llm_dev', 'steps_dev'],
+      ['base_st', 'min_st', 'mb_st', 'llm_st', 'steps_st'],
     );
+  });
+
+  it('sells only the plans on sale: an older plan is kept by its subscribers and refused to anyone new', async () => {
+    const { s, posts } = fixture();
+    await assert.rejects(s.checkout('u1', 'developer'), { status: 400, field: 'plan' });
+    assert.equal(posts.length, 0);
+  });
+
+  it('refuses a second subscription while one is live, and says who changes it', async () => {
+    const { s, rows, posts } = fixture();
+    for (const status of ['active', 'trialing', 'past_due', 'unpaid']) {
+      rows.set('u1', { user_id: 'u1', plan: 'developer', status, stripe_subscription_id: 'sub_1' });
+      await assert.rejects(s.checkout('u1', 'starter'), { status: 409, code: 'plan_exists' });
+      assert.equal((await s.summary('u1')).canSubscribe, false);
+    }
+    assert.equal(posts.length, 0);
+  });
+
+  it('sells again to someone whose subscription ended, or whose plan was only ever granted', async () => {
+    const { s, rows, posts } = fixture();
+    for (const row of [{ status: 'canceled', stripe_subscription_id: 'sub_1' }, { admin_plan: 'growth' }]) {
+      rows.set('u1', { user_id: 'u1', ...row });
+      assert.equal((await s.summary('u1')).canSubscribe, true);
+      await s.checkout('u1', 'starter');
+    }
+    assert.equal(posts.length, 2);
+  });
+
+  it('moves a subscriber to the plan whose base price replaces theirs on the same subscription', async () => {
+    const { s, rows } = fixture();
+    await s.applyEvent(event('customer.subscription.created'));
+    await s.applyEvent(event('customer.subscription.updated', 'base_st', 'active', 'sub_1', 200));
+    assert.equal(rows.get('u1').plan, 'starter');
   });
 
   it('opens Checkout in Oya’s look: its name, icon and colors', async () => {
     const { s, posts } = fixture();
-    await s.checkout('u1', 'developer');
+    await s.checkout('u1', 'starter');
     assert.equal(posts[0].params.branding_settings.display_name, 'Oya Browser');
     assert.match(posts[0].params.branding_settings.icon.url, /^https:\/\/oyabrowser\.com\//);
   });
@@ -102,7 +140,7 @@ describe('Subscriptions', () => {
       returnUrl: () => 'r',
       now: () => NOW,
     });
-    assert.deepEqual(await s.checkout('u1', 'developer'), { url: 'plain' });
+    assert.deepEqual(await s.checkout('u1', 'starter'), { url: 'plain' });
     assert.equal(posts.length, 2);
   });
 
@@ -121,7 +159,7 @@ describe('Subscriptions', () => {
       returnUrl: () => 'r',
       now: () => NOW,
     });
-    await assert.rejects(s.checkout('u1', 'developer'), /No such price/);
+    await assert.rejects(s.checkout('u1', 'starter'), /No such price/);
   });
 
   it('says when the current period ends', async () => {
@@ -139,14 +177,14 @@ describe('Subscriptions', () => {
   it('reuses the person’s Stripe customer when they have one', async () => {
     const { s, rows, posts } = fixture();
     rows.set('u1', { user_id: 'u1', stripe_customer_id: 'cus_1' });
-    await s.checkout('u1', 'developer');
+    await s.checkout('u1', 'starter');
     assert.equal(posts[0].params.customer, 'cus_1');
   });
 
   it('refuses a plan that is not for sale, and a plan with no prices yet', async () => {
     const { s } = fixture();
     await assert.rejects(s.checkout('u1', 'free'), { status: 400 });
-    await assert.rejects(s.checkout('u1', 'startup'), { status: 503 });
+    await assert.rejects(s.checkout('u1', 'growth'), { status: 503 });
   });
 
   it('opens the Customer Portal for a subscriber, and 404s for anyone else', async () => {
@@ -212,9 +250,9 @@ describe('Subscriptions', () => {
   it('reads the period from the subscription itself on an older API version', async () => {
     const { s, rows } = fixture();
     const old = event('customer.subscription.updated');
-    Object.assign(old.data.object, { items: { data: [] }, current_period_start: START });
+    Object.assign(old.data.object, { items: { data: [{ price: { id: 'base_dev' } }] }, current_period_start: START });
     await s.applyEvent(old);
-    assert.equal(rows.get('u1').plan, 'free');
+    assert.equal(rows.get('u1').plan, 'developer');
     assert.equal(rows.get('u1').period_start, '2026-03-10T00:00:00.000Z');
   });
 
@@ -225,12 +263,94 @@ describe('Subscriptions', () => {
     assert.equal(rows.get('u1').status, 'active');
   });
 
+  it('keeps a first purchase active when its events arrive at once, or reversed within the same second', async () => {
+    const created = event('customer.subscription.created', 'base_st', 'incomplete');
+    const active = event('customer.subscription.updated', 'base_st', 'active');
+    for (const events of [
+      [created, active],
+      [active, created],
+    ]) {
+      const { s, rows } = fixture();
+      const { find } = s.deps;
+      s.deps.find = async (id) => (await new Promise((r) => setImmediate(r)), find(id));
+      await Promise.all(events.map((e) => s.applyEvent(e)));
+      assert.deepEqual([rows.get('u1').plan, rows.get('u1').status], ['starter', 'active']);
+      assert.equal(s.syncing.size, 0);
+    }
+  });
+
+  it('keeps the paid subscription while a second one is unpaid, or when the older one changes again', async (t) => {
+    const said = t.mock.method(console, 'warn', () => {});
+    const { s, rows } = fixture();
+    const made = (e: any, created: number) => ((e.data.object.created = created), e);
+    await s.applyEvent(made(event('customer.subscription.created', 'base_st', 'active', 'sub_new', 200), START));
+    await s.applyEvent(made(event('customer.subscription.created', 'base_st', 'incomplete', 'sub_x', 300), START + 60));
+    const older = event('customer.subscription.updated', 'base_dev', 'active', 'sub_old', 400);
+    await s.applyEvent(made(older, START - 86400));
+    assert.deepEqual([rows.get('u1').stripe_subscription_id, rows.get('u1').plan], ['sub_new', 'starter']);
+    assert.equal(said.mock.callCount(), 1);
+    assert.match(String(said.mock.calls[0].arguments[0]), /cancel and refund sub_old; sub_new is the plan/);
+  });
+
+  it('lets someone whose first payment never went through try again', async () => {
+    const { s } = fixture();
+    await s.applyEvent(event('customer.subscription.created', 'base_st', 'incomplete'));
+    assert.equal((await s.checkout('u1', 'starter')).url, 'https://stripe.test/checkout/sessions');
+  });
+
+  it('names no renewal date once the plan is canceled or was never paid', async () => {
+    for (const status of ['canceled', 'incomplete']) {
+      const { s, rows } = fixture();
+      const ended = { stripe_subscription_id: 'sub_1', period_end: '2026-04-10T00:00:00.000Z' };
+      rows.set('u1', { user_id: 'u1', plan: 'starter', status, ...ended });
+      assert.equal((await s.summary('u1')).until, null, status);
+    }
+  });
+
+  it('never revives a subscription that ended, whatever arrives after', async () => {
+    const { s, rows } = fixture();
+    await s.applyEvent(event('customer.subscription.created'));
+    await s.applyEvent(event('customer.subscription.deleted', 'base_dev', 'canceled', 'sub_1', 200));
+    await s.applyEvent(event('customer.subscription.updated', 'base_dev', 'active', 'sub_1', 200));
+    assert.equal(rows.get('u1').status, 'canceled');
+  });
+
+  it('goes on syncing a person after one of their events failed', async () => {
+    const { s, rows } = fixture();
+    const { saveStripe } = s.deps;
+    s.deps.saveStripe = async () => Promise.reject(new Error('storage down'));
+    const failed = assert.rejects(s.applyEvent(event('customer.subscription.created')), /storage down/);
+    s.deps.saveStripe = async (...args) => saveStripe(...args);
+    await failed.catch(() => {});
+    await s.applyEvent(event('customer.subscription.updated', 'base_dev', 'active', 'sub_1', 200));
+    assert.equal(rows.get('u1').status, 'active');
+  });
+
   it('ignores the end of a subscription the person has since replaced', async () => {
     const { s, rows } = fixture();
     await s.applyEvent(event('customer.subscription.created', 'base_dev', 'active', 'sub_new', 300));
     await s.applyEvent(event('customer.subscription.deleted', 'base_dev', 'canceled', 'sub_old', 400));
     assert.equal(rows.get('u1').plan, 'developer');
     assert.equal(rows.get('u1').stripe_subscription_id, 'sub_new');
+  });
+
+  it('leaves the plan alone for another product’s subscription on the same Stripe account, and says so', async (t) => {
+    const warned = t.mock.method(console, 'warn', () => {});
+    const { s, rows } = fixture();
+    await s.applyEvent(event('customer.subscription.created'));
+    await s.applyEvent(event('customer.subscription.created', 'other_product', 'active', 'sub_other', 200));
+    assert.deepEqual([rows.get('u1').plan, rows.get('u1').stripe_subscription_id], ['developer', 'sub_1']);
+    assert.match(String(warned.mock.calls[0].arguments[0]), /ignored sub_other/);
+  });
+
+  it('says so when a second subscription goes live beside the first, for someone to refund', async (t) => {
+    const warned = t.mock.method(console, 'warn', () => {});
+    const { s } = fixture();
+    await s.applyEvent(event('customer.subscription.created'));
+    await s.applyEvent(event('customer.subscription.updated', 'base_dev', 'active', 'sub_1', 150));
+    assert.equal(warned.mock.callCount(), 0);
+    await s.applyEvent(event('customer.subscription.created', 'base_st', 'active', 'sub_2', 200));
+    assert.match(String(warned.mock.calls[0].arguments[0]), /cancel and refund sub_1; sub_2 is the plan/);
   });
 
   it('ignores events it does not follow, and subscriptions with no person on them', async () => {

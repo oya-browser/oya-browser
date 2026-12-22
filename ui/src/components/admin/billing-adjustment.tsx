@@ -43,6 +43,8 @@ function PlanControl({ f }: { /** Pending state and fields. */ f: Form }) {
           >
             <option value="">Follow subscription</option>
             <option value="free">Free</option>
+            <option value="starter">Starter</option>
+            <option value="growth">Growth</option>
             <option value="developer">Developer</option>
             <option value="startup">Startup</option>
           </select>

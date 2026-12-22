@@ -40,12 +40,14 @@ export interface Used {
 export interface Billing {
   /** False on a self-hosted server, which has no plans. */
   enabled: boolean;
-  /** free, developer or startup. */
+  /** free, starter or growth; developer or startup for someone who subscribed before those. */
   plan?: string;
   /** The subscription's status, when there is one. */
   status?: string | null;
   /** Whether a Stripe customer exists to open in the billing portal. */
   canManage?: boolean;
+  /** Whether a new subscription can be opened: false while one is live, which would be charged twice. */
+  canSubscribe?: boolean;
   /** The plan's allowances. */
   included?: Included;
   /** What was used this period. */
@@ -96,6 +98,11 @@ export function useLeave() {
   }, []);
   return { error, leaveFor };
 }
+
+/** Whether to offer the plans: a server from before it said so sells to anyone with nothing to manage. */
+export const offersPlans = (b: Billing) => b.canSubscribe ?? !managesPlan(b);
+/** Whether there is a card, receipts or a subscription to manage. */
+export const managesPlan = (b: Billing) => b.canManage ?? b.plan !== 'free';
 
 /** Everything the plan section shows and does. */
 export function usePlan(open: boolean) {

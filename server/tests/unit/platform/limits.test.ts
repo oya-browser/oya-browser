@@ -119,11 +119,12 @@ describe('browserLimit', () => {
     assert.equal(await browserLimit('k'), 0);
   });
 
-  it('answers the host’s limit, or the caller’s fallback, when the plan cannot be read', async () => {
+  it('answers the host’s limit, or the caller’s fallback when that is higher, when the plan cannot be read', async () => {
     const warned = mock.method(console, 'warn', () => {});
     setPlanLimit(async () => Promise.reject(new Error('storage down')));
     assert.equal(await browserLimit('k'), host);
-    assert.equal(await browserLimit('k', 0), 0);
+    assert.equal(await browserLimit('k', host + 7), host + 7);
+    assert.equal(await browserLimit('k', 0), host);
     assert.match(warned.mock.calls[0].arguments[0], /storage down/);
   });
 
@@ -133,9 +134,9 @@ describe('browserLimit', () => {
     let settle: (limit: number) => void;
     const read = t.mock.fn(() => new Promise<number>((resolve) => (settle = resolve)));
     setPlanLimit(read);
-    const waiting = Promise.all(Array.from({ length: 20 }, () => browserLimit('k', 0)));
+    const waiting = Promise.all(Array.from({ length: 20 }, () => browserLimit('k', host + 7)));
     t.mock.timers.tick(PLAN_READ_MS);
-    assert.deepEqual(new Set(await waiting), new Set([0]));
+    assert.deepEqual(new Set(await waiting), new Set([host + 7]));
     const joined = browserLimit('k');
     assert.equal(read.mock.callCount(), 1);
     settle(host + 20);

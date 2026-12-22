@@ -7,7 +7,7 @@
 
 import Link from 'next/link';
 import { BILLING_PAGE, NEW_SUBSCRIPTION_PRICE_NOTE, FOUNDERS_CALL, UPGRADES } from './constants';
-import { hours, usePlan } from './use-plan';
+import { hours, managesPlan, offersPlans, usePlan } from './use-plan';
 
 /** One line of use against an allowance. */
 function Meter({
@@ -40,7 +40,7 @@ function UpgradeButtons({ upgrade }: Pick<ReturnType<typeof usePlan>, 'upgrade'>
           onClick={() => void upgrade(plan.id)}
           className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground"
         >
-          {plan.label} — {plan.price}
+          {plan.label}, {plan.price}
         </button>
       ))}
       <p className="basis-full text-xs text-text-secondary">{NEW_SUBSCRIPTION_PRICE_NOTE}</p>
@@ -52,7 +52,6 @@ function UpgradeButtons({ upgrade }: Pick<ReturnType<typeof usePlan>, 'upgrade'>
 export default function PlanSection({ open }: { /** Whether the dialog is showing. */ open: boolean }) {
   const { billing, error, upgrade, manage } = usePlan(open);
   if (!billing) return null;
-  const free = !(billing.canManage ?? billing.plan !== 'free');
   return (
     <div id="billing" className="flex flex-col gap-2 rounded-md border border-border bg-bg-elevated/40 p-3">
       <div className="flex items-baseline justify-between">
@@ -65,9 +64,8 @@ export default function PlanSection({ open }: { /** Whether the dialog is showin
       <Meter label="Cloud hours" used={hours(billing.used?.cloud_seconds)} of={hours(billing.included?.cloudSeconds)} />
       <Meter label="Agent steps" used={billing.used?.agent_steps || 0} of={billing.included?.steps || 0} />
       <div className="flex flex-wrap gap-2 pt-1">
-        {free ? (
-          <UpgradeButtons upgrade={upgrade} />
-        ) : (
+        {offersPlans(billing) && <UpgradeButtons upgrade={upgrade} />}
+        {managesPlan(billing) && (
           <button
             onClick={() => void manage()}
             className="rounded-md border border-border px-3 py-1.5 text-xs text-text hover:bg-text/5"

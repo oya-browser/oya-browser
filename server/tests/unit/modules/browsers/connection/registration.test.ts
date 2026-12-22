@@ -41,8 +41,9 @@ it('registers a paid project’s sixth browser, and refuses it once the plan has
   await assert.rejects(register('registration-paid', 'paid-late'), { status: 429, code: 'quota_exceeded' });
 });
 
-it('turns no browser away while its plan cannot be read', async (t) => {
+it('while its plan cannot be read, lets a project connect what the largest plan allows and no more', async (t) => {
   t.mock.method(console, 'warn', () => {});
   plan(t, async () => Promise.reject(new Error('storage down')));
-  for (let i = 0; i < 6; i++) await register('registration-unread', 'unread-' + i);
+  for (let i = 0; i < 250; i++) await register('registration-unread', 'unread-' + i);
+  await assert.rejects(register('registration-unread', 'unread-late'), { status: 429, code: 'quota_exceeded' });
 });

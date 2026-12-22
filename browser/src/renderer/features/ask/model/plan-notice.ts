@@ -57,6 +57,7 @@ export function planNotice(data: ChatAnswer): PlanNotice | undefined {
   notice.title = titled(notice, data);
   if (typeof data.used === 'number' && typeof data.limit === 'number' && data.used >= 0 && data.limit >= 0)
     notice.usage = `${data.used.toLocaleString()} / ${data.limit.toLocaleString()}${data.resource === 'agent_steps' ? ' steps' : ''}`;
-  if (['free', 'developer', 'startup'].includes(data.plan ?? '')) notice.label = `${data.plan} PLAN`.toUpperCase();
+  if (['free', 'starter', 'growth', 'developer', 'startup'].includes(data.plan ?? ''))
+    notice.label = `${data.plan} PLAN`.toUpperCase();
   return notice;
 }

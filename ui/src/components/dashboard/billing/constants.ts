@@ -4,8 +4,8 @@
 
 /** The plans a person can upgrade to, as the section shows them. */
 export const UPGRADES = [
-  { id: 'developer', label: 'Developer', price: '$500/mo' },
-  { id: 'startup', label: 'Startup', price: '$2,500/mo' },
+  { id: 'starter', label: 'Starter', price: '$900/month' },
+  { id: 'growth', label: 'Growth', price: '$3,500/month' },
 ];
 
 /** New checkout rates never imply a change to an existing subscriber's charges. */

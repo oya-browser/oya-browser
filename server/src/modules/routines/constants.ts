@@ -41,6 +41,10 @@ export const ROUTINE_CLOUD_READY_MS = 180_000;
 export const ROUTINE_ADMIT_ATTEMPTS = 3;
 /** How long a run waits between those attempts. */
 export const ROUTINE_ADMIT_RETRY_MS = 10_000;
+/** How often a run asks again for room while its owner's plan is at its limit of browsers. */
+export const ROUTINE_ROOM_POLL_MS = 15_000;
+/** How long it waits for that room: routines due together take turns on a plan with one browser. */
+export const ROUTINE_ROOM_WAIT_MS = 900_000;
 /** How often the runner checks whether that browser has connected. */
 export const ROUTINE_CLOUD_POLL_MS = 3_000;
 /** How long a cloud routine's playbook may play before its run is given up as failed. */

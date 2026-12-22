@@ -22,8 +22,18 @@ describe('license facade', () => {
     assert.equal(refused.ok, false);
     assert.equal(
       refused.message,
-      'This server is licensed for 5 cloud browsers at once. Add more at https://oyabrowser.com/dashboard/billing#self-hosted, or for more than 50 book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
+      'This server is licensed for 5 cloud browsers at once. See plans at https://oyabrowser.com/dashboard/billing#self-hosted, or for more than 250 book a time with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     );
+  });
+
+  it('reads how many browsers a key covers until it ends, and 0 from no key or one it cannot read', () => {
+    const key = (says: object) => Buffer.from(JSON.stringify(says)).toString('base64url') + '.signature';
+    const now = Date.UTC(2026, 11, 22);
+    const good = key({ maxConcurrent: 50, expiresAt: '2027-01-05T00:00:00.000Z' });
+    assert.equal(license.licensed(good, now), 50);
+    assert.equal(license.licensed(good, Date.UTC(2027, 0, 6)), 0);
+    for (const bad of ['', 'nonsense', key({}), key({ maxConcurrent: 50 })])
+      assert.equal(license.licensed(bad, now), 0);
   });
 
   it('keeps the free cap when the module file is missing, and says so', async () => {

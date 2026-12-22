@@ -6,6 +6,7 @@
  */
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +27,10 @@ function folder(...names: string[]) {
 
 /** Exercise the public addresses without following redirects to the real website. */
 async function request(dir: string, path: string, method = 'GET') {
-  const server = express().use('/download', downloadRoutes(dir)).use('/downloads', downloadFiles(dir)).listen(0);
+  const app = express().use('/download', downloadRoutes(dir)).use('/downloads', downloadFiles(dir));
+  // On 127.0.0.1 itself: another program there could hold the same port as a wildcard listener, and answer instead.
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
   try {
     const port = (server.address() as any).port;
     const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, redirect: 'manual' });

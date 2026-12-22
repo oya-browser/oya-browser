@@ -118,6 +118,7 @@ const KEYS = {
 /** The self-hosted license, as billing asks it. */
 const LICENSE = {
   licenseAdmit: (count: number) => license.admit(count),
+  licensed: () => license.licensed(),
   hostedDeployment: () => license.hostedDeployment(),
 };
 

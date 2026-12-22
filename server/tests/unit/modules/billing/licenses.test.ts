@@ -1,5 +1,5 @@
 /**
- * Unit tests for selling self-hosted licenses: Checkout per browser, one key
+ * Unit tests for issuing self-hosted licenses, with a plan or by the browser: one key
  * per paid invoice however often Stripe delivers it, and the key shown only to
  * the person who bought it.
  */
@@ -25,7 +25,6 @@ function fixture(subscription: any = null) {
   };
   const deps = {
     stripe,
-    openCheckout: async (params) => stripe.post('/checkout/sessions', params),
     mint: (req) => (minted.push(req), { license: { id: `L${minted.length}`, ...req }, token: `KEY${minted.length}` }),
     seal: (scope, value) => `${scope}|${value}`,
     open: (scope, sealed) => {
@@ -39,6 +38,8 @@ function fixture(subscription: any = null) {
     revokedUnder: async (sub) => rows.some((r) => r.stripe_subscription_id === sub && r.revoked_at),
     revokeUnder: async (sub, at) =>
       rows.filter((r) => r.stripe_subscription_id === sub && !r.revoked_at).map((r) => (r.revoked_at = at)).length,
+    revokeInvoice: async (id, at) =>
+      rows.filter((r) => r.stripe_invoice_id === id && !r.revoked_at).map((r) => (r.revoked_at = at)).length,
     returnUrl: () => 'https://console.test/dashboard/billing',
     now: () => NOW,
   };
@@ -67,45 +68,6 @@ describe('LicenseSales', () => {
     }),
   );
   afterEach(() => ['STRIPE_PRICE_LICENSE_MONTH', 'STRIPE_PRICE_LICENSE_YEAR'].forEach((n) => delete process.env[n]));
-
-  it('opens Checkout for the browsers asked, per browser, tagged as a license so the plan webhook ignores it', async () => {
-    const { sales, posts } = fixture();
-    assert.deepEqual(await sales.checkout('u1', 12, 'year'), { url: 'https://stripe.test/checkout/sessions' });
-    const { params } = posts[0];
-    assert.deepEqual(params.line_items, [{ price: 'license_year', quantity: 12 }]);
-    assert.deepEqual(params.subscription_data.metadata, { user_id: 'u1', kind: 'self_hosted_license' });
-    assert.equal(params.success_url, 'https://console.test/dashboard/billing?license=paid#self-hosted');
-  });
-
-  it('refuses fewer than 6 browsers, more than 50, and part of one', async () => {
-    const { sales, posts } = fixture();
-    for (const n of [5, 51, 6.5, 'six'])
-      await assert.rejects(sales.checkout('u1', n, 'month'), { status: 400, field: 'browsers' });
-    assert.equal(posts.length, 0);
-  });
-
-  it('refuses a billing period other than month or year', async () => {
-    await assert.rejects(fixture().sales.checkout('u1', 6, 'week'), { status: 400, field: 'interval' });
-  });
-
-  it('answers 503 while the license prices are not set', async () => {
-    delete process.env.STRIPE_PRICE_LICENSE_MONTH;
-    await assert.rejects(fixture().sales.checkout('u1', 6, 'month'), { status: 503 });
-  });
-
-  it('refuses a second purchase while a license is still being paid for', async () => {
-    const { sales, posts } = fixture({ status: 'active', cancel_at_period_end: false });
-    await sales.applyEvent(paid());
-    await assert.rejects(sales.checkout('u1', 6, 'month'), { status: 409, code: 'license_exists' });
-    assert.equal(posts.length, 0);
-  });
-
-  it('sells again once the license is set to end, to the same Stripe customer', async () => {
-    const { sales, posts } = fixture({ status: 'active', cancel_at_period_end: true });
-    await sales.applyEvent(paid());
-    await sales.checkout('u1', 6, 'month');
-    assert.equal(posts[0].params.customer, 'cus_1');
-  });
 
   it('issues one key for a paid invoice, for its browsers, good until its period ends plus the grace', async () => {
     const { sales, rows, minted } = fixture();
@@ -206,7 +168,7 @@ describe('LicenseSales', () => {
   it('shows nobody else’s key', async () => {
     const { sales } = fixture();
     await sales.applyEvent(paid());
-    assert.deepEqual(await sales.view('u2'), { enabled: true, license: null });
+    assert.deepEqual(await sales.view('u2'), { enabled: true, license: null, included: null });
   });
 
   it('after a renewal shows the new key and when the old one stops', async () => {
@@ -236,5 +198,103 @@ describe('LicenseSales', () => {
     assert.deepEqual(await sales.portal('u1'), { url: 'https://stripe.test/billing_portal/sessions' });
     assert.equal(posts[0].params.customer, 'cus_1');
     assert.equal(posts[0].params.return_url, 'https://console.test/dashboard/billing#self-hosted');
+  });
+});
+
+/** A paid plan invoice for user u1: its base line on `price`, after a usage line. */
+const planPaid = (id = 'in_p1', price = 'base_starter', extra: any[] = []) => {
+  const event: any = paid(id, 1, price, '');
+  event.data.object.lines.data.unshift({ amount: 40, period: { end: PERIOD_END - 1 }, price: { id: 'minutes' } });
+  event.data.object.lines.data.push(...extra);
+  return event;
+};
+
+describe('the license a plan includes', () => {
+  const PRICES = {
+    STRIPE_PRICES_STARTER: 'base_starter,minutes',
+    STRIPE_PRICES_GROWTH: 'base_growth,minutes_g',
+    STRIPE_PRICES_DEVELOPER: 'base_dev,minutes_d',
+    STRIPE_LEGACY_BASE_PRICES_DEVELOPER: 'base_dev_20',
+    STRIPE_PRICE_LICENSE_MONTH: 'license_month',
+  };
+  beforeEach(() => Object.assign(process.env, PRICES));
+  afterEach(() => Object.keys(PRICES).forEach((name) => delete process.env[name]));
+
+  it('comes with each payment, for the plan’s browsers, good for the period paid plus the grace', async () => {
+    const { sales, rows, minted } = fixture();
+    await sales.applyEvent(planPaid());
+    const expiresAt = new Date((PERIOD_END + GRACE) * 1000).toISOString();
+    assert.deepEqual(minted, [{ licensee: 'ops@acme.test', maxConcurrent: 50, expiresAt }]);
+    assert.equal(rows[0].created_by, 'plan:starter');
+    await sales.applyEvent(planPaid('in_p2', 'base_growth'));
+    assert.equal(minted[1].maxConcurrent, 250);
+  });
+
+  it('is dated by its invoice, so an older one retried late does not pass for the newest', async () => {
+    const { sales, rows } = fixture();
+    const event = planPaid();
+    event.data.object.created = PERIOD_END - 86400;
+    await sales.applyEvent(event);
+    assert.equal(rows[0].created_at, new Date((PERIOD_END - 86400) * 1000).toISOString());
+  });
+
+  it('is issued once however often Stripe delivers the invoice', async () => {
+    const { sales, rows } = fixture();
+    await sales.applyEvent(planPaid());
+    await sales.applyEvent(planPaid());
+    assert.equal(rows.length, 1);
+  });
+
+  it('does not come with an older plan, or an invoice for usage alone', async () => {
+    const { sales, rows } = fixture();
+    for (const price of ['base_dev', 'base_dev_20', 'minutes']) await sales.applyEvent(planPaid('in_' + price, price));
+    assert.equal(rows.length, 0);
+  });
+
+  it('is for the plan moved to, not the one Stripe credits back', async () => {
+    const { sales, minted } = fixture();
+    const credit = { amount: -90000, period: { end: PERIOD_END }, price: { id: 'base_starter' } };
+    await sales.applyEvent(planPaid('in_up', 'base_growth', [credit]));
+    assert.equal(minted[0].maxConcurrent, 250);
+  });
+
+  it('is found on an invoice too long for its event to carry', async () => {
+    const { sales, rows } = fixture();
+    const event = planPaid();
+    const all = event.data.object.lines.data;
+    event.data.object.lines = { has_more: true, data: all.slice(0, 1) };
+    (sales.deps.stripe as any).get = async (path) => (assert.equal(path, '/invoices/in_p1/lines'), { data: all });
+    await sales.applyEvent(event);
+    assert.equal(rows.length, 1);
+  });
+
+  it('is taken back alone when its payment is refunded: the plan goes on, and the next payment issues another', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const { sales, rows, posts } = fixture();
+    await sales.applyEvent(planPaid('in_p1'));
+    await sales.applyEvent(planPaid('in_p2'));
+    await sales.applyEvent({ type: 'charge.refunded', data: { object: { refunded: true, invoice: 'in_p1' } } });
+    assert.deepEqual(
+      rows.map((r) => Boolean(r.revoked_at)),
+      [true, false],
+    );
+    assert.deepEqual(posts, []);
+    await sales.applyEvent(planPaid('in_p3'));
+    assert.equal(rows.length, 3);
+  });
+
+  it('is shown beside a license still held by the browser, each with its own key', async () => {
+    const { sales } = fixture({ status: 'active', cancel_at_period_end: false });
+    await sales.applyEvent(paid('in_1', 12));
+    await sales.applyEvent(planPaid());
+    const { license, included } = (await sales.view('u1')) as any;
+    assert.deepEqual([license.key, license.browsers, license.previousExpiresAt], ['KEY1', 12, null]);
+    assert.deepEqual([included.key, included.browsers, included.plan], ['KEY2', 50, 'starter']);
+  });
+
+  it('leaves the license Portal to a license sold by the browser', async () => {
+    const { sales } = fixture();
+    await sales.applyEvent(planPaid());
+    await assert.rejects(sales.portal('u1'), { status: 404 });
   });
 });

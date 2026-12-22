@@ -53,6 +53,8 @@ export type EntitlementDeps = CreditReader & {
   defaultModel(): string;
   /** The self-hosted license: whether this many cloud browsers at once is covered. */
   licenseAdmit(count: number): Admission;
+  /** How many browsers this server's own license key covers; 0 without one. */
+  licensed(): number;
   /** Whether the license says this is Oya's own hosted deployment, which has no self-hosted cap. */
   hostedDeployment(): boolean;
   /** Where a person upgrades. */
@@ -84,10 +86,9 @@ export class Entitlements {
   async admitCloud(key: string, requested = 1) {
     if (!this.deps.hostedDeployment()) this.admitSelfHosted(requested);
     const standing = hosted() ? await this.standingFor(key) : null;
-    if (standing) await this.checkConcurrency(standing, requested);
     if (standing) await this.checkAllowance(standing, 'cloud_seconds', 'cloudSeconds', 'cloud browser time');
+    if (standing) await this.takePlaces(standing, requested);
     this.reservations.hold(SERVER, requested);
-    if (standing) this.reservations.hold(standing.userId, requested);
   }
 
   /** Admits an agent step: the plan's steps, and on the hosted model its allowance and a model it prices. */
@@ -126,11 +127,13 @@ export class Entitlements {
   }
 
   /**
-   * The browsers a key's owner pays to run at once, or 0 without a paid plan, for the project's own limit to rise to.
+   * The browsers a key's owner pays to run at once, or 0 without a paid plan, for the project's own limit to rise to;
+   * on a self-hosted server, what its license covers.
    * Late payment keeps it: `admitCloud` refuses new starts then, and running browsers must be able to reconnect.
    */
   async planConcurrency(key: string) {
-    const plan = hosted() ? await this.planOf(key) : null;
+    if (!hosted()) return this.deps.licensed();
+    const plan = await this.planOf(key);
     return plan && plan !== 'free' ? PLANS[plan].concurrent : 0;
   }
 
@@ -203,13 +206,21 @@ export class Entitlements {
     else this.paidKeys.delete(digest);
   }
 
-  /** Refuses a start that would run more cloud browsers at once than the plan allows, across all the person's keys. */
-  async checkConcurrency(standing: Standing, requested: number) {
+  /** Takes `requested` places on the plan, across all the person's keys, or refuses. Counted and taken in one step, so two starts at once cannot share the last one. */
+  async takePlaces(standing: Standing, requested: number) {
     const mine = await this.deps.keyDigestsOf(standing.userId);
     const running = this.deps.cloudKeys().filter((k) => mine.has(this.deps.keyDigest(k))).length;
     const cap = PLANS[standing.plan].concurrent;
-    if (running + this.reservations.count(standing.userId) + requested > cap)
-      throw this.refuse('plan_concurrency', `The ${standing.plan} plan runs ${cap} cloud browsers at once.`);
+    if (running + this.reservations.count(standing.userId) + requested > cap) throw this.planFull(standing.plan, cap);
+    this.reservations.hold(standing.userId, requested);
+  }
+
+  /** The 402 for a start past the browsers a plan runs at once. */
+  planFull(plan: string, cap: number) {
+    return this.refuse(
+      'plan_concurrency',
+      `The ${plan} plan runs ${cap} cloud ${cap === 1 ? 'browser' : 'browsers'} at once.`,
+    );
   }
 
   /** Refuses once a plan without overage has used this period's allowance of `field`. */

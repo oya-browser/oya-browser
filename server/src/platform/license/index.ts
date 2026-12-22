@@ -62,7 +62,7 @@ let impl: LicenseModule | null = null;
 
 /** What a server over its cap is told: where to buy more itself, and where to book the founders past self-serve. */
 export const overCap = (cap: number) =>
-  `This server is licensed for ${cap} cloud browsers at once. Add more at ${LICENSE_URL}, or for more than ${SELF_SERVE_MAX} book a time with the founders: ${FOUNDERS_CALL}`;
+  `This server is licensed for ${cap} cloud browsers at once. See plans at ${LICENSE_URL}, or for more than ${SELF_SERVE_MAX} book a time with the founders: ${FOUNDERS_CALL}`;
 
 /** Loads the vendored module; a missing or broken one leaves the free cap in force. */
 export async function load(file = VENDOR_FILE) {
@@ -83,6 +83,19 @@ export function admit(count: number): Admission {
 
 /** Whether the license says this is Oya's own hosted deployment; never without the module. */
 export const hostedDeployment = () => Boolean(impl?.isHosted?.());
+
+/**
+ * How many browsers the server's license key says it covers, or 0 without one, or past its date. Read, not verified:
+ * it only raises what one project may hold, and the module still verifies the key before it admits a cloud browser.
+ */
+export function licensed(key = process.env.OYA_LICENSE_KEY || '', now = Date.now()) {
+  try {
+    const { maxConcurrent, expiresAt } = JSON.parse(Buffer.from(key.split('.')[0], 'base64url').toString());
+    return new Date(expiresAt).getTime() > now ? Number(maxConcurrent) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** Starts the module: license key, install id, ping. Never throws; a ping that cannot go out changes nothing. */
 export async function start(deps: LicenseDeps) {

@@ -6,8 +6,6 @@
  */
 import { BYTES_PER_MIB, MS_PER_MINUTE, SECONDS_PER_HOUR } from '../../platform/constants.ts';
 
-/** Micro-USD in a cent: the hosted model is reported in cents of its cost. */
-const MICRO_USD_PER_CENT = 10_000;
 /** Seconds in a minute: cloud time is reported in minutes. */
 export const SECONDS_PER_MINUTE = 60;
 
@@ -25,18 +23,31 @@ export type Plan = {
   llmMicroUsd: number;
   /** Whether usage past the allowances is billed (true) or refused (false). */
   overage: boolean;
+  /** Whether each payment also issues a self-hosted license, for as many browsers as `concurrent`. */
+  license: boolean;
 };
 
 /** MiB in a GiB, which is what "GB" means on the pricing page. */
 const MIB_PER_GIB = 1024;
 /** Bytes in a GiB. */
 const GIB = BYTES_PER_MIB * MIB_PER_GIB;
-/** Developer's included cloud hours. */
-const DEVELOPER_HOURS = 100;
-/** Startup's included cloud hours. */
-const STARTUP_HOURS = 500;
-/** Startup's included proxy GiB. */
-const STARTUP_PROXY_GIB = 5;
+/** Included cloud hours on Starter, and on Developer before it. */
+const STARTER_HOURS = 100;
+/** Included cloud hours on Growth, and on Startup before it. */
+const GROWTH_HOURS = 500;
+/** Included proxy GiB on Growth, and on Startup before it. */
+const GROWTH_PROXY_GIB = 5;
+
+/** What Starter includes in a period; Developer, which it replaced, includes the same. */
+const STARTER_USAGE = {
+  ...{ cloudSeconds: STARTER_HOURS * SECONDS_PER_HOUR, proxyBytes: GIB, steps: 5_000 },
+  ...{ llmMicroUsd: 0, overage: true },
+};
+/** What Growth includes in a period; Startup, which it replaced, includes the same. */
+const GROWTH_USAGE = {
+  ...{ cloudSeconds: GROWTH_HOURS * SECONDS_PER_HOUR, proxyBytes: GROWTH_PROXY_GIB * GIB, steps: 50_000 },
+  ...{ llmMicroUsd: 0, overage: true },
+};
 
 /** Agent steps a day a key nobody has claimed yet may run on Oya Cloud: a taste, then a free account. */
 export const DEFAULT_TRIAL_AGENT_STEPS = 50;
@@ -61,26 +72,27 @@ export const PLANS = {
   free: {
     cloudSeconds: SECONDS_PER_HOUR,
     proxyBytes: 0,
-    concurrent: 3,
+    concurrent: 1,
     steps: 500,
     llmMicroUsd: FREE_LLM_MICRO_USD,
     overage: false,
+    license: false,
   },
-  developer: {
-    ...{ cloudSeconds: DEVELOPER_HOURS * SECONDS_PER_HOUR, proxyBytes: GIB, concurrent: 25, steps: 5_000 },
-    ...{ llmMicroUsd: 0, overage: true },
-  },
-  startup: {
-    ...{ cloudSeconds: STARTUP_HOURS * SECONDS_PER_HOUR, proxyBytes: STARTUP_PROXY_GIB * GIB, concurrent: 100 },
-    ...{ steps: 50_000, llmMicroUsd: 0, overage: true },
-  },
+  starter: { ...STARTER_USAGE, concurrent: 50, license: true },
+  growth: { ...GROWTH_USAGE, concurrent: 250, license: true },
+  // No longer sold: the people already on them keep their price, their limits and their terms.
+  developer: { ...STARTER_USAGE, concurrent: 25, license: false },
+  startup: { ...GROWTH_USAGE, concurrent: 100, license: false },
 } satisfies Record<string, Plan>;
 
 /** A plan's name. */
 export type PlanName = keyof typeof PLANS;
 
-/** The plans a person can subscribe to. */
-export const PAID_PLANS: PlanName[] = ['developer', 'startup'];
+/** Every paid plan a subscription may be on, those no longer sold included. */
+export const PAID_PLANS: PlanName[] = ['starter', 'growth', 'developer', 'startup'];
+
+/** The plans a person can subscribe to now. */
+export const PLANS_ON_SALE: PlanName[] = ['starter', 'growth'];
 
 /** Subscription statuses that keep a paid plan's allowances. */
 export const PAYING = new Set(['active', 'trialing']);
@@ -97,11 +109,11 @@ export type Meter = {
   per: number;
 };
 
-/** What is reported to Stripe; the plan's prices there turn it into money. */
+/** What is reported to Stripe; the plan's prices there turn it into money. Each event must name a meter Stripe has: it refuses any other. */
 export const METERS: Meter[] = [
   { field: 'cloud_seconds', event: 'oya_cloud_minutes', per: SECONDS_PER_MINUTE },
   { field: 'residential_proxy_bytes', event: 'oya_proxy_mb', per: BYTES_PER_MIB },
-  { field: 'hosted_llm_microusd', event: 'oya_model_cents', per: MICRO_USD_PER_CENT },
+  { field: 'hosted_llm_microusd', event: 'oya_llm_microusd', per: 1 },
   { field: 'agent_steps', event: 'oya_agent_steps', per: 1 },
 ];
 
@@ -164,7 +176,9 @@ const LICENSE_GRACE_DAYS = 14;
 const HOURS_PER_DAY = 24;
 /** The grace, in seconds, as Stripe's periods are counted. */
 export const LICENSE_GRACE_S = LICENSE_GRACE_DAYS * HOURS_PER_DAY * SECONDS_PER_HOUR;
-/** The fewest browsers a license is sold for: up to SELF_HOST_FREE_CAP run free. */
-export const LICENSE_MIN = 6;
-/** Subscription states in which a license is still being paid for, so a second purchase would double-bill. */
-export const LICENSE_LIVE = ['active', 'trialing', 'past_due', 'incomplete'];
+/** Subscription statuses that are over for good: with one of these, or none, a person may subscribe. */
+export const ENDED = new Set(['canceled', 'incomplete_expired']);
+/** Subscription statuses from before the first payment went through. */
+export const UNPAID = new Set(['incomplete', 'incomplete_expired']);
+/** Starts `created_by` on a license a plan's payment issued, before the plan's name. */
+export const PLAN_LICENSE = 'plan:';

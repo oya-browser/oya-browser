@@ -354,12 +354,12 @@ With `ecs.auth` set, the key's ECS browsers run on its own account, and none of 
 
 A self-hosted server runs up to 5 cloud browsers (browsers it launches in Docker, Kubernetes,
 ECS or Daytona) at once for free. The sixth start is refused with a 402 that says so. The
-desktop app and browsers you connect yourself are not counted. To run more, buy a license at
-[oyabrowser.com/dashboard/billing](https://oyabrowser.com/dashboard/billing#self-hosted) (6 to 50
-browsers, $20 each a month or $240 a year) and set its key as `OYA_LICENSE_KEY`, then restart. Each
-renewal issues a new key; the old one keeps working 14 days past its period, so swap it in before
-then. A refunded or disputed payment revokes the license, and the server drops back to 5 at
-its next daily ping. For more than 50, [book a time with the founders](https://calendly.com/d/dvrm-r65-kkx/oya-founder-call). See the [license](../LICENSE.md).
+desktop app and browsers you connect yourself are not counted. To run more, subscribe at
+[oyabrowser.com/dashboard/billing](https://oyabrowser.com/dashboard/billing#self-hosted): Starter
+includes a license for 50 browsers, and Growth for 250. Set its key as `OYA_LICENSE_KEY`, then
+restart. The license also raises the default limit of 5 browsers per project. Each payment issues a new key; the old one keeps working 14 days past its period, so swap it in before
+then. A refunded or disputed payment revokes its key, and the server drops back to 5 at
+its next daily ping. For more than 250, [book a time with the founders](https://calendly.com/d/dvrm-r65-kkx/oya-founder-call). See the [license](../LICENSE.md).
 
 ## Telemetry
 

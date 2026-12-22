@@ -10,7 +10,7 @@ export const VENDOR_FILE = new URL('../../../vendor/oya-license.js', import.meta
 export const PING_URL = 'https://oyabrowser.com/api/telemetry/ping';
 /** Where to book a call with the founders: for more than self-serve sells, or anything plans do not cover. */
 export const FOUNDERS_CALL = 'https://calendly.com/d/dvrm-r65-kkx/oya-founder-call';
-/** Where a self-hoster buys a license, or more browsers: the hosted console, never this server's own. */
+/** Where a self-hoster gets a license, with a plan: the hosted console, never this server's own. */
 export const LICENSE_URL = 'https://oyabrowser.com/dashboard/billing#self-hosted';
-/** The most browsers one self-serve license covers; above it, FOUNDERS_CALL. */
-export const SELF_SERVE_MAX = 50;
+/** The most browsers a plan's license covers; above it, FOUNDERS_CALL. */
+export const SELF_SERVE_MAX = 250;

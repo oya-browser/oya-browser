@@ -1,62 +1,62 @@
 /**
- * The self-hosted license section's state: the person's license and key, the
- * form to buy one, and the wait for the key after Checkout, which the Stripe
- * webhook issues a moment after the person returns.
+ * The self-hosted license section's state: the keys the person holds, and the
+ * wait for one after Checkout, which the Stripe webhook issues a moment after
+ * the person returns.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import { getLicense, licenseCheckout, licensePortal } from '@/lib/api';
-import { useLeave } from './use-plan';
+import { getLicense, licensePortal } from '@/lib/api';
+import { offersPlans, useLeave, type Billing } from './use-plan';
 import {
   COPIED_MS,
+  isCurrent,
+  justPaid,
   LICENSE_ANCHOR,
-  LICENSE_MIN,
   LICENSE_POLL_MS,
   LICENSE_SLOW_MS,
-  licenseState,
+  type IncludedLicense,
   type License,
-  type LicenseInterval,
 } from './license-model';
 
-/** What the server answers for the person's license. */
+/** What the server answers for the person's licenses. */
 interface Loaded {
   /** False on a self-hosted server. */
   enabled: boolean;
-  /** Their license, or null. */
+  /** The license they buy by the browser, or null. */
   license: License | null;
+  /** The license their plan includes, or null. */
+  included?: IncludedLicense | null;
 }
 
-/** Whether the person just came back from paying. */
-const justPaid = () =>
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('license') === 'paid';
-
-/** Loads the license, again whenever `reload` is called; a failure leaves the section out. */
+/** Loads the licenses, again whenever `reload` is called; a failure keeps what was already shown. */
 function useLicense(token: string | null) {
   const [data, setData] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = useCallback(() => {
-    if (token) getLicense(token).then(setData, () => setData({ enabled: false, license: null }));
+    const show = (loaded: Loaded) => (setData(loaded), setFailed(false));
+    if (token) getLicense(token).then(show, () => setFailed(true));
   }, [token]);
   useEffect(reload, [reload]);
-  return { data, reload };
+  return { data, failed: failed && !data, reload };
 }
 
-/** After paying, looks for the key until it arrives; says when it is taking long. */
-function useKeyWait(waiting: boolean, reload: () => void) {
+/** After paying, looks for the key and the plan until both are there, less often once it is taking long, and says so. */
+function useKeyWait(waiting: boolean, reload: () => void, reloadPlan: () => void) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!waiting) return;
-    const poll = setInterval(reload, LICENSE_POLL_MS);
+    const poll = setInterval(() => (reload(), reloadPlan()), slow ? LICENSE_SLOW_MS : LICENSE_POLL_MS);
     const late = setTimeout(() => setSlow(true), LICENSE_SLOW_MS);
     return () => (clearInterval(poll), clearTimeout(late));
-  }, [waiting, reload]);
+  }, [waiting, slow, reload, reloadPlan]);
   return slow;
 }
 
-/** Copies the key, and says so for a moment. */
-function useCopy(key: string | undefined) {
+/** Copies a key, and says so for a moment. */
+export function useCopy(key: string) {
   const [copied, setCopied] = useState(false);
   const copy = () =>
-    void navigator.clipboard?.writeText(key || '').then(() => {
+    void navigator.clipboard?.writeText(key).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), COPIED_MS);
     });
@@ -73,49 +73,31 @@ function useArrival(loaded: boolean) {
   }, [loaded]);
 }
 
-/** Runs a leave-for-Stripe action, saying it is busy until the page goes or it fails. */
-function useBusy() {
-  const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<void> | undefined) => {
-    setBusy(true);
-    await action();
-    setBusy(false);
-  };
-  return { busy, run };
+/** The billing page's part in the section: the plan it shows, and how to load that again. */
+export interface PlanShown {
+  /** The plan. */
+  billing: Billing;
+  /** Loads the plan again. */
+  reloadPlan: () => void;
 }
 
-/** The buy form's fields: how many browsers, billed how often. */
-function useForm() {
-  const [browsers, setBrowsers] = useState(LICENSE_MIN);
-  const [interval, setInterval] = useState<LicenseInterval>('month');
-  return { browsers, setBrowsers, interval, setInterval };
-}
+/** Whether Stripe has still to confirm the plan: one is on sale, or the payment is not settled. */
+const unconfirmed = (billing: Billing) => offersPlans(billing) || billing.status === 'incomplete';
 
-/** The two ways out to Stripe: buy with the form's fields, or manage the license. */
-function useStripeExits(token: string | null, form: ReturnType<typeof useForm>) {
-  const { error, leaveFor } = useLeave();
-  const { busy, run } = useBusy();
-  const buy = () =>
-    run(() => (token ? leaveFor(() => licenseCheckout(token, form.browsers, form.interval)) : undefined));
-  const manage = () => (token ? leaveFor(() => licensePortal(token)) : undefined);
-  return { error, busy, buy, manage };
-}
-
-/** Whether the person just paid and the new key has not arrived: no license yet, or only an ended one. */
-const awaitingKey = (data: Loaded | null) =>
-  Boolean(
-    data?.enabled && justPaid() && (!data.license || ['cancelled', 'expired'].includes(licenseState(data.license))),
-  );
+/** Whether the person just paid and either the plan or its new key has not arrived. */
+const awaiting = (data: Loaded | null, billing: Billing) =>
+  Boolean(data?.enabled && justPaid() && (unconfirmed(billing) || !isCurrent(data.included, billing.since)));
 
 /** Everything the self-hosted license section shows and does. */
-export function useSelfHostedLicense() {
+export function useSelfHostedLicense({ billing, reloadPlan }: PlanShown) {
   const { token } = useAuth();
-  const { data, reload } = useLicense(token);
-  const form = useForm();
-  const pending = awaitingKey(data);
-  const slow = useKeyWait(pending, reload);
+  const { data, failed, reload } = useLicense(token);
+  const { error, leaveFor } = useLeave();
+  const pending = awaiting(data, billing);
+  const slow = useKeyWait(pending, reload, reloadPlan);
   useArrival(Boolean(data?.enabled));
-  return { data, pending, slow, form, ...useStripeExits(token, form), ...useCopy(data?.license?.key) };
+  const manage = () => (token ? leaveFor(() => licensePortal(token)) : undefined);
+  return { data, failed, reload, error, manage, pending, slow };
 }
 
 /** The section's state, as its parts take it. */

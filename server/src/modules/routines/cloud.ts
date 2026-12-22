@@ -25,6 +25,8 @@ import type { Routine } from './rules.ts';
 import {
   ROUTINE_ADMIT_ATTEMPTS,
   ROUTINE_ADMIT_RETRY_MS,
+  ROUTINE_ROOM_POLL_MS,
+  ROUTINE_ROOM_WAIT_MS,
   ROUTINE_CLOUD_POLL_MS,
   ROUTINE_CLOUD_READY_MS,
   ROUTINE_CLOUD_TICK_MS,
@@ -44,6 +46,8 @@ interface ToolCall {
 interface Started {
   /** The browser's id. */
   id?: string;
+  /** Says the run has its browser, so a stopping server need not wait for it. */
+  ready?: () => void;
 }
 
 /** A run this replica claimed, wrapped so awaiting the claim does not await the run. */
@@ -109,7 +113,10 @@ interface Claimed extends Begun {
 async function start(key: string, routine: Routine): Promise<Claimed> {
   const runId = randomUUID();
   const claimed = await claim(key, routine.id, { lastRunAt: routine.lastRunAt, runId });
-  return { routine: claimed, done: perform(key, routine, runId) };
+  const browser: Started = {};
+  const done = perform(key, routine, runId, browser).finally(() => going.delete(browser));
+  going.set(browser, Promise.race([done, new Promise<void>((ready) => (browser.ready = ready))]));
+  return { routine: claimed, done };
 }
 
 /**
@@ -130,12 +137,12 @@ export async function runNow(key: string, id: string): Promise<Routine> {
 }
 
 /** One run, start to end: whatever goes wrong is recorded as the run's failure, and the browser always stops. */
-async function perform(key: string, routine: Routine, runId: string) {
-  const browser: Started = {};
+async function perform(key: string, routine: Routine, runId: string, browser: Started) {
   try {
     await finishRun(key, routine.id, runId, endingOf(await runOnCloud(key, routine, browser)));
   } catch (err) {
-    await finishRun(key, routine.id, runId, { status: 'failed', result: `Error: ${err.message}` }).catch(() => {});
+    const status = err === RESTARTING ? 'interrupted' : 'failed';
+    await finishRun(key, routine.id, runId, { status, result: `Error: ${err.message}` }).catch(() => {});
   } finally {
     await stop(key, browser);
   }
@@ -149,9 +156,32 @@ async function stop(key: string, browser: Started) {
       .catch(() => {});
 }
 
+/** The runs this server is on, and when each has its browser or has ended. */
+const going = new Map<Started, Promise<void>>();
+/** Ends every wait for room once the server is stopping. */
+let stopping = Promise.withResolvers<true>();
+/** Why a run that was still waiting for room did not happen. */
+const RESTARTING = new Error('The server restarted before this run began. It runs again at its next scheduled time.');
+
+/** Launches once there is room, taking turns while the plan's browsers are all in use; any other refusal is final. */
+async function inTurn(launchOne: () => Promise<string>): Promise<string> {
+  for (const giveUp = Date.now() + ROUTINE_ROOM_WAIT_MS; ; await roomOrStop())
+    try {
+      return await launchOne();
+    } catch (err) {
+      if (err.code !== 'plan_concurrency' || Date.now() >= giveUp) throw err;
+    }
+}
+
+/** Waits before asking for room again, or fails at once when the server stops. */
+async function roomOrStop() {
+  if (await Promise.race([pause(ROUTINE_ROOM_POLL_MS), stopping.promise])) throw RESTARTING;
+}
+
 /** Starts the browser (noting it in `browser` so it can be stopped), waits for it, and asks the agent. */
 async function runOnCloud(key: string, routine: Routine, browser: Started) {
-  browser.id = await steps.launch(key, routine.name, personaOf(key, routine));
+  browser.id = await inTurn(() => steps.launch(key, routine.name, personaOf(key, routine)));
+  browser.ready?.();
   await steps.connected(key, browser.id);
   if (!routine.playbook) return steps.ask(key, browser.id, routine.prompt);
   return steps.play(key, browser.id, routine.playbook, routine.values ?? {});
@@ -321,12 +351,18 @@ let timer: NodeJS.Timeout | null = null;
 /** Starts looking for due cloud routines every ROUTINE_CLOUD_TICK_MS. */
 export function startCloudRoutines() {
   const tick = () => runDue().catch((err) => console.error('[routines] cloud tick failed:', err.message));
+  stopping = Promise.withResolvers();
   timer ??= setInterval(tick, ROUTINE_CLOUD_TICK_MS);
   timer.unref?.();
 }
 
-/** Stops looking; runs already going finish on their own. */
-export function stopCloudRoutines() {
+/**
+ * Stops looking. Runs with a browser finish on their own; those without one get it now or are ended and recorded
+ * before this answers, or their claim would keep the routine from running again for hours.
+ */
+export async function stopCloudRoutines() {
   if (timer) clearInterval(timer);
   timer = null;
+  stopping.resolve(true);
+  await Promise.all(going.values());
 }

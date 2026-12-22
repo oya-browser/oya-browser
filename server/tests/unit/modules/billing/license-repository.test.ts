@@ -39,4 +39,14 @@ describe('license repository', () => {
     assert.equal(await repo.revokedUnder('sub_u2'), true);
     assert.deepEqual(await repo.forUser('u2'), []);
   });
+
+  it('revokes the license of one invoice and leaves the others under its subscription', async () => {
+    await repo.insert(row('L5', 'u3', '2026-12-20T00:00:00.000Z'));
+    await repo.insert(row('L6', 'u3', '2026-12-21T00:00:00.000Z'));
+    assert.equal(await repo.revokeInvoice('in_L5', '2026-12-22T00:00:00.000Z'), 1);
+    assert.deepEqual(
+      (await repo.forUser('u3')).map((r) => r.id),
+      ['L6'],
+    );
+  });
 });

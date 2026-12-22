@@ -33,13 +33,22 @@ export async function destination(input) {
   await assertPublicPage(url.href);
   return url;
 }
+/** Admit against the owner's plan, waiting a little while its browsers are all in use; any other refusal is final. */
+async function admitted(key) {
+  for (const giveUp = Date.now() + SLOT_WAIT_MS; ; await pause(SLOT_POLL_MS))
+    try {
+      return await container.billing.entitlements.admitCloud(key, 1);
+    } catch (e) {
+      if (e.code !== 'plan_concurrency' || Date.now() >= giveUp) throw e;
+    }
+}
 /**
  * Pin the browser to the user's project. A builder-listed address opens on the assistant's own browser profile,
  * signed in as the builder left it; every other read gets a fresh identity with no credentials or shared cookies.
  */
 async function allocate(key, turn, input) {
   if (!sandboxConfigured(key) || (await isUnclaimedAgentKey(key))) throw Error('Browser unavailable');
-  await container.billing.entitlements.admitCloud(key, 1);
+  await admitted(key);
   const id = randomUUID();
   const settings = await profileSettings(key, turn.browserProfileId);
   const profile = input.signedIn && settings ? turn.browserProfileId : null;

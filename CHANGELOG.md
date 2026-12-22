@@ -6,6 +6,30 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Starter ($900 a month, 50 browsers at once) and Growth ($3,500 a month, 250 browsers at once). Both cover Oya Cloud and include a self-hosted license: each payment puts a new key on the billing page. Growth's enterprise edition, SLA and BAA are set up on a call with the founders. Extra browser hours are $0.25. Needs migration `037_starter_growth_plans.sql`, which the deploy workflows apply.
+
+### Changed
+
+- Developer, Startup and the $20-a-browser self-hosted license are no longer sold. Anyone who has one keeps its price, limits and renewals.
+
+- The Free plan runs 1 cloud browser at once instead of 3.
+
+### Fixed
+
+- A self-hosted server's license raises the limit of five browsers per project to what the license covers.
+
+- Someone whose subscription ended can subscribe again from the billing page, and nobody can open a second subscription beside a live one.
+
+- Someone who cancels and later subscribes again is not billed for what they used on Free in between.
+
+- A first purchase always reaches its plan when Stripe's messages about it arrive together, and usage is not billed twice when a report is cut off.
+
+- Cloud routines due together take turns when the plan's browsers are all in use, instead of failing.
+
+- Paid plans' use of Oya's own model is billed as the pricing says. It was reported to Stripe under a name Stripe did not know.
+
 ## [1.0.402](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.402) · 2026-12-22
 
 ### Changed
@@ -41,7 +65,6 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 ### Fixed
 
 - A playbook run that fails now reports why in a form the desktop app can act on, so an example stopped at the free minutes offers the way on where it used to say only that it failed.
-
 
 ## [1.0.399](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.399) · 2026-12-21
 

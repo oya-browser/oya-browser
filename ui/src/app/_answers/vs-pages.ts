@@ -236,7 +236,7 @@ export const VS_FIRECRAWL: AnswerPageContent = {
     },
     {
       q: 'Does Firecrawl state HIPAA compliance or a BAA?',
-      a: `Firecrawl states SOC 2 Type II on all plans and Zero Data Retention on Enterprise; HIPAA compliance and a BAA were not stated on the Firecrawl pricing and documentation pages reviewed on ${CHECKED}. Oya signs BAAs for HIPAA mode on Oya Cloud and the enterprise edition.`,
+      a: `Firecrawl states SOC 2 Type II on all plans and Zero Data Retention on Enterprise; HIPAA compliance and a BAA were not stated on the Firecrawl pricing and documentation pages reviewed on ${CHECKED}. Oya signs BAAs for HIPAA mode on Oya Cloud (Growth and Enterprise plans) and the enterprise edition.`,
     },
     {
       q: 'Can I self-host Oya or Firecrawl?',
@@ -370,7 +370,7 @@ export const VS_SKYVERN: AnswerPageContent = {
   faq: [
     {
       q: 'What is the difference between Oya Browser and Skyvern for healthcare?',
-      a: `On the pages reviewed on ${CHECKED}, Skyvern states SOC 2 Type II and says HIPAA compliant without stating a BAA or an audit trail. Oya signs Business Associate Agreements (BAAs) for HIPAA mode on Oya Cloud and the enterprise edition, keeps an append-only hash-chained audit trail for six years in HIPAA mode, and exports every playbook as standalone Playwright code.`,
+      a: `On the pages reviewed on ${CHECKED}, Skyvern states SOC 2 Type II and says HIPAA compliant without stating a BAA or an audit trail. Oya signs Business Associate Agreements (BAAs) for HIPAA mode on Oya Cloud (Growth and Enterprise plans) and the enterprise edition, keeps an append-only hash-chained audit trail for six years in HIPAA mode, and exports every playbook as standalone Playwright code.`,
     },
     {
       q: 'Do both Oya and Skyvern replay tasks without calling a model every time?',
@@ -439,7 +439,7 @@ export const VS_NOVA_ACT: AnswerPageContent = {
   faq: [
     {
       q: 'What is the difference between Oya Browser and Amazon Nova Act?',
-      a: `On AWS pages read on ${NOVA_ACT_CHECKED}, Nova Act is an AWS service for UI automation agents with an Apache-2.0 Python SDK, priced at $4.75 per agent hour, and listed as HIPAA eligible. Oya is a browser and control plane for AI agents on desktop, Oya Cloud or your own cloud; it signs BAAs for HIPAA mode on Oya Cloud and the enterprise edition and saves every finished task as a Playwright playbook that replays with no model.`,
+      a: `On AWS pages read on ${NOVA_ACT_CHECKED}, Nova Act is an AWS service for UI automation agents with an Apache-2.0 Python SDK, priced at $4.75 per agent hour, and listed as HIPAA eligible. Oya is a browser and control plane for AI agents on desktop, Oya Cloud or your own cloud; it signs BAAs for HIPAA mode on Oya Cloud (Growth and Enterprise plans) and the enterprise edition and saves every finished task as a Playwright playbook that replays with no model.`,
     },
     {
       q: 'Is Amazon Nova Act HIPAA eligible?',
@@ -447,7 +447,7 @@ export const VS_NOVA_ACT: AnswerPageContent = {
     },
     {
       q: 'Does Oya sign a BAA?',
-      a: 'Yes, for HIPAA mode on Oya Cloud and the enterprise edition. Request it at enterprise.oyabrowser.com/trust or from sales@getoya.ai.',
+      a: 'Yes, for HIPAA mode on Oya Cloud (Growth and Enterprise plans) and the enterprise edition. Request it at enterprise.oyabrowser.com/trust or on a call with the founders: https://calendly.com/d/dvrm-r65-kkx/oya-founder-call',
     },
     {
       q: 'Do Oya and Nova Act support MCP?',

@@ -3,11 +3,13 @@
  * disputed payment revokes every key its subscription issued, so paying for a
  * year and then disputing the charge does not keep the browsers. A revoked key
  * stops at its server's next daily ping, and the subscription is set to end so
- * it charges no more.
+ * it charges no more. A key that came with a plan is revoked alone, and the plan
+ * goes on.
  */
 import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
-import { LICENSE_KIND } from './constants.ts';
+import { PLAN_LICENSE } from './constants.ts';
+import { includedLine, isLicense, type StripeObject } from './license-invoice.ts';
 import type { Stripe } from './stripe.ts';
 import type { StripeEvent } from './subscriptions.ts';
 
@@ -19,12 +21,11 @@ export type RevocationDeps = {
   byInvoice(invoiceId: string): Promise<Record<string, any> | null>;
   /** Revokes the live licenses bought under a subscription. */
   revokeUnder(subscriptionId: string, at: string): Promise<number>;
+  /** Revokes the license issued for one invoice. */
+  revokeInvoice(invoiceId: string, at: string): Promise<number>;
   /** The time, in ms. */
   now(): number;
 };
-
-/** A Stripe object, as far as it is read here. */
-type StripeObject = Record<string, any>;
 
 /** The payment an event took back, or null: a full refund, or any dispute. Partial refunds keep the key. */
 const TAKEN_BACK: Record<string, (o: StripeObject) => StripeObject | null> = {
@@ -49,17 +50,14 @@ async function invoiceOf(stripe: Stripe, o: StripeObject): Promise<string | null
   return typeof invoice === 'string' ? invoice : (invoice?.id ?? null);
 }
 
-/** Whether a Stripe invoice is for a self-hosted license: its subscription's metadata says so. */
-const isLicense = (invoice: StripeObject) =>
-  (invoice.parent?.subscription_details?.metadata ?? invoice.subscription_details?.metadata)?.kind === LICENSE_KIND;
-
 /**
  * A refund for a license invoice whose key is not recorded yet (its invoice.paid
  * is still being retried) answers 503, so Stripe retries the refund once the key
  * exists instead of the key outliving its money.
  */
 async function awaitKey(stripe: Stripe, invoiceId: string) {
-  if (!isLicense(await stripe.get(`/invoices/${invoiceId}`))) return;
+  const invoice = await stripe.get(`/invoices/${invoiceId}`);
+  if (!isLicense(invoice) && !(await includedLine(stripe, invoice))) return;
   throw new HttpError(Status.UNAVAILABLE, `License for ${invoiceId} not issued yet; retry`, { code: 'retry' });
 }
 
@@ -78,7 +76,19 @@ export async function revokeForEvent(event: StripeEvent, deps: RevocationDeps) {
   if (!invoice) return;
   const row = await deps.byInvoice(invoice);
   if (!row) return awaitKey(deps.stripe, invoice);
-  await revokeSubscription(deps, row.stripe_subscription_id, `${event.type} on invoice ${invoice}`);
+  await revokeRow(deps, row, `${event.type} on invoice ${invoice}`);
+}
+
+/** Revokes what a payment given back had issued: a plan's one key, or everything under a license's own subscription. */
+const revokeRow = (deps: RevocationDeps, row: StripeObject, why: string) =>
+  String(row.created_by).startsWith(PLAN_LICENSE)
+    ? revokeIncluded(deps, row.stripe_invoice_id, why)
+    : revokeSubscription(deps, row.stripe_subscription_id, why);
+
+/** Revokes the one key a plan's payment issued. The plan itself is left: one payment given back does not end it. */
+async function revokeIncluded(deps: RevocationDeps, invoice: string, why: string) {
+  const revoked = await deps.revokeInvoice(invoice, new Date(deps.now()).toISOString());
+  console.warn(`[billing] ${why}, for a plan: revoked ${revoked} license(s)`);
 }
 
 /** Revokes a subscription's keys and stops its billing, saying why. */

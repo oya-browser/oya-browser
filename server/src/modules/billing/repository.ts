@@ -29,7 +29,8 @@ export async function find(userId: string): Promise<Subscription | null> {
 export async function saveStripe(userId: string, columns: Record<string, unknown>) {
   const set = { ...columns, updated_at: new Date().toISOString() };
   if ((await getConnection().update(TABLE, { user_id: userId }, set)) > 0) return;
-  await getConnection().upsert(TABLE, [{ user_id: userId, ...set }]);
+  // A row another server made in between is updated: dropping this write would lose what Stripe said.
+  await getConnection().upsert(TABLE, [{ user_id: userId, ...set }], { update: true });
 }
 
 /** Records what of a person's usage has been reported to Stripe, and nothing else. */

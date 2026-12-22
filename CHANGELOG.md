@@ -6,6 +6,31 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.400](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.400) · 2026-12-22
+
+### Added
+
+- New accounts get 30 free minutes a day on Oya's own model, so the first task runs without pasting an API key. The minutes are counted over a rolling 24 hours; when they are used up the Assistant says when they return and offers "Add your own key". Self-hosted servers set the allowance with `OYA_FREE_HOSTED_MINUTES` and need migration `036_free_hosted_minutes.sql`, which the deploy workflows apply.
+
+- The Assistant has a Model tab. It is the one place the model and its key are set, and every "set up the model" prompt opens it.
+
+- Recording has a full page. "Open full view" in the Record pane, or "Workflows — full page" in the command palette, opens the workflow studio in its own tab with the steps beside the step being edited. Starting a recording or picking an element from it returns to the web page being recorded.
+
+### Changed
+
+- First run is shorter. The connect screen leads with "Continue with Oya", the walkthrough no longer interrupts it, and the start page is "See it live": examples you can watch run in the window, prior authorization first, with chips to filter them. Signed out, an example shows "Continue with Oya" and starts once you are signed in.
+
+- The Assistant panel is tidier. Its tabs are Ask, Model, Record and Routines, with Playbooks and Inspect under a "More tools" menu; buttons are smaller and each pane has one heading row.
+
+- One Record button sits beside the Assistant in the toolbar, and a finished recording offers to save as a workflow.
+
+- Dialogs, buttons and the app mark inside the window use the Oya theme throughout. The focus ring shows only when you move with the keyboard.
+
+### Fixed
+
+- A playbook run that fails now reports why in a form the desktop app can act on, so an example stopped at the free minutes offers the way on where it used to say only that it failed.
+
+
 ## [1.0.399](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.399) · 2026-12-21
 
 ### Fixed

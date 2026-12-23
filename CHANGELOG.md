@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.407](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.407) · 2026-12-23
+
 ### Added
 
 - SDK Playground has eleven more examples, and every one runs with Play: ask in plain language, fill in a form, sign in with a password or a one-time code, solve a CAPTCHA, save and replay a playbook, and see your project's status, events, profiles and vendors.

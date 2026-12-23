@@ -20,6 +20,7 @@ export class NativeTargets {
     object,
     NativeScope
   >();
+  /** Most elements any candidate matched in the last search: none and several read differently to a person. */ matches = 0;
   /** Bind node capabilities to the owning run. */
   constructor(deps: NativeValidationDeps, vars: Record<string, unknown>) {
     this.deps = deps;
@@ -44,6 +45,7 @@ export class NativeTargets {
   }
   /** Retry only read-only target inspection; never repeat an input action. */
   private async find(step: Step, scope: NativeScope): Promise<Selection | undefined> {
+    this.matches = 0;
     for (const candidate of this.candidates(step)) {
       const selected = await this.inspect(step, scope, candidate);
       if (!selected) continue;
@@ -53,13 +55,12 @@ export class NativeTargets {
   }
   /** Unique matching binds the actual native DOM node, not a later selector lookup. */
   private async inspect(step: Step, scope: NativeScope, candidate: Candidate): Promise<Selection | undefined> {
-    const token = randomUUID(),
-      key = this.key;
+    const [token, key] = [randomUUID(), this.key];
     const resolved = { ...candidate, value: nativeValue(candidate.value, this.vars) };
-    const hidden = step.action === 'upload_file';
     const read = await scope.evaluate<TargetRead>(
-      locatorScript({ candidate: resolved, key, token, el: step.el || {}, hidden }),
+      locatorScript({ candidate: resolved, key, token, el: step.el || {}, hidden: step.action === 'upload_file' }),
     );
+    this.matches = Math.max(this.matches, read.count);
     return read.count === 1 && read.recorded ? { scope, key, token, read } : undefined;
   }
   /** Preserve original placeholders and a complete repaired draft. */

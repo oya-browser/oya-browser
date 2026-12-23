@@ -26,7 +26,7 @@ export function RunTab({ vm, state }: StudioPartProps) {
   const run = state.snapshot?.run;
   return (
     <>
-      <div className="run-heading">
+      <div className="run-heading" role="status" aria-atomic="true">
         <h3 id="run-title">{runTitle(run)}</h3>
         <p id="run-summary">{runSummary(run)}</p>
       </div>

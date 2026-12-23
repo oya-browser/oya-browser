@@ -17,6 +17,8 @@ export interface RunEvent {
   status?: string;
   /** What to tell the person. */
   message?: string;
+  /** While paused: what the person has to do before the run can go on. */
+  notice?: string;
   /** When it happened, in epoch milliseconds. */
   at?: number;
   /** Anything else the worker reported. */
@@ -51,6 +53,8 @@ export interface Run {
   status: string;
   /** Why it failed, for the person. */
   error?: string;
+  /** What a paused run waits for the person to do; gone once it runs again. */
+  notice?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   /** When it finished, in epoch milliseconds. */
@@ -190,8 +194,9 @@ function onEvent(workspace: Running, message: WorkerMessage): void {
   const event = message.event ?? {};
   run.events.push(event);
   if (run.events.length > WORKSPACE.MAX_RUN_EVENTS) run.events.shift();
-  if (event.status === 'paused') run.status = 'paused';
-  if (event.status === 'running') run.status = 'running';
+  if (event.status !== 'paused' && event.status !== 'running') return;
+  run.status = event.status;
+  run.notice = event.notice;
 }
 
 /** A copy that is not the saved playbook: no name or account it was saved under. */

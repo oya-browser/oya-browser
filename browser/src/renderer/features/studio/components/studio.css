@@ -278,6 +278,7 @@
 .studio-details p,
 .studio-hint,
 .run-heading p {
+  overflow-wrap: anywhere;
   color: var(--secondary);
   font-size: 11px;
   line-height: 1.65;

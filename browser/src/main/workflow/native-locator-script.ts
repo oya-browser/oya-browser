@@ -32,6 +32,7 @@ const MATCH = `
  if(nodes.length!==1)return {count:nodes.length};
  const node=nodes[0], link=node.closest('a');
  const recorded=(!p.el.tag||!!node.closest(p.el.tag))&&(!p.el.href||(!!link?.href&&new URL(link.href).origin===new URL(p.el.href,location.href).origin&&new URL(link.href).pathname===new URL(p.el.href,location.href).pathname))&&named(node);
+ globalThis[p.key]?.pointerCleanup?.();
  globalThis[p.key]={node,token:p.token};
  return {count:1,text:norm(node.textContent),value:node.value,recorded,editable:node.isContentEditable||node instanceof HTMLTextAreaElement||node instanceof HTMLInputElement};
 `;

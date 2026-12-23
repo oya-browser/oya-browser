@@ -2113,6 +2113,7 @@
   const documentId = Math.random().toString(36).slice(2);
   const recordedSecrets = new Set();
   let typing = null; // { node, el, value }, the field being typed into
+  let arrows = []; // { e, node, t }, Up and Down pressed in a text field since its text last changed
   let focused = null; // { node, el }, captured before typing, so a label is never the typed text
 
   // Check at event time, not when flushing: a real edit may hide/remove its field.
@@ -2264,11 +2265,17 @@
 
   /** One `type` step per field, not one per keystroke. */
   function flushTyping() {
-    if (!typing) return;
-    const { node, el, value, t } = typing;
+    const [done, keys] = [typing, arrows];
     typing = null;
-    // Stamped at the last keystroke: a flush after control passed to the agent still counts.
-    pushStep({ action: 'type', el, t, text: value !== '' && isSecretField(node) ? secretPlaceholder(node) : value });
+    arrows = [];
+    if (done) {
+      const { node, el, value, t } = done;
+      // Stamped at the last keystroke: a flush after control passed to the agent still counts.
+      pushStep({ action: 'type', el, t, text: value !== '' && isSecretField(node) ? secretPlaceholder(node) : value });
+    }
+    // An arrow the page took moves through its suggestions; one it left alone only moved the caret.
+    for (const { e, t } of keys)
+      if (e.defaultPrevented) pushStep({ action: 'press_key', key: e.key, t, answered: true });
   }
 
   /** A field the person types into: a file input is chosen, not typed, and its upload is the step. */
@@ -2300,11 +2307,32 @@
     delete el.repeats;
   }
 
+  /** What tells a field apart when its page draws it again, or '' when nothing does. */
+  function fieldKey(node) {
+    const names = ['name', 'placeholder', 'aria-label'].map((name) => node.getAttribute(name) || '');
+    return names.some(Boolean) ? [node.tagName, node.type, ...names].join('\n') : '';
+  }
+
+  /** What a field holds now. */
+  const typedText = (node) => String((node.isContentEditable ? node.innerText : node.value) || '').slice(0, 2000);
+
+  /**
+   * Typing goes on in `node`: the same field, or the one drawn in its place, which already holds what was typed.
+   * Any other field ends it, a next question that only looks the same included: merging that would lose an answer.
+   */
+  function typingIn(node) {
+    if (!typing && arrows.length && arrows[0].node !== node) return flushTyping();
+    if (!typing || typing.node === node) return;
+    const key = !typing.node.isConnected && fieldKey(typing.node);
+    if (key && key === fieldKey(node) && typedText(node) === typing.value) typing.node = node;
+    else flushTyping();
+  }
+
   function onRecordFocus(e) {
     if (!recording) return;
     const hit = recordTarget(e);
     if (!typedInto(hit)) return;
-    if (typing && typing.node !== hit.node) flushTyping();
+    typingIn(hit.node);
     focused = { node: hit.node, el: recordedEl(hit.node, hit.type) };
   }
 
@@ -2312,7 +2340,8 @@
     if (!recording) return;
     const hit = recordTarget(e);
     if (!typedInto(hit)) return;
-    if (typing && typing.node !== hit.node) flushTyping();
+    typingIn(hit.node);
+    arrows = []; // the text now says it all, and new text starts the suggestions over
     const raw = hit.type === 'editable' ? hit.node.innerText || '' : hit.node.value || '';
     const el =
       (typing && typing.node === hit.node && typing.el) ||
@@ -2321,7 +2350,7 @@
     typing = { node: hit.node, el, value: String(raw).slice(0, 2000), t: Date.now() };
   }
 
-  let pressed = null; // { hit, el, x, y, clicked }, the element under the last pointerdown
+  let pressed = null; // { hit, el, x, y, t, clicked }, the element under the last pointerdown
 
   /**
    * Menus, selects and options often act on pointerdown and remove themselves
@@ -2331,17 +2360,26 @@
   function onRecordPointerDown(e) {
     if (!recording || e.button !== 0) return;
     const hit = recordTarget(e);
-    pressed = hit ? { hit, el: recordedEl(hit.node, hit.type), x: e.clientX, y: e.clientY, clicked: false } : null;
+    pressed = hit ? { hit, el: recordedEl(hit.node, hit.type), x: e.clientX, y: e.clientY, t: Date.now(), clicked: false } : null;
+  }
+
+  /** The press became a native drag, which ends without a pointerup: it is no click, however the page is left. */
+  function onRecordPointerCancel() {
+    pressed = null;
   }
 
   /** A press that no click follows (its element was removed first) is recorded as the click. */
   function onRecordPointerUp(e) {
     const press = pressed;
-    if (!recording || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLOP_PX) return;
+    if (!recording || !press) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLOP_PX) {
+      pressed = null; // a drag or a text selection, not a click
+      return;
+    }
     setTimeout(() => {
       if (press.clicked || pressed !== press) return;
       pressed = null;
-      recordClick(press.hit, press.el, 1);
+      recordClick(press.hit, press.el, 1, press.t);
     }, PRESS_CLICK_MS);
   }
 
@@ -2376,21 +2414,22 @@
     if (found) recordClick(found.hit, found.el, e.detail);
   }
 
-  /** Records a click on `hit` (with `el` when it was captured before the element changed). */
-  function recordClick(hit, el, detail) {
+  /** Records a click on `hit` (with `el` when it was captured before the element changed, and `t` when it was pressed earlier). */
+  function recordClick(hit, el, detail, t) {
     // A click inside the field being typed into is the caret moving, not a step.
     if (typing && typing.node === hit.node) return;
     flushTyping();
-    if (hit.node.tagName === 'SELECT') return; // the change event carries the option
+    // The change event carries the option, or where a slider was put: clicking a slider again would move it to its middle.
+    if (hit.node.tagName === 'SELECT' || (hit.node.tagName === 'INPUT' && hit.node.type === 'range')) return;
     // Enter on a focused button, and Enter submitting a form, arrive as a key *and* as
     // a click the browser synthesized (detail 0). The key was already delivered,
     // so omit the synthesized click instead of replaying the submit twice.
     if (detail === 0 && lastKey && ['Enter', ' '].includes(lastKey.key) && Date.now() - lastKey.t < 1000) return;
     lastKey = null;
     flushWheel();
-    for (const host of hoversFor(hit.node)) pushStep({ action: 'hover', el: hoverEl(host, hit.node) });
+    for (const host of hoversFor(hit.node)) pushStep({ action: 'hover', el: hoverEl(host, hit.node), t });
     noteClickedTrigger(hit.node);
-    pushStep({ action: 'click', el: el || recordedEl(hit.node, hit.type) });
+    pushStep({ action: 'click', el: el || recordedEl(hit.node, hit.type), t });
   }
 
   /** The element under a trusted event, as a button, when it is showing. */
@@ -2552,6 +2591,14 @@
     pushStep({ action: 'scroll', direction, amount: Math.round(Math.abs(done.dy)), t: done.t });
   }
 
+  /**
+   * The person left the field, unless the page only replaced it: a field being removed says it changed while it
+   * is still on the page, so this looks once the page is done, and typingIn carries on in the new one.
+   */
+  function endTyping(node) {
+    if (typing && typing.node === node && node.isConnected) flushTyping();
+  }
+
   function onRecordChange(e) {
     if (!recording) return;
     const hit = fileTarget(e) || recordTarget(e);
@@ -2569,7 +2616,7 @@
           option: String(opt.label || opt.textContent || '').trim(),
         });
     } else if (TEXTUAL.has(hit.type)) {
-      flushTyping();
+      setTimeout(endTyping, 0, hit.node);
     }
   }
 
@@ -2599,16 +2646,29 @@
     return option && recordVisible(option) ? option : null;
   }
 
+  /** An Up or Down that may move through a text field's suggestions; whether it did shows once the page has seen it. */
+  function suggestionArrow(e, target) {
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    // Not a number or date, which an arrow changes, nor a code editor's textarea, where it moves the caret.
+    const suggests =
+      target.tagName === 'TEXTAREA'
+        ? target.getAttribute('role') === 'combobox'
+        : target.tagName === 'INPUT' && /^(text|search|email|url|tel)$/.test(target.type);
+    return suggests && recordVisible(target);
+  }
+
   function onRecordKey(e) {
     if (!recording || !e.isTrusted) return;
     const target = e.composedPath?.()[0] || e.target;
     const option = e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && activeOption(target);
     if (option) {
+      arrows = []; // the click names the suggestion they led to
       flushTyping();
       lastKey = { key: e.key, t: Date.now() };
       pushStep({ action: 'click', el: recordedEl(option, getInteractiveType(option) || 'button') });
       return;
     }
+    if (suggestionArrow(e, target)) arrows.push({ e, node: target, t: Date.now() });
     const nav = NAV_KEYS.has(e.key);
     if (!RECORD_KEYS.has(e.key) && !(nav && navKeyCounts(e, target))) return;
     // Tab with nothing focused only starts moving through the page: nothing to replay.
@@ -2626,6 +2686,14 @@
   /** Leaving the page (address bar, back, closing the tab) ends the typing in progress. */
   function onRecordLeave() {
     if (document.visibilityState === 'hidden') flushTyping();
+  }
+
+  /** Search suggestions often leave on the press itself, so no pointerup or click ever comes: the press is the click. */
+  function onRecordPageHide() {
+    const press = pressed;
+    pressed = null;
+    if (recording && press && !press.clicked) recordClick(press.hit, press.el, 1, press.t);
+    flushTyping();
   }
 
   function onUnsupportedInteraction(event) {
@@ -2653,15 +2721,17 @@
   document.addEventListener('wheel', onRecordWheel, { capture: true, passive: true });
   document.addEventListener('pointerdown', onRecordPointerDown, true);
   document.addEventListener('pointerup', onRecordPointerUp, true);
+  document.addEventListener('pointercancel', onRecordPointerCancel, true);
   document.addEventListener('keydown', onRecordKey, true);
   document.addEventListener('visibilitychange', onRecordLeave, true);
-  window.addEventListener('pagehide', flushTyping, true);
+  window.addEventListener('pagehide', onRecordPageHide, true);
 
   window.__acRecordStart = function () {
     if (!recording) {
       recorded = [];
       recordedSecrets.clear();
       typing = null;
+      arrows = [];
       focused = null;
       lastKey = null;
       pressed = null;
@@ -2676,6 +2746,7 @@
     recorded = [];
     recordedSecrets.clear();
     typing = null;
+    arrows = [];
     focused = null;
     lastKey = null;
     pressed = null;

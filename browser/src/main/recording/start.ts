@@ -115,8 +115,17 @@ export class RecordingStart {
     const recorder = this.recorder;
     const url: string | undefined = recorder.deps.tabs.getActiveView()?.webContents.getURL();
     if (!url || !WEB_URL.test(url)) return;
+    if (this.startsOnBotCheck()) return;
     if (!resume) recorder.pushRecordedStep({ action: 'navigate', url, start: true });
     else if (this.resumedElsewhere(url)) recorder.pushRecordedStep({ action: 'navigate', url });
+  }
+
+  /** Notes a bot check the person starts on. The page behind it is where the replay starts (Recorder.receive). */
+  private startsOnBotCheck(): boolean {
+    const { checks, names, deps } = this.recorder;
+    const host = checks.botCheckIn(deps.tabs.activeTabId);
+    if (host) checks.noteBotCheck(host, names.recordingTab(deps.tabs.activeTabId), Date.now());
+    return !!host;
   }
 
   /**

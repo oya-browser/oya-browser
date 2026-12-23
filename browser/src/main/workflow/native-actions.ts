@@ -4,6 +4,7 @@ import type { CommandParams } from '../actions/types.ts';
 import type { Step } from '../../workflow/index.ts';
 import { nativeValue } from './native-preflight.ts';
 import type { TargetRead } from './native-target.ts';
+import { StepError } from './step-error.ts';
 /** Exact native input surface. */
 interface Surface {
   /** Production native driver. */ driver: PageDriver;
@@ -92,7 +93,7 @@ class NativeResponse {
   };
   /** Refuse a missing or failed response. */
   check(): void {
-    if (this.failure) throw new Error(this.failure);
+    if (this.failure) throw new StepError(this.failure);
   }
 }
 

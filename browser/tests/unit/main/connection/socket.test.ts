@@ -409,7 +409,11 @@ describe('ControlSocket', () => {
     });
     ctx.control.connect({ mode: 'agent', revision: 1 });
     const press = mock.fn(async () => {});
-    const webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false });
+    const webContents = Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      getURL: () => 'about:blank',
+      getTitle: () => '',
+    });
     const tab = { id: 1, view: { webContents }, ready: Promise.resolve() };
     const store: any = { list: () => [], save() {} };
     ctx.workspace = new Workspace({
@@ -480,6 +484,26 @@ describe('ControlSocket', () => {
     assert.equal(ctx.workspace.run.status, 'stopped');
     assert.equal(press.mock.callCount(), 0);
     assert.deepEqual(FakeWs.made[1].sent, []);
+  });
+
+  it('tells a remote caller at once that a website wants a person, and stops the run', async () => {
+    const { draft, press } = pausedWorkflow();
+    const running = ctx.commands.handleCommand({ id: 'remote', action: 'workflow', params: { draft } });
+    await flush();
+    await flush();
+    ctx.workspace.receive({
+      type: 'event',
+      event: { status: 'paused', message: 'Paused: bot check on shop.test', notice: 'Answer it' },
+    });
+    mock.timers.tick(200);
+    await running;
+    const { data } = FakeWs.made[0].sent.find((m: any) => m.id === 'remote' && m.data);
+    assert.equal(data.status, 'failed');
+    assert.match(data.error, /^Paused: bot check on shop\.test\. A person must answer it/);
+    mock.timers.tick(1000);
+    await flush();
+    assert.equal(press.mock.callCount(), 0);
+    assert.equal(ctx.workspace.busy(), false);
   });
 
   it('leaves a locally started Studio validation running when the server disconnects', async () => {

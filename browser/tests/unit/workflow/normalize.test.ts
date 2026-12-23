@@ -102,3 +102,8 @@ describe('normalizeDraft', () => {
     assert.throws(() => normalizeDraft({ steps: [{ id: 'a' }, { id: 'a' }] }), /unique/);
   });
 });
+
+it('keeps the mark of an arrow the page took, and drops it once the step presses another key', () => {
+  const marked = (key: string) => normalizeStep({ action: 'press_key', key, answered: true }).answered;
+  assert.deepEqual([marked('ArrowDown'), marked('ArrowUp'), marked('Enter')], [true, true, undefined]);
+});

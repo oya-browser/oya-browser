@@ -3,16 +3,18 @@ import timers from 'node:timers/promises';
 import type { Draft, Step } from '../../workflow/index.ts';
 import { redact, normalizeDraft } from '../../workflow/index.ts';
 import type { DriverTab, PageDriver } from '../actions/driver.ts';
-import { withinTime } from '../../shared/within-time.ts';
 import type { RunOptions, ValidationControl, ValidationSession } from './validation.ts';
 import type { WorkerMessage } from './runs.ts';
 import { VALIDATION, NATIVE_VALIDATION } from './constants.ts';
 import { nativePreflight, nativeValues, nativeValue } from './native-preflight.ts';
 import type { TargetRead } from './native-target.ts';
 import { NativeTargets, type Selection } from './native-run-targets.ts';
-import { evidenceOmitted } from './native-report.ts';
+import { evidenceOmitted, failureMessage, mismatchReason, missReason } from './native-report.ts';
 import { nativeAssertion } from './native-actions.ts';
 import { executeNative } from './native-executor.ts';
+import { StepError, waitReason } from './step-error.ts';
+import { awaitPerson, checkIn } from './native-person.ts';
+import { RunTabs } from './native-run-tabs.ts';
 import { workflowFiles, type WorkflowFile } from './native-files.ts';
 /** Composition root supplies only protected tabs and production native page actions. */
 export interface NativeValidationDeps {
@@ -36,7 +38,7 @@ class NativeValidation {
   /** Preflight-approved bounded file snapshots. */
   private readonly files: Map<string, WorkflowFile[]>;
   /** Fully resolved variables. */ private readonly vars: Record<string, unknown>;
-  /** Exact tab objects by recorded name. */ private readonly tabs = new Map<string, DriverTab>();
+  /** The run's own tabs. */ private readonly tabs: RunTabs;
   /** Paused between native operations. */ private paused = false;
   /** Stop interrupts a pending pause without retaining a timer or command slot. */
   private readonly stop = new AbortController();
@@ -49,6 +51,7 @@ class NativeValidation {
   constructor(deps: NativeValidationDeps, vars: Record<string, unknown>, files: Map<string, WorkflowFile[]>) {
     this.deps = deps;
     this.files = files;
+    this.tabs = new RunTabs(deps);
     this.targets = new NativeTargets(deps, vars);
     this.vars = vars;
     this.single = deps.options.command === 'step';
@@ -76,13 +79,10 @@ class NativeValidation {
     this.deps.event(redact(message, secrets));
   }
   /** Preserve the workspace event contract. */
-  private progress(status: string): void {
-    const event = { at: Date.now(), kind: 'step', stepId: this.current?.id, status };
-    const synthetic = ['select_option', 'upload_file'].includes(this.current?.action || '');
-    this.emit({
-      type: 'event',
-      event: { ...event, ...(synthetic && status === 'passed' ? { inputEvents: 'synthetic' } : {}) },
-    });
+  private progress(status: string, said: object = {}): void {
+    const event = { at: Date.now(), kind: 'step', stepId: this.current?.id, status, ...said };
+    const synthetic = status === 'passed' && ['select_option', 'upload_file'].includes(this.current?.action || '');
+    this.emit({ type: 'event', event: { ...event, ...(synthetic ? { inputEvents: 'synthetic' } : {}) } });
   }
   /** Paused runs consume no command slot. */
   private async held(): Promise<void> {
@@ -91,44 +91,30 @@ class NativeValidation {
         this.wake = resolve;
       });
     this.wake = undefined;
-    if (this.stop.signal.aborted) throw new Error('Run stopped');
+    this.running();
+  }
+  /** Pauses inside a step, saying so: without the event Continue would stay off. */
+  private async waitPaused(said?: object): Promise<void> {
+    this.paused = true;
+    this.progress('paused', said);
+    await this.held();
+    this.progress('running');
   }
   /** Recheck control before every native operation and balance admission on failures. */
   private async admitted<T>(operation: () => Promise<T>): Promise<T> {
-    await this.held();
+    await (this.paused ? this.waitPaused() : this.held());
     const finish = await this.deps.control.beginLocalCommand();
     try {
-      if (this.stop.signal.aborted) throw new Error('Run stopped');
+      this.running();
       return await operation();
     } finally {
       finish();
     }
   }
-  /** Only exact tabs retained by this run may be read or driven. */
-  private tab(step: Step): DriverTab {
-    const tab = this.tabs.get(step.tab);
-    if (!tab || !this.deps.tabs().includes(tab) || tab.view.webContents.isDestroyed())
-      throw new Error('Validation tab is unavailable');
-    return tab;
-  }
-  /** Retire prior run tabs and open protected tabs for recorded names. */
-  private async prepare(): Promise<void> {
-    await this.admitted(async () => {
-      for (const id of this.deps.leftOpen || []) this.deps.closeTab(id);
-      this.deps.leftOpen?.clear();
-      for (const name of tabNames(this.deps.draft)) await this.open(name);
-    });
-  }
-  /** Never drive a partially initialized tab; plain about:blank (stock Electron rejects `about:blank#name`). */
-  private async open(name: string): Promise<void> {
+  /** Every native step rechecks this between awaits. */
+  private readonly running = (): void => {
     if (this.stop.signal.aborted) throw new Error('Run stopped');
-    const id = this.deps.createTab('about:blank');
-    const tab = this.deps.tabs().find((t) => t.id === id);
-    if (!tab) throw new Error('Validation tab is unavailable');
-    this.tabs.set(name, tab);
-    this.deps.leftOpen?.add(id);
-    await withinTime(Promise.resolve(tab.ready), VALIDATION.TAB_OPEN_MS, 'Native validation tab did not open');
-  }
+  };
   /** Run in order; never resubmit a possibly completed input action. */
   private async run(): Promise<void> {
     const result = await this.outcome();
@@ -147,16 +133,15 @@ class NativeValidation {
   }
   /** Success is reported only after all enabled steps acknowledge completion. */
   private async complete(): Promise<WorkerMessage> {
-    await this.prepare();
+    await this.admitted(() => this.tabs.prepare(this.running));
     await this.steps();
+    await this.endClear();
     const assertions = this.deps.draft.steps.filter((s) => s.enabled && s.action.startsWith('assert_')).length;
     return { type: 'finished', status: 'succeeded', assertions };
   }
   /** Preserve breakpoint, step and run-to controls at boundaries. */
   private async steps(): Promise<void> {
-    for (const step of this.deps.draft.steps.filter((s) => s.enabled)) {
-      await this.step(step);
-    }
+    for (const step of this.deps.draft.steps.filter((s) => s.enabled)) await this.step(step);
   }
   /** One completed step may pause its successor without repeating a breakpoint on resume. */
   private async step(step: Step): Promise<void> {
@@ -169,16 +154,22 @@ class NativeValidation {
     if (this.deps.options.evidence) this.emit(evidenceOmitted(step.id));
     if (this.single || step.id === this.deps.options.runTo) this.paused = true;
   }
+  /** A run that ends on a bot check did not get where the recording did: it waits for the person like any other step. */
+  private async endClear(): Promise<void> {
+    this.inputIssued = false;
+    if (await this.askedPerson(this.tabs.all())) this.progress('passed');
+  }
+  /** Whether one of `tabs` made the run wait for a person to answer a bot check. */
+  private askedPerson(tabs: DriverTab[]): Promise<boolean> {
+    return awaitPerson(tabs, this.stop.signal, (said) => this.waitPaused(said));
+  }
   /** Unknown input outcomes are distinct from inspection failures. */
   private fail(error: unknown): WorkerMessage {
-    const status = this.inputIssued ? 'outcome-unknown' : this.stop.signal.aborted ? 'stopped' : 'failed';
+    const sent = this.inputIssued;
+    const status = sent ? 'outcome-unknown' : this.stop.signal.aborted ? 'stopped' : 'failed';
     this.progress(status);
-    return {
-      type: 'finished',
-      status,
-      stepId: this.current?.id,
-      error: status === 'stopped' ? 'Run stopped' : failureMessage(error),
-    };
+    const said = failureMessage(error, this.deps.draft, this.current, sent);
+    return { type: 'finished', status, stepId: this.current?.id, error: status === 'stopped' ? 'Run stopped' : said };
   }
   /** Checkpoints release the gate for the human. */
   private async execute(step: Step): Promise<void> {
@@ -191,40 +182,53 @@ class NativeValidation {
     if (step.action === 'pause') return timers.setTimeout(step.ms, undefined, { signal: this.stop.signal });
     await this.poll(step);
   }
-  /** Retry only read-only checks, never input. */
+  /**
+   * Tries until the step's timeout, but never again once input may have reached the page. A page still sliding,
+   * covered by its own spinner or redrawing itself is waited for, the way a person would.
+   */
   private async poll(step: Step): Promise<void> {
-    const deadline = Date.now() + step.timeout;
-    do {
-      if (await this.admitted(() => this.attempt(step))) return;
-      if (Date.now() >= deadline) throw new Error('Native workflow target or assertion did not match before timeout');
+    let deadline = Date.now() + step.timeout;
+    for (;;) {
+      if (await this.askedPerson([this.tabs.of(step)])) deadline = Date.now() + step.timeout;
+      const reason = await this.admitted(() => this.tried(step));
+      if (!reason) return;
+      if (Date.now() >= deadline && !checkIn([this.tabs.of(step)])) throw new StepError(reason);
       await delay(NATIVE_VALIDATION.POLL_MS);
-    } while (!this.stop.signal.aborted);
-    throw new Error('Run stopped');
+    }
   }
-  /** Read and dispatch within one admission. */
-  private async attempt(step: Step): Promise<boolean> {
-    const tab = this.tab(step);
+  /** One attempt: '' when the step is done, or why to try again. Throws when trying again is wrong or useless. */
+  private async tried(step: Step): Promise<string> {
+    try {
+      return await this.attempt(step);
+    } catch (error) {
+      if (this.inputIssued || this.stop.signal.aborted) throw error;
+      this.tabs.of(step);
+      return waitReason(error);
+    }
+  }
+  /** Read and dispatch within one admission; '' when done, else what was not there yet. */
+  private async attempt(step: Step): Promise<string> {
+    const tab = this.tabs.of(step);
     const selected = await this.targets.select(step, tab);
-    if (step.candidates.length && !selected) return false;
+    this.running();
+    this.tabs.of(step);
+    if (step.candidates.length && !selected) return missReason(this.targets.matches);
     if (step.action.startsWith('assert_') || step.action === 'wait') return this.assertion(step, selected?.read);
-    if (this.stop.signal.aborted) throw new Error('Run stopped');
-    this.tab(step);
     await this.input(step, selected);
-    return true;
+    return '';
   }
   /** Assertions never dispatch input and may therefore be retried. */
-  private assertion(step: Step, read?: TargetRead): boolean {
-    return nativeAssertion(step, nativeValue(step.expected, this.vars), read, this.tab(step).view.webContents.getURL());
+  private assertion(step: Step, read?: TargetRead): string {
+    const expected = nativeValue(step.expected, this.vars);
+    const url = this.tabs.of(step).view.webContents.getURL();
+    return nativeAssertion(step, expected, read, url) ? '' : mismatchReason(step.action, url, expected);
   }
-  /** Dispatch once and conservatively report uncertain outcome if any native action fails. */
+  /** Dispatch once; from the first event that may reach the page, a failure leaves the outcome unknown. */
   private async input(step: Step, selected?: Selection): Promise<void> {
-    this.inputIssued = true;
-    const tab = this.tab(step);
-    const guard = (): void => {
-      if (this.stop.signal.aborted) throw new Error('Run stopped');
-      this.tab(step);
-    };
-    await executeNative({ driver: this.deps.driver, tab, step, vars: this.vars, selected, files: this.files, guard });
+    const guard = (): void => (this.running(), void this.tabs.of(step));
+    const sent = (): void => void (this.inputIssued = true);
+    const [{ vars, files }, tab] = [this, this.tabs.of(step)];
+    await executeNative({ driver: this.deps.driver, tab, step, vars, selected, files, guard, sent });
   }
 }
 /** Slow playback and explicit pauses both release promptly when the run stops. */
@@ -232,10 +236,6 @@ async function pace(value: unknown, signal: AbortSignal) {
   const slowMo = Math.min(Math.max(Number(value) || 0, 0), VALIDATION.MAX_SLOW_MO_MS);
   if (slowMo) await timers.setTimeout(slowMo, undefined, { signal });
 }
-
-/** Timed pauses never need a tab of their own. */
-const tabNames = (draft: Draft) =>
-  new Set(draft.steps.filter((step) => step.enabled && step.action !== 'pause').map((step) => step.tab));
 
 /** Unsupported drafts are refused before any browser side effect. */
 export async function validateNative(input: NativeValidationDeps): Promise<ValidationSession> {
@@ -250,11 +250,4 @@ export async function validateNative(input: NativeValidationDeps): Promise<Valid
 /** Preserve immutable run semantics before the first asynchronous ownership change. */
 function snapshot(input: NativeValidationDeps): NativeValidationDeps {
   return { ...input, draft: normalizeDraft(structuredClone(input.draft)), options: structuredClone(input.options) };
-}
-
-/** Native isolated execution may reject with an Error from a different V8 realm. */
-function failureMessage(error: unknown): string {
-  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string')
-    return error.message;
-  return typeof error === 'string' ? error : 'Native validation failed';
 }

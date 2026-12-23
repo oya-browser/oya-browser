@@ -2,6 +2,7 @@
 import type { WebFrameMain } from 'electron';
 import type { DriverTab, PageDriver } from '../actions/driver.ts';
 import { evaluateFrame } from '../native/index.ts';
+import { StepError } from './step-error.ts';
 /** Browser-owned child token; never derive frame identity from names, indices or URLs. */
 interface OwnerFrame extends WebFrameMain {
   /** Identity in its parent renderer. */ _oyaOwnerFrameToken?: () => string;
@@ -74,7 +75,8 @@ export class NativeScope {
 async function child(parent: WebFrameMain, selector: string): Promise<Hop> {
   const code = `(() => { const s=${JSON.stringify(selector)}, nodes=document.querySelectorAll(s); if(nodes.length!==1 || !nodes[0].matches('iframe,frame'))throw Error('Workflow frame owner is missing or ambiguous'); return globalThis.__oyaNativeRecording?.ownerToken(s); })()`;
   const token = await evaluateFrame(parent, code);
-  if (typeof token !== 'string' || !token) throw Error('Native workflow frame owner capability unavailable');
+  if (typeof token !== 'string' || !token)
+    throw new StepError('Native workflow frame owner capability unavailable', true);
   const found = (parent.frames as OwnerFrame[]).filter((f) => f._oyaOwnerFrameToken?.() === token);
   if (found.length !== 1 || parent.detached) throw Error('Workflow frame changed');
   return { parent, child: found[0], selector, token };

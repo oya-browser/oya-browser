@@ -252,7 +252,10 @@ engine are separate concerns; this requirement governs the control architecture.
   hit-tests every parent and respects page zoom. Rotated/non-invertible frame
   transforms fail explicitly rather than guessing coordinates.
   Empty replacements clear fields; stop/takeover/document replacement fences
-  further input. Assertions may retry, but uncertain input never replays. Upload
+  further input. A step waits for its target until its timeout (moving, covered, disabled,
+  redrawn), but once input may have reached the page it never replays. A website's own bot
+  check (`main/tabs/bot-check.ts`) pauses the run for the person, and a recording keeps only
+  a turned-off note of it; Oya never answers one. Upload
   files are explicit absolute regular-file paths snapshotted before browser side
   effects, capped at 16 MiB each and 32 MiB per run. Only file bytes/basenames/MIME
   metadata reach the selected input, never local paths. Upload and option selection
@@ -662,6 +665,7 @@ are external prerequisites; missing configuration never enables unsigned distrib
 | `npm run typecheck`, `npm run build`                          | `tsc --noEmit`; electron-vite into `out/`                                                     |
 | `npm run test:shell`, `test:control`                          | the shell and the control handoff in real Electron; `test:shell` saves screenshots            |
 | `npm run test:recording`, `test:workflow`                     | both require explicit Oya native engine; workflow runs the native supported-subset regression |
+| `npm run test:recorder-evals`                                 | `qa/recorder-evals`: records and replays flows in the real app; `-- --live` for sites         |
 | `npm run test:identity`                                       | page identity vs request headers, passkeys, permissions, in real Electron                     |
 | `npm run test:agent`, `test:model-sync`, `test:routines-sync` | server commands, model settings and routines against a local or fake server                   |
 | `npm run test:sync`                                           | a login survives a server outage: real app and real local server                              |

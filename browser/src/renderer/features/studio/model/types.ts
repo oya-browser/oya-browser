@@ -162,6 +162,8 @@ export interface Run {
   events: RunEvent[];
   /** The repairs it found. */
   repairs: Repair[];
+  /** What a paused run waits for the person to do. */
+  notice?: string;
   /** Why it failed. */
   error?: string;
   /** How many assertions passed. */

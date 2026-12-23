@@ -6,6 +6,28 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Test pauses on a site's bot check, such as Google's or Cloudflare's, and says a person has to answer it. It goes on when you press Continue. Oya never answers one itself.
+
+### Changed
+
+- Test waits for a step's target while the page is moving, covered or still loading, up to the step's timeout. It never repeats input that may have reached the page.
+
+- A failed step says why in plain words, such as "its target is disabled."
+
+### Fixed
+
+- Recording a search: a suggestion that opens as you press the mouse is recorded, and a result link whose middle is empty space is clicked on replay.
+
+- A suggestion picked with the arrow keys replays as that suggestion. Before, Test could search for the shorter text and report success.
+
+- A bot check is no longer recorded as a step's result, and a run that ends on one no longer reports success.
+
+- Sliders, one-time-code boxes and fields a page redraws while you type are recorded correctly.
+
+- Pressing Pause while a step waits shows Paused and leaves Continue on.
+
 ## [1.0.404](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.404) · 2026-12-22
 
 ### Added

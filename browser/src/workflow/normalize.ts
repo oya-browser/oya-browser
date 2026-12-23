@@ -138,6 +138,8 @@ function stepExtras(raw: Raw, step: Partial<Step>): void {
     step.amount = Math.min(STEP.MAX_SCROLL, Math.abs(Number(raw.amount)) || STEP.DEFAULT_SCROLL);
   if (raw.t) step.t = Number(raw.t);
   if (raw.start) step.start = true;
+  // Only an arrow may be pressed again: a step edited to Enter must never keep the mark.
+  if (raw.answered === true && ['ArrowUp', 'ArrowDown'].includes(String(raw.key))) step.answered = true;
 }
 
 /** Where the step acts: its locators, recorded element, tab, frames and timeout. */

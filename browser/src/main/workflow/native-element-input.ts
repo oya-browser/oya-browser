@@ -6,11 +6,13 @@ import type { NativeSelection } from './native-target-operations.ts';
 import type { NativePoint } from './native-scope.ts';
 import { targetOperation, targetPoint } from './native-target-operations.ts';
 import { NATIVE_VALIDATION } from './constants.ts';
+import { NOT_READY, StepError } from './step-error.ts';
 /** Input dispatch remains owned by the admitted run across every asynchronous native boundary. */
 export interface ElementInput {
   /** Production native devices. */ driver: PageDriver;
   /** Exact selected node. */ target: NativeSelection;
   /** Stop/tab ownership check. */ guard(): void;
+  /** The next line reaches the page: from here the step is never tried again. */ sent(): void;
 }
 /** Move to the exact target, then recheck geometry before a trusted button event. */
 async function readyPointer(input: ElementInput): Promise<{ /** Point x. */ x: number; /** Point y. */ y: number }> {
@@ -37,7 +39,7 @@ async function pointerReady(input: ElementInput, point: NativePoint, deadline: n
   input.guard();
   if (await targetOperation<boolean>(input.target, 'pointerReached')) return true;
   input.guard();
-  if (Date.now() >= deadline) throw Error('Workflow native pointer did not reach the target');
+  if (Date.now() >= deadline) throw new StepError(NOT_READY);
   nativePointer(input.target.scope.tab.view, { type: 'mouseMove', ...point });
   return false;
 }
@@ -52,15 +54,19 @@ async function paintedPoint(input: ElementInput) {
   input.guard();
   return point;
 }
-/** Native click counts preserve browser double-click behavior without synthetic DOM events. */
+/** One native press; its click count is what makes a second one a double-click, without synthetic DOM events. */
+function pressAt(input: ElementInput, point: NativePoint, clickCount: number): void {
+  input.guard();
+  const button = { ...point, button: 'left' as const, clickCount };
+  nativePointer(input.target.scope.tab.view, { type: 'mouseDown', ...button });
+  nativePointer(input.target.scope.tab.view, { type: 'mouseUp', ...button });
+}
+/** Clicks, once or twice, and waits for a navigation the click started. */
 export async function clickElement(input: ElementInput, double = false): Promise<void> {
   await actionNavigation(input.target.scope.tab.view, async () => {
     const point = await readyPointer(input);
-    for (let count = 1; count <= (double ? NATIVE_VALIDATION.DOUBLE_CLICK : 1); count++) {
-      input.guard();
-      nativePointer(input.target.scope.tab.view, { type: 'mouseDown', ...point, button: 'left', clickCount: count });
-      nativePointer(input.target.scope.tab.view, { type: 'mouseUp', ...point, button: 'left', clickCount: count });
-    }
+    input.sent();
+    for (let count = 1; count <= (double ? NATIVE_VALIDATION.DOUBLE_CLICK : 1); count++) pressAt(input, point, count);
   });
 }
 /** Hover uses the native mouse path and rejects covered target owners. */
@@ -80,7 +86,8 @@ export async function typeElement(input: ElementInput, text: string): Promise<vo
   await awaitFocus(input);
   await input.driver.keyboard.clear(input.target.scope.tab.view);
   await typeCharacters(input, text);
-  await focused(input);
+  // No focus check after the last character: a one-time-code box moves on to the next one by itself.
+  input.guard();
 }
 /** Focus is checked in the exact child document after every awaited native edit. */
 async function focused(input: ElementInput): Promise<void> {
@@ -91,12 +98,15 @@ async function focused(input: ElementInput): Promise<void> {
 /** Explicit special-input assignment follows the same input/change contract as standalone workflow fill. */
 async function setSpecialValue(input: ElementInput, text: string): Promise<void> {
   input.guard();
+  input.sent();
   await targetOperation(input.target, 'fillValue', { value: text });
   input.guard();
 }
 /** Native isolated DOM option selection preserves label matching, form events and actual selected value. */
 export async function selectElement(input: ElementInput, label: string): Promise<void> {
+  await targetOperation(input.target, 'selectable', { value: label });
   input.guard();
+  input.sent();
   await targetOperation(input.target, 'select', { value: label });
   input.guard();
 }
@@ -109,12 +119,12 @@ function unchangedPoint(
   const moved =
     Math.abs(before.x - after.x) > NATIVE_VALIDATION.POINT_TOLERANCE ||
     Math.abs(before.y - after.y) > NATIVE_VALIDATION.POINT_TOLERANCE;
-  if (moved) throw Error('Workflow target moved before input');
+  if (moved) throw new StepError('its target kept moving.');
 }
 /** Stop and focus loss interrupt long typing runs before another character is emitted. */
 async function typeCharacters(input: ElementInput, text: string): Promise<void> {
   for (const char of text) {
-    await focused(input);
+    await awaitFocus(input);
     await input.driver.keyboard.type(input.target.scope.tab.view, char);
   }
 }
@@ -125,13 +135,13 @@ async function awaitFocus(input: ElementInput): Promise<void> {
   while (!(await focusReady(input, deadline)))
     await new Promise((resolve) => setTimeout(resolve, NATIVE_VALIDATION.POLL_MS));
 }
-/** Retry only pending native focus, never detached nodes or changed control. */
+/** Retry only pending native focus, never changed control. */
 async function focusReady(input: ElementInput, deadline: number): Promise<boolean> {
   try {
     await focused(input);
     return true;
   } catch (error) {
-    if (!String(error).includes('Workflow input focus changed') || Date.now() >= deadline) throw error;
+    if (!(error instanceof StepError) || Date.now() >= deadline) throw error;
     return false;
   }
 }

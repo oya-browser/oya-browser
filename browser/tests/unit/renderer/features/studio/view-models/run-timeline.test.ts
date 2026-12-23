@@ -93,6 +93,12 @@ describe('RunTimeline', () => {
     assert.equal(runTitle(null), 'Test this workflow');
     assert.equal(runTitle(run({ status: 'odd' })), 'odd');
     assert.equal(runSummary(run({ status: 'failed', error: 'Boom' })), 'Boom');
+    const asking = run({ status: 'paused', notice: 'Answer the check' });
+    assert.deepEqual(
+      [runTitle(asking), runSummary(asking)],
+      ['Paused: the website is asking for a person.', 'Answer the check'],
+    );
+    assert.equal(runTitle(run({ status: 'paused' })), 'Paused at a step.');
     assert.equal(runSummary(run({ status: 'succeeded', assertions: 2 })), '2 assertions passed.');
     assert.match(runSummary(run({ status: 'succeeded' })), /Add assertions/);
   });

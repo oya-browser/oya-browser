@@ -26,6 +26,7 @@ export const ACTION_NAMES: Readonly<Record<string, string>> = {
   assert_page: 'Check page',
   unsupported_frame: 'Not recorded: embedded frame',
   unsupported_drop: 'Not recorded: drag and drop',
+  unsupported_bot_check: 'Not recorded: bot check',
   unsupported_click: 'Not recorded: canvas click',
   checkpoint: 'Human checkpoint',
 };
@@ -205,6 +206,7 @@ export const SAY = {
   json: 'Workflow saved as JSON.',
   chrome: 'Saved for Chrome Recorder.',
   diagnostics: 'Diagnostics saved.',
+  runAsks: 'Paused: the website is asking for a person.',
   runIdle: 'Test this workflow',
   runWarning: 'A test run uses your current login and can change real data.',
   noAssertions: 'Actions completed. Add assertions to verify the outcome.',

@@ -15,7 +15,7 @@ import { RecordingStart } from './start.ts';
 import { PageChecks } from './outcomes.ts';
 import { RecordingMoves } from './moves.ts';
 import { appendStep, safeStep, sortFrom } from './steps.ts';
-import { MAX_RECORDED_STEPS } from './constants.ts';
+import { BOT_CHECK_STEP, MAX_RECORDED_STEPS } from './constants.ts';
 import type { PageOutput, RecordedStep, RecordingResult, RecordingTab } from './types.ts';
 
 /** The services the recorder uses; its channels reach it back through `recorder`. */
@@ -147,16 +147,14 @@ export class Recorder {
     if (!this.recording || id === undefined) return;
     for (const name of out.secrets || []) this.recordedSecrets.add(name);
     const tabName = this.names.recordingTab(id);
-    // A new tab's channel is made while it is still about:blank; its first steps
-    // happened on the page it is showing now.
-    const start = WEB_URL.test(startingUrl || '') ? startingUrl : view.webContents?.getURL?.();
-    this.markTabStart(tabName, start || '', out.steps);
-    for (const step of out.steps || []) this.pushRecordedStep({ ...step, tab: tabName });
+    const steps = this.checks.offBotCheck(id, view, out.steps || []);
+    this.markTabStart(tabName, this.checks.startOf(tabName, startingUrl, view), steps);
+    for (const step of steps) this.pushRecordedStep({ ...step, tab: tabName });
   }
 
   /** A tab's first recorded steps are preceded by the page it started on. */
   private markTabStart(tabName: string, startingUrl: string, steps: RecordedStep[] | undefined): void {
-    const fresh = !this.recordedSteps.some((step) => step.tab === tabName);
+    const fresh = !this.recordedSteps.some((step) => step.tab === tabName && step.action !== BOT_CHECK_STEP);
     if (!steps?.length || !fresh || !WEB_URL.test(startingUrl)) return;
     this.pushRecordedStep({ action: 'navigate', url: startingUrl, tab: tabName, t: (steps[0].t || Date.now()) - 1 });
   }

@@ -147,6 +147,26 @@ jobs:
       # compares them), and a passkey request must not hang. Needs openssl, which the runner has.
       - run: xvfb-run -a npm run test:identity --prefix browser
 
+  recorder-evals:
+    name: Recorder evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Reports without blocking until it has been green three times in a row here; then drop this line.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Stock Electron, the engine the desktop app ships; Playwright only launches it.
+      - run: npm ci --prefix browser
+      - run: npm ci --prefix ui
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: xvfb-run -a npm run test:recorder-evals --prefix browser
+        env:
+          JOBS: '2'
+
   lint:
     name: Lint and format
     runs-on: ubuntu-24.04

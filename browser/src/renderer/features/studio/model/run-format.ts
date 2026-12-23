@@ -10,15 +10,20 @@ import { actionName, isActive } from './studio-model.ts';
 import { sameTarget } from './step-format.ts';
 import type { Repair, Run, RunEvent, RunHistoryItem, Step, WorkspaceSnapshot } from './types.ts';
 
+/** Whether the run waits for the person to do something on the website. */
+const asks = (run: Run): boolean => run.status === 'paused' && !!run.notice;
+
 /** The heading: the status's title, the raw status if it has none, or the idle prompt. */
 export function runTitle(run: Run | null | undefined): string {
   if (!run) return SAY.runIdle;
+  if (asks(run)) return SAY.runAsks;
   return (Object.hasOwn(RUN_TITLES, run.status) && RUN_TITLES[run.status]) || run.status;
 }
 
-/** The line under the title: the error, what passed, or a warning. */
+/** The line under the title: the error, what the person must do, what passed, or a warning. */
 export function runSummary(run: Run | null | undefined): string {
   if (run?.error) return run.error;
+  if (run && asks(run)) return run.notice!;
   if (run?.status !== 'succeeded') return SAY.runWarning;
   return run.assertions ? `${run.assertions} assertions passed.` : SAY.noAssertions;
 }

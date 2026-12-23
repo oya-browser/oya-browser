@@ -52,6 +52,10 @@ export const NATIVE_VALIDATION = {
   CSS_RADIX: 16,
   DOUBLE_CLICK: 2,
   POINT_TOLERANCE: 1,
+  /** Elements inside a target tried for a spot to press when its own middle is not it. */
+  SPOT_NODES: 50,
+  /** How long a bot check may take to clear itself before the person is asked. */
+  BOT_CHECK_MS: 3000,
   CHOOSER_MS: 10000,
   FILE_BYTES: 16777216,
   FILE_TOTAL_BYTES: 33554432,

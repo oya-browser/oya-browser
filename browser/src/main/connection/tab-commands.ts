@@ -62,16 +62,27 @@ export function stopRemoteRun(workspace: CommandDeps['workspace']) {
   if (workspace?.run && remoteIds.has(workspace.run) && workspace.busy()) workspace.control('stop');
 }
 
-/** Waits for the run, and interrupts one that lost its connection or ran too long. */
+/** Why a run without its caller ended. */
+const LOST = 'Remote validation disconnected or exceeded its time limit. Check the website before retrying.';
+/** What a remote caller does about a bot check. */
+const ANSWER_FIRST = 'A person must answer it in this browser before the workflow is played again.';
+
+/** Waits for the run, and ends one that lost its connection, ran too long, or needs a person. */
 async function waitForWorkflow(deps: CommandDeps, run: object): Promise<void> {
   const workspace = deps.workspace!; // availableWorkspace saw it
   const started = Date.now();
   const active = () => workspace.run === run && workspace.busy();
-  while (active() && Date.now() - started < WORKFLOW_LIMIT_MS && deps.socket.ready) await sleep(WORKFLOW_POLL_MS);
+  const waits = () => active() && !workspace.run!.notice && deps.socket.ready;
+  while (waits() && Date.now() - started < WORKFLOW_LIMIT_MS) await sleep(WORKFLOW_POLL_MS);
   if (!active()) return;
   workspace.session?.dispose();
-  const error = 'Remote validation disconnected or exceeded its time limit. Check the website before retrying.';
-  workspace.receive({ type: 'finished', status: 'interrupted', error });
+  workspace.receive({ type: 'finished', ...unfinished(workspace.run!) });
+}
+
+/** How a run ended early reads to its caller. Nobody may be at this browser, so a bot check is reported at once, not at the time limit. */
+function unfinished(run: ActiveWorkspace['run'] & object) {
+  if (!run.notice) return { status: 'interrupted', error: LOST };
+  return { status: 'failed', error: `${run.events.at(-1)?.message}. ${ANSWER_FIRST}` };
 }
 
 /** Only one recording or validation at a time. */

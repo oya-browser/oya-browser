@@ -52,6 +52,8 @@ export interface Step {
   file?: string;
   /** The key a press_key step presses. */
   key?: string;
+  /** A recorded arrow the page took, to move through suggestions: replay presses it until the page takes it again. */
+  answered?: boolean;
   /** Which way a scroll step scrolls. */
   direction?: string;
   /** What an assertion expects. */

@@ -110,4 +110,67 @@ describe('page checks', () => {
     assert.equal(pageOf('https://a.test/x?q=1#top'), pageOf('https://a.test/x'));
     assert.notEqual(pageOf('https://a.test/#/active'), pageOf('https://a.test/#/done'));
   });
+
+  const SORRY = 'https://www.google.com/sorry/index?continue=x';
+  /** A step a page delivered now. */
+  const deliver = (action: string, more = {}) =>
+    recorder.receive(
+      view,
+      view.webContents.url,
+      { steps: [{ action, el: { text: 'Go', role: 'button' }, t: Date.now(), ...more }] },
+      1,
+    );
+
+  it('notes a bot check once, and records nothing done on it, however late it arrives', () => {
+    deliver('click');
+    mock.timers.tick(1);
+    moveTo(SORRY);
+    moveTo(SORRY + '&again=1');
+    deliver('click');
+    const onCheck = Date.now();
+    mock.timers.tick(10);
+    moveTo('https://www.google.com/search?q=x');
+    deliver('type', { text: 'left over', t: onCheck });
+    assert.deepEqual(
+      steps().map(([action]) => action),
+      ['navigate', 'click', 'unsupported_bot_check', 'assert_page'],
+    );
+    const note = recorder.recordedSteps[2];
+    assert.equal(note.enabled, false);
+    assert.match(note.captureIssue, /^www\.google\.com showed a bot check here/);
+    assert.equal(steps()[3][1], 'https://www.google.com/search?q=x');
+  });
+
+  it('records again once a check turns into the ordinary page without a navigation', () => {
+    view.webContents.title = 'Just a moment...';
+    moveTo('https://shop.test/account');
+    deliver('click');
+    view.webContents.title = 'Your account';
+    mock.timers.tick(10);
+    deliver('click', { t: Date.now() - 5 });
+    mock.timers.tick(10);
+    deliver('click');
+    assert.equal(steps().filter(([action]) => action === 'click').length, 1);
+  });
+
+  it('never checks that a replay ends on a bot check', () => {
+    deliver('click');
+    view.webContents.url = SORRY;
+    recorder.checks.finalPageCheck();
+    assert.ok(!steps().some(([action]) => action === 'assert_page'));
+  });
+
+  it('starts the replay on the page behind a bot check the recording began on', async () => {
+    await recorder.stopRecording();
+    view.webContents.url = SORRY;
+    await recorder.startRecording();
+    assert.deepEqual(steps(), [['unsupported_bot_check', '']]);
+    mock.timers.tick(10);
+    moveTo('https://www.google.com/search?q=x');
+    recorder.receive(view, SORRY, { steps: [{ action: 'click', el: { text: 'Go' }, t: Date.now() }] }, 1);
+    assert.deepEqual(steps().slice(1, 3), [
+      ['navigate', 'https://www.google.com/search?q=x'],
+      ['click', ''],
+    ]);
+  });
 });

@@ -6,7 +6,8 @@
  */
 import { normalizeStep, VOLATILE_PARAMS } from '../../workflow/index.ts';
 import { WEB_URL } from '../tabs/constants.ts';
-import { PAGE_CHECK_SETTLE_MS } from './constants.ts';
+import { BotChecks, botCheckNote } from './bot-checks.ts';
+import { BOT_CHECK_STEP, PAGE_CHECK_SETTLE_MS } from './constants.ts';
 import type { Recorder } from './recorder.ts';
 import type { RecordedStep, RecordingTab } from './types.ts';
 
@@ -34,6 +35,8 @@ interface Move {
   params: string[];
   /** When the move happened, in epoch milliseconds. */
   t: number;
+  /** The address it moved from. */
+  from: string;
 }
 
 /**
@@ -65,10 +68,9 @@ function changedParams(before: string, after: string): string[] {
   }
 }
 
-/** The index of the tab's last step recorded no later than `t`, or -1. */
+/** The index of the tab's last step recorded no later than `t`, or -1. What led to a bot check also led to the page behind it. */
 function lastIndexBefore(steps: RecordedStep[], tab: string, t: number): number {
-  for (let i = steps.length - 1; i >= 0; i--) if (steps[i].tab === tab && (steps[i].t ?? 0) <= t) return i;
-  return -1;
+  return steps.findLastIndex((s) => s.tab === tab && s.action !== BOT_CHECK_STEP && (s.t ?? 0) <= t);
 }
 
 /** The page a tab's steps last said it was on, or undefined. */
@@ -101,7 +103,7 @@ function moveOf(previous: string | undefined, url: string): Move | null {
   const samePage = pageOf(previous) === pageOf(url);
   const params = samePage ? changedParams(previous, url) : [];
   if (samePage && !params.length) return null;
-  return { url, params, t: Date.now() };
+  return { url, params, t: Date.now(), from: previous };
 }
 
 /** The active tab's address and recorded name. */
@@ -118,6 +120,8 @@ export class PageChecks {
   private readonly recorder: Recorder;
   /** Tab id → the page it is on now, to see a person's action move it. */
   private pageUrls = new Map<number, string>();
+  /** The bot checks met, and what was done on them. */
+  readonly botChecks = new BotChecks();
 
   /** `recorder` is the recording the checks are added to. */
   constructor(recorder: Recorder) {
@@ -130,11 +134,51 @@ export class PageChecks {
    */
   pageReached(tabId: number, url: string): void {
     if (!this.recorder.recording || !WEB_URL.test(url || '')) return;
+    this.botChecks.arrive(tabId);
     const move = moveOf(this.pageUrls.get(tabId), url);
     this.pageUrls.set(tabId, url);
     if (!move) return;
+    setTimeout(() => this.settled(tabId, move), PAGE_CHECK_SETTLE_MS);
+  }
+
+  /** A move has settled: a page is checked, a bot check only noted. */
+  private settled(tabId: number, move: Move): void {
+    if (!this.recorder.recording) return;
     const tab = this.recorder.names.recordingTab(tabId);
-    setTimeout(() => this.checkPage(tab, move), PAGE_CHECK_SETTLE_MS);
+    const host = this.botCheckIn(tabId);
+    if (!host) return this.checkPage(tab, move);
+    // The page behind the check is then reached from where the person was, not from the check.
+    if (this.noteBotCheck(host, tab, move.t)) this.pageUrls.set(tabId, move.from);
+    this.recorder.emitRecording();
+  }
+
+  /** The host showing a bot check in the tab, or undefined. */
+  botCheckIn(tabId: number | null | undefined): string | undefined {
+    const view = this.recorder.deps.tabs.list.find((t: RecordingTab) => t.id === tabId)?.view;
+    return tabId != null && view ? this.botChecks.showing(tabId, view.webContents) : undefined;
+  }
+
+  /** The steps a page delivered, without what was done on a bot check: a replay meets another one, or none. */
+  offBotCheck(tabId: number, view: RecordingTab['view'], steps: RecordedStep[]): RecordedStep[] {
+    this.botChecks.showing(tabId, view.webContents);
+    return steps.filter((step) => !this.botChecks.covers(tabId, step.t || Date.now()));
+  }
+
+  /**
+   * Where a tab's first steps happened. Its channel can be made while it is still about:blank, or on a bot check;
+   * they then happened on the page it is showing now.
+   */
+  startOf(tab: string, startingUrl: string, view: RecordingTab['view']): string {
+    const first = this.recorder.recordedSteps.find((step) => step.tab === tab);
+    if (WEB_URL.test(startingUrl || '') && first?.action !== BOT_CHECK_STEP) return startingUrl;
+    return view.webContents?.getURL?.() || '';
+  }
+
+  /** Notes a bot check once however often it reloads; whether this is the first time. */
+  noteBotCheck(host: string, tab: string, t: number): boolean {
+    if (this.recorder.recordedSteps.findLast((s) => s.tab === tab)?.action === BOT_CHECK_STEP) return false;
+    this.recorder.pushRecordedStep(botCheckNote(host, tab, t));
+    return true;
   }
 
   /**
@@ -144,10 +188,10 @@ export class PageChecks {
    * fast to catch it.
    */
   private checkPage(tab: string, move: Move): void {
-    if (!this.recorder.recording) return;
     const steps = this.recorder.recordedSteps;
-    const i = lastIndexBefore(steps, tab, move.t);
+    let i = lastIndexBefore(steps, tab, move.t);
     const last = steps[i];
+    while (steps[i + 1]?.action === BOT_CHECK_STEP) i++;
     if (last?.action === 'assert_page' && last.t) settle(last, move);
     else if (CHECKED_AFTER.has(last?.action)) steps.splice(i + 1, 0, pageCheck(move.url, tab, move.t, move.params));
     else return;
@@ -157,6 +201,7 @@ export class PageChecks {
   /** Where every tab is as recording starts, so the first move in each is seen as one. */
   rememberPages(): void {
     this.pageUrls = new Map();
+    this.botChecks.clear();
     for (const tab of this.recorder.deps.tabs.list as RecordingTab[]) {
       try {
         this.pageUrls.set(tab.id, tab.view.webContents.getURL());
@@ -178,6 +223,7 @@ export class PageChecks {
    */
   finalPageCheck(): void {
     const { url, tab } = this.activePage();
+    if (this.botCheckIn(this.recorder.deps.tabs.activeTabId)) return;
     const steps: RecordedStep[] = this.recorder.recordedSteps;
     if (!WEB_URL.test(url || '') || !steps.some((s) => s.tab === tab && PAGE_INPUT.has(s.action))) return;
     const known = lastAddressed(steps, tab);

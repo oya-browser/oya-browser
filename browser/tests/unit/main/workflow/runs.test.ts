@@ -87,4 +87,12 @@ describe('workspace runs', () => {
     assert.equal(workspace.run.status, 'failed');
     assert.ok(workspace.run.finishedAt);
   });
+
+  it('keeps what a paused run asks of the person until it runs again', () => {
+    const workspace: any = { run: runs.newRun(draft), draft, store: new MemoryStore({}), storageError: null };
+    runs.applyMessage(workspace, { type: 'event', event: { status: 'paused', notice: 'Answer the check' } });
+    assert.deepEqual([workspace.run.status, workspace.run.notice], ['paused', 'Answer the check']);
+    runs.applyMessage(workspace, { type: 'event', event: { status: 'running' } });
+    assert.deepEqual([workspace.run.status, workspace.run.notice], ['running', undefined]);
+  });
 });

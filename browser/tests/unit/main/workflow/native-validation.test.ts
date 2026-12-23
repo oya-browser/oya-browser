@@ -19,7 +19,13 @@ function fixture(steps: unknown[], options = {}) {
   const state = {
     human: false,
     paint: async () => {},
+    /** Where the target can be pressed, or `{ failed }`. */
+    point: (): unknown => ({ x: 5, y: 5 }),
+    /** The page's address and title. */
+    page: { url: '', title: 'Shop' },
     hover: async () => true,
+    /** Whether the page took the watched key; null when it never saw it. */
+    taken: (): boolean | null => true,
     read: async () => ({ count: 1, recorded: true, editable: true, reference: '7', value: 'hello' }),
     locate: async () => ({ ok: true, data: { x: 5, y: 5 } }),
   };
@@ -28,9 +34,10 @@ function fixture(steps: unknown[], options = {}) {
       worldEval: async (...args) => {
         calls.push(['read', args[0]]);
         const code = String(args[1]);
+        if (code.includes('defaultPrevented')) return state.taken();
         if (code.includes('const strategies')) return state.read();
         if (code.includes('return slot.pointerReached')) return state.hover();
-        if (code.includes('elementFromPoint')) return { x: 5, y: 5 };
+        if (code.includes('elementFromPoint')) return state.point();
         if (code.includes('return {type:')) return { type: 'text' };
         return true;
       },
@@ -38,6 +45,7 @@ function fixture(steps: unknown[], options = {}) {
     locate: async () => state.locate(),
     mouse: { move: async (view) => calls.push(['move', view]) },
     keyboard: {
+      press: async (_view, key) => calls.push(['key', key]),
       clear: async (view) => calls.push(['clear', view]),
       type: async (view, text) => calls.push(['type', view, text]),
     },
@@ -66,7 +74,8 @@ function fixture(steps: unknown[], options = {}) {
     createTab: (url) => {
       const webContents = Object.assign(new EventEmitter(), {
         isDestroyed: () => false,
-        getURL: () => url,
+        getURL: () => state.page.url || url,
+        getTitle: () => state.page.title,
         getZoomFactor: () => 1,
         capturePage: () => state.paint(),
         sendInputEvent: (event) => calls.push(['input', event.type]),
@@ -234,7 +243,7 @@ it('stop while compositor geometry settles prevents all native pointer input', a
   assert.equal(typeof release, 'function');
   run.control('stop');
   release();
-  assert.equal((await f.done).status, 'outcome-unknown');
+  assert.equal((await f.done).status, 'stopped');
   assert.equal(f.calls.filter((call) => ['move', 'input'].includes(String(call[0]))).length, 0);
 });
 it('never presses a button when native movement has not reached the exact node', async (t) => {
@@ -245,7 +254,7 @@ it('never presses a button when native movement has not reached the exact node',
     return false;
   };
   await validateNative(f.deps);
-  assert.equal((await f.done).status, 'outcome-unknown');
+  assert.equal((await f.done).status, 'failed');
   assert.equal(f.calls.filter((call) => call[0] === 'input').length, 0);
 });
 it('resume after human takeover refuses admission without reclaiming control', async () => {
@@ -298,4 +307,263 @@ it('snapshots draft and options before scheduling so callers cannot append unsup
     'original',
   );
   run.dispose();
+});
+
+/** One click, with a timeout short enough to run out in a test. */
+const click = (timeout = 60000) => [{ action: 'click', timeout, candidates: [{ kind: 'css', value: '#go' }] }];
+/** How many presses reached the page. */
+const presses = (f: ReturnType<typeof fixture>) =>
+  f.calls.filter(([op, type]) => op === 'input' && type === 'mouseDown');
+
+for (const failed of [
+  'something on the page covers its target.',
+  'its target is disabled.',
+  'the page was not ready in time.',
+])
+  it(`waits while ${failed}`, async () => {
+    const f = fixture(click());
+    let tries = 0;
+    f.state.point = () => (++tries < 3 ? { failed } : { x: 5, y: 5 });
+    await validateNative(f.deps);
+    assert.equal((await f.done).status, 'succeeded');
+    assert.equal(presses(f).length, 1);
+  });
+
+it('waits for a target that is still moving, and for a page that cannot be captured yet', async () => {
+  const f = fixture(click());
+  let [x, paints] = [100, 0];
+  f.state.point = () => ({ x: (x = Math.max(5, x - 30)), y: 5 });
+  f.state.paint = async () => {
+    if (++paints === 1) throw new Error('UnknownVizError');
+  };
+  await validateNative(f.deps);
+  assert.equal((await f.done).status, 'succeeded');
+  assert.equal(presses(f).length, 1);
+});
+
+/** Runs steps that can never succeed, with the clock past every timeout, and answers how the run ended. */
+async function runOut(t: any, steps: unknown[], arrange: (f: ReturnType<typeof fixture>) => void) {
+  const f = fixture(steps);
+  arrange(f);
+  let now = 1000;
+  t.mock.method(Date, 'now', () => (now += 20000));
+  t.mock.method(console, 'error', () => {});
+  await validateNative(f.deps);
+  return { ...(await f.done), presses: presses(f).length };
+}
+const target = [{ kind: 'css', value: '#go' }];
+const reasons: [string, unknown, (f: ReturnType<typeof fixture>) => void, string][] = [
+  [
+    'nothing matches',
+    click()[0],
+    (f) => (f.state.read = async () => ({ count: 0 }) as any),
+    'Step 1 did not run: nothing on the page matches its target. Pick the target again.',
+  ],
+  [
+    'several match',
+    click()[0],
+    (f) => (f.state.read = async () => ({ count: 3 }) as any),
+    'Step 1 did not run: 3 elements match its target. Pick a more specific one.',
+  ],
+  [
+    'it stays covered',
+    click()[0],
+    (f) => (f.state.point = () => ({ failed: 'something on the page covers its target.' })),
+    'Step 1 did not run: something on the page covers its target.',
+  ],
+  [
+    'Electron fails in its own words',
+    click()[0],
+    (f) => (f.state.paint = async () => Promise.reject(Error('UnknownVizError'))),
+    'Step 1 did not run: the page was not ready in time.',
+  ],
+  [
+    'the page is another one',
+    { action: 'assert_page', expected: 'https://shop.test/cart?token=1' },
+    (f) => (f.state.page.url = 'https://shop.test/login?secret=2'),
+    'Step 1 did not pass: the page is shop.test/login, not shop.test/cart.',
+  ],
+  [
+    'the text is different',
+    { action: 'assert_text', expected: 'x', candidates: target },
+    () => {},
+    'Step 1 did not pass: its target does not have the expected text.',
+  ],
+];
+for (const [name, step, arrange, error] of reasons)
+  it(`says why a step never ran: ${name}`, async (t) => {
+    const end = await runOut(t, [step], arrange);
+    assert.deepEqual([end.status, end.error, end.presses], ['failed', error, 0]);
+  });
+
+it('ends at once, in the engine’s words, when a capability is missing', async () => {
+  const f = fixture(click());
+  f.state.read = async () => Promise.reject(new Error('Unsupported rotated native frame input'));
+  await validateNative(f.deps);
+  assert.match(String((await f.done).error), /Unsupported rotated/);
+});
+
+it('says a click may have gone through once it was sent, and never sends it again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const f = fixture(click());
+  f.deps.createTab = ((create) => (url: string) => {
+    const id = create(url);
+    f.tabs[0].view.webContents.sendInputEvent = (event: any) => {
+      f.calls.push(['input', event.type]);
+      throw new Error('Object has been destroyed');
+    };
+    return id;
+  })(f.deps.createTab);
+  await validateNative(f.deps);
+  const end = await f.done;
+  assert.equal(end.status, 'outcome-unknown');
+  assert.equal(end.error, 'Step 1 may have gone through. The browser lost track after sending it.');
+  assert.equal(presses(f).length, 1);
+});
+
+/** The run's next pause. */
+const pauses = (f: ReturnType<typeof fixture>) => f.events.filter((e) => e.event?.status === 'paused');
+const untilPaused = async (f: ReturnType<typeof fixture>, count: number) => {
+  while (pauses(f).length < count) await turn();
+};
+
+it('waits for the person on a bot check, asks again while it is still there, then goes on', async (t) => {
+  const f = fixture(click());
+  let now = 1000;
+  t.mock.method(Date, 'now', () => (now += 5000));
+  f.state.page = { url: 'https://www.google.com/sorry/index', title: 'https://www.google.com/search' };
+  const run = await validateNative(f.deps);
+  await untilPaused(f, 1);
+  assert.match(String(pauses(f)[0].event!.notice), /www\.google\.com shows a bot check/);
+  run.control('resume');
+  await untilPaused(f, 2);
+  assert.match(String(pauses(f)[1].event!.notice), /still there/);
+  assert.equal(presses(f).length, 0);
+  f.state.page = { url: 'https://www.google.com/search', title: 'Results' };
+  run.control('resume');
+  assert.equal((await f.done).status, 'succeeded');
+  assert.equal(presses(f).length, 1);
+});
+
+it('never succeeds on a bot check its last step led to', async (t) => {
+  const f = fixture(click());
+  let now = 1000;
+  t.mock.method(Date, 'now', () => (now += 5000));
+  f.deps.event = ((event) => (message: WorkerMessage) => {
+    if (message.event?.status === 'passed') f.state.page = { url: 'https://shop.test/', title: 'Just a moment...' };
+    event(message);
+  })(f.deps.event);
+  const run = await validateNative(f.deps);
+  await untilPaused(f, 1);
+  run.control('stop');
+  assert.equal((await f.done).status, 'stopped');
+});
+
+it('succeeds when the person closes the run’s tab after its last step', async () => {
+  const f = fixture(click());
+  f.deps.event = ((event) => (message: WorkerMessage) => {
+    if (message.event?.status === 'passed') f.tabs[0].view.webContents = undefined;
+    event(message);
+  })(f.deps.event);
+  await validateNative(f.deps);
+  assert.equal((await f.done).status, 'succeeded');
+});
+
+it('fails, and says why, when the person closes it instead of answering its bot check', async (t) => {
+  const f = fixture(click());
+  let now = 1000;
+  t.mock.method(Date, 'now', () => (now += 5000));
+  f.state.page = { url: 'https://www.google.com/sorry/index', title: '' };
+  const run = await validateNative(f.deps);
+  await untilPaused(f, 1);
+  f.tabs[0].view.webContents = undefined;
+  run.control('resume');
+  const end = await f.done;
+  assert.deepEqual(
+    [end.status, end.error],
+    ['failed', 'The tab with the bot check was closed before it was answered.'],
+  );
+});
+
+it('never succeeds when the bot check its last step led to is closed', async (t) => {
+  const f = fixture(click());
+  let now = 1000;
+  t.mock.method(Date, 'now', () => (now += 5000));
+  f.deps.event = ((event) => (message: WorkerMessage) => {
+    if (message.event?.status === 'passed') f.state.page = { url: 'https://shop.test/', title: 'Just a moment...' };
+    event(message);
+  })(f.deps.event);
+  const run = await validateNative(f.deps);
+  await untilPaused(f, 1);
+  f.tabs[0].view.webContents = undefined;
+  run.control('resume');
+  assert.equal((await f.done).status, 'failed');
+});
+
+it('says it is paused when Pause is pressed while a step waits, and goes on from there', async () => {
+  const f = fixture(click());
+  let covered = true;
+  f.state.point = () => (covered ? { failed: 'something on the page covers its target.' } : { x: 5, y: 5 });
+  const run = await validateNative(f.deps);
+  await turn();
+  await turn();
+  run.control('pause');
+  await untilPaused(f, 1);
+  covered = false;
+  run.control('resume');
+  assert.equal((await f.done).status, 'succeeded');
+  assert.equal(presses(f).length, 1);
+});
+
+/** A recorded arrow through suggestions, then the Enter that picks one. */
+const arrowThenEnter = (more = {}) => [
+  { action: 'press_key', key: 'ArrowDown', answered: true, timeout: 1000, ...more },
+  { action: 'press_key', key: 'Enter' },
+];
+/** The keys a run pressed, in order. */
+const keys = (f) => f.calls.filter(([op]) => op === 'key').map(([, key]) => key);
+
+it('presses a recorded arrow until the page takes it, and only then goes on', async () => {
+  const f = fixture(arrowThenEnter({ timeout: 10000 }));
+  const answers = [false, false, true];
+  f.state.taken = () => answers.shift() ?? true;
+  await validateNative(f.deps);
+  assert.equal((await f.done).status, 'succeeded');
+  assert.deepEqual(keys(f), ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']);
+});
+
+it('fails in plain words, without pressing Enter, when the page never takes the arrow', async () => {
+  const f = fixture(arrowThenEnter());
+  f.state.taken = () => false;
+  await validateNative(f.deps);
+  const end = await f.done;
+  assert.deepEqual(
+    [end.status, end.error],
+    ['failed', 'Step 1 did not run: the page did not respond to the arrow key in time.'],
+  );
+  assert.ok(!keys(f).includes('Enter'));
+});
+
+it('never presses an arrow twice when it cannot tell whether the page took it', async () => {
+  const f = fixture(arrowThenEnter());
+  f.state.taken = () => null;
+  await validateNative(f.deps);
+  assert.equal((await f.done).status, 'outcome-unknown');
+  assert.deepEqual(keys(f), ['ArrowDown']);
+});
+
+it('stops between two tries of an arrow the page ignores', async () => {
+  const f = fixture(arrowThenEnter({ timeout: 10000 }));
+  const run = await validateNative(f.deps);
+  f.state.taken = () => (run.control('stop'), false);
+  assert.notEqual((await f.done).status, 'succeeded');
+  assert.deepEqual(keys(f), ['ArrowDown']);
+});
+
+it('presses an arrow added by hand once, whatever the page does with it', async () => {
+  const f = fixture(arrowThenEnter({ answered: undefined }));
+  f.state.taken = () => false;
+  await validateNative(f.deps);
+  assert.equal((await f.done).status, 'succeeded');
+  assert.deepEqual(keys(f), ['ArrowDown', 'Enter']);
 });

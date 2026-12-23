@@ -31,6 +31,7 @@ const PAGES = {
   '/signup':
     '<form method="post"><input name="u"><input name="p" type="password"><input name="p2" type="password"></form>',
   '/get': '<form method="get" action="/in"><input name="u"><input name="p" type="password"></form>',
+  '/tab': '<form target="_blank"><input name="u"><input name="p" type="password"><button>Sign in</button></form>',
   '/news': '<form method="post"><input name="u" type="email"><button>Subscribe</button></form>',
 };
 
@@ -100,7 +101,7 @@ async function start() {
         const { pathname } = new URL(url);
         const body = pages[pathname] ?? 'Signed in';
         return new Response(`<!doctype html><title>${pathname}</title><style>input{display:block}</style>${body}`, {
-          headers: { 'Content-Type': 'text/html' },
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
         });
       };
       const jars = new Set(webContents.getAllWebContents().map((page) => page.session));
@@ -215,6 +216,7 @@ try {
   for (const url of [
     'https://shop.test/signup',
     'https://shop.test/get',
+    'https://shop.test/tab',
     'https://shop.test/news',
     'https://login.shop.test/login',
   ]) {

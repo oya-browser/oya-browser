@@ -13,6 +13,8 @@ function page(t: TestContext, main = true) {
   const form = {
     method: 'post',
     declared: true,
+    target: '',
+    acceptCharset: '',
     action: origin + '/login',
     querySelector: () => null,
     hasAttribute: () => form.declared,
@@ -36,6 +38,8 @@ function page(t: TestContext, main = true) {
   const overrides: unknown[] = [];
   const document = Object.assign(new EventTarget(), {
     hidden: false,
+    characterSet: 'UTF-8',
+    querySelector: (_query: string): unknown => null,
     querySelectorAll: (query: string) => (query === 'input' ? inputs : overrides),
     elementFromPoint: (x: number) => (x === 1 ? username : password),
   });
@@ -166,7 +170,7 @@ test('a field swapped or obscured during username input cannot receive a passwor
   assert.equal(f.password.value, '');
 });
 
-for (const attribute of ['formaction', 'formmethod']) {
+for (const attribute of ['formaction', 'formmethod', 'formtarget']) {
   test('an external submitter with ' + attribute + ' prevents a credential claim', async (t) => {
     const f = page(t);
     f.overrides.push({ form: f.form, [attribute]: attribute === 'formaction' ? 'https://elsewhere.invalid' : 'get' });
@@ -222,6 +226,22 @@ test('a navigation that would put the filled password in the address is stopped,
   assert.equal(goes({ u: 'Account', p: f.value }), false);
   assert.equal(goes({ next: '/home' }), true);
 });
+
+for (const [where, change] of [
+  ['opens another tab', (f) => (f.form.target = '_blank')],
+  ['opens another tab by the page default', (f) => (f.document.querySelector = () => ({ target: '_blank' }))],
+  ['is on a page that is not UTF-8', (f) => (f.document.characterSet = 'windows-1252')],
+  ['asks for another encoding', (f) => (f.form.acceptCharset = 'iso-8859-1')],
+] as [string, (f: ReturnType<typeof page>) => void][]) {
+  test(`a form with no declared method that ${where} is not filled, since its address cannot be guarded`, async (t) => {
+    const f = page(t);
+    Object.assign(f.form, { method: 'get', declared: false });
+    change(f);
+    assert.equal(await f.fill(), false);
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.password.value, '');
+  });
+}
 
 test('a username step asks for the account name only', async (t) => {
   const f = page(t);

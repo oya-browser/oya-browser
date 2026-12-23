@@ -33,13 +33,25 @@ function usable(field: HTMLInputElement): boolean {
 
 /** Submitters can be outside their owner form, including image inputs omitted by form.elements. */
 function hasOverrides(form: HTMLFormElement): boolean {
-  const controls = document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[formaction],[formmethod]');
+  const controls = document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+    '[formaction],[formmethod],[formtarget]',
+  );
   return Array.from(controls).some((control) => control.form === form);
+}
+
+/**
+ * Whether keepOutOfAddress would see this form's GET and know the password in it: one sent to another tab raises
+ * no event here, and one not written as UTF-8 spells an accented password differently.
+ */
+function watchable(form: HTMLFormElement): boolean {
+  const target = form.target || document.querySelector<HTMLBaseElement>('base[target]')?.target || '_self';
+  const charset = form.acceptCharset || document.characterSet;
+  return target.toLowerCase() === '_self' && charset.toLowerCase() === 'utf-8';
 }
 
 /** A script-driven form often declares no method. An explicit GET would put the password in the address. */
 const mayCarry = (form: HTMLFormElement): boolean =>
-  form.method === 'post' || (form.method === 'get' && !form.hasAttribute('method'));
+  form.method === 'post' || (form.method === 'get' && !form.hasAttribute('method') && watchable(form));
 
 /** Never fill cross-origin actions, declared GET forms, or ones a submit button can redirect. */
 const safeForm = (form: HTMLFormElement, origin: string): boolean =>

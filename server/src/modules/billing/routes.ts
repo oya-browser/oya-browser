@@ -108,7 +108,7 @@ async function apply(billing: Billing, event) {
     notePayment(event);
     await billing.licenses.applyEvent(event);
   } catch (e) {
-    console.error(`[billing] webhook ${oneLine(event.type)} ${oneLine(event.id)} failed: ${e.message}`);
+    console.error(`[billing] webhook ${oneLine(event.type)} ${oneLine(event.id)} failed: ${oneLine(e.message)}`);
     throw e;
   }
 }

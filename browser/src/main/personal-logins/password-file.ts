@@ -3,7 +3,7 @@
  * macOS keeps the Passwords app's keychain to Apple's own apps, so an export is the only way in. The file is
  * read once, and no error carries any of it.
  */
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import type { OpenDialogOptions } from 'electron';
 import type { AppServices } from '../app/services.ts';
 import { MAX_PASSWORD_CSV_BYTES } from './constants.ts';
@@ -74,8 +74,10 @@ export function passwordRows(text: string): PasswordRow[] {
 
 /** The export's text, refused when it is too big to be one, or not UTF-8: guessing would save damaged passwords. */
 async function readExport(file: string): Promise<string> {
-  if ((await stat(file)).size > MAX_PASSWORD_CSV_BYTES) throw new LoginError('too-large');
-  return new TextDecoder('utf-8', { fatal: true }).decode(await readFile(file));
+  // One handle for both: the file measured is the file read, even if its path is swapped in between.
+  await using handle = await open(file);
+  if ((await handle.stat()).size > MAX_PASSWORD_CSV_BYTES) throw new LoginError('too-large');
+  return new TextDecoder('utf-8', { fatal: true }).decode(await handle.readFile());
 }
 
 /** The rows of the chosen file; a file that cannot be read is told apart from one with the wrong columns. */

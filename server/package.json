@@ -48,7 +48,7 @@
     "ws": "$ws",
     "glob": "14.0.6",
     "@hono/node-server": "2.1.11",
-    "hono": "4.13.19",
+    "hono": "4.13.26",
     "fast-uri": "3.1.9",
     "ip-address": "10.7.4"
   },

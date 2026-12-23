@@ -115,6 +115,14 @@ describe('billing routes', () => {
     assert.deepEqual(asked, [['event', 'invoice.paid']]);
   });
 
+  it('keeps a failure that quotes the event on one log line', async (t) => {
+    const said = t.mock.method(console, 'error', () => {});
+    const { billing } = fakeBilling();
+    billing.licenses.applyEvent = async () => Promise.reject(new Error('bad name\n[billing] forged'));
+    await assert.rejects(billingWebhook(billing)(webhook({ id: 'evt_1', type: 'invoice.paid' }), new FakeResponse()));
+    assert.match(String(said.mock.calls[0].arguments[0]), /failed: bad name \[billing\] forged$/);
+  });
+
   it('refuses an event anyone else signed, so nobody can grant themselves a plan', async () => {
     const { billing, asked } = fakeBilling();
     const res = new FakeResponse();

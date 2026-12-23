@@ -5,9 +5,10 @@
  */
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MAX_PASSWORD_CSV_BYTES } from '../../../../src/main/personal-logins/constants.ts';
 import { csvRows, passwordRows, readPasswordFile } from '../../../../src/main/personal-logins/password-file.ts';
 
 it('reads quoted fields holding commas, doubled quotes and line breaks', () => {
@@ -66,4 +67,13 @@ it('refuses a file that is not UTF-8 rather than saving a damaged password', asy
   const file = join(dir, 'latin1.csv');
   await writeFile(file, Buffer.from('url,username,password\nhttps://a.test,ada,contrase\u00f1a\n', 'latin1'));
   await assert.rejects(readPasswordFile(file), (error: Error) => error.message === 'unreadable');
+});
+
+it('refuses a file too big to be an export', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'oya-export-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const file = join(dir, 'big.csv');
+  await writeFile(file, 'url,username,password\n');
+  await truncate(file, MAX_PASSWORD_CSV_BYTES + 1);
+  await assert.rejects(readPasswordFile(file), (error: Error) => error.message === 'too-large');
 });

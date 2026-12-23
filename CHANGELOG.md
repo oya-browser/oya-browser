@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.406](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.406) · 2026-12-23
+
 ### Changed
 
 - The website, docs, sign-in pages and console look like the desktop browser: the same shades in light and dark, headlines, square corners, buttons and fields.

@@ -7,7 +7,6 @@ import type { HandlersOf } from './handle.ts';
 import { ServerApi } from '../connection/server-api.ts';
 import { pairingServer } from '../connection/pairing.ts';
 import { shellState } from '../shell/control-shield.ts';
-import { PasswordImport } from '../mirror/passwords.ts';
 import { rememberAccount, listAccounts, openAccount, forgetAccount } from '../app/saved-accounts.ts';
 
 /** The services the session handlers use. */
@@ -46,7 +45,6 @@ type Channel =
   | 'save-profile'
   | 'import-sources'
   | 'reimport-browser'
-  | 'import-passwords'
   | 'personal-logins'
   | 'sign-out'
   | 'get-fingerprint'
@@ -123,7 +121,6 @@ export class SessionHandlers {
     'import-sources': () => this.deps.mirror.sources(),
     // The id comes from the shell page: only a listed browser is ever opened.
     'reimport-browser': (_e, sourceId) => this.deps.mirror.reimport(this.listedSource(sourceId)),
-    'import-passwords': () => new PasswordImport(this.deps).run(),
     'personal-logins': (_event, command) =>
       this.deps.personalLogins?.run(this.deps as AppServices, command) ?? { error: 'unavailable' },
     'sign-out': () => this.signOut(),
@@ -206,9 +203,16 @@ export class SessionHandlers {
     rememberAccount(this.deps);
     this.deps.socket.disconnect();
     this.deps.socket.browserId = null;
+    this.forgetKey();
+    // Disconnecting refreshed the sign-in offer while the key was still set: drop those account names too.
+    this.deps.personalLogins?.reset();
+    this.leaveWindows();
+  }
+
+  /** Drops the key and stays signed out across launches. */
+  private forgetKey(): void {
     this.deps.config.merge({ apiKey: '', signedOut: true, keyFromApp: false, account: null });
     this.deps.config.save();
-    this.leaveWindows();
   }
 
   /** Sign-out revokes all windows' pending login, chat, and credential operations. */

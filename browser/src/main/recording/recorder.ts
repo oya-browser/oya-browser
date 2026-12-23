@@ -236,5 +236,6 @@ export class Recorder {
 /** Stopped state is published before browser-owned consent and language offers are reconsidered. */
 function syncStoppedFeatures(deps: Deps): void {
   deps.passkeys?.sync();
+  deps.personalLogins?.sync();
   void deps.translation?.sync().catch(() => console.warn('[translation] original page restoration required'));
 }

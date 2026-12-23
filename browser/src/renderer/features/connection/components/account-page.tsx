@@ -6,7 +6,7 @@
  * as, its name); and the server and browser id folded under Advanced.
  */
 import type { ReactNode } from 'react';
-import { PersonalPasswords } from '../../passwords/index.ts';
+import { ImportPasswordsRow, PersonalPasswords } from '../../passwords/index.ts';
 import { SettingsNavigation, SettingsHeading } from './settings-navigation.tsx';
 import type { SettingsPage } from '../view-models/shell-dialog-view-model.ts';
 import { useViewModel } from '../../../hooks/index.ts';
@@ -129,6 +129,7 @@ function SettingsContents({
       <div id="settings-logins" hidden={page !== 'logins'}>
         {visible && page === 'logins' && (
           <SettingsSection id="personal-label" label="Personal passwords">
+            <ImportPasswordsRow vm={m.passwords.imports} />
             <SettingsRow wide>
               <PersonalPasswords vm={m.passwords} />
             </SettingsRow>

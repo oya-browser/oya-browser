@@ -197,3 +197,19 @@ test('stale edits cannot resurrect a deleted login', (t) => {
   assert.throws(() => store.write(owner, first.revision, rows), /stale/);
   assert.equal(store.read(owner).rows.length, 0);
 });
+
+test('labels are read once, hold no password, follow each write and are forgotten on sign-out', (t) => {
+  const { root, safe, store } = vaultFixture(t);
+  store.write(owner, '', rows);
+  const fresh = new LoginStore(root, safe);
+  const reads = t.mock.method(fresh, 'read');
+  assert.deepEqual(Object.keys(fresh.labels(owner)[0]).sort(), ['id', 'origin', 'username']);
+  fresh.labels(owner);
+  assert.equal(reads.mock.callCount(), 1);
+  fresh.write(owner, fresh.read(owner).revision, []);
+  assert.deepEqual(fresh.labels(owner), []);
+  fresh.forget();
+  const before = reads.mock.callCount();
+  fresh.labels(owner);
+  assert.equal(reads.mock.callCount(), before + 1);
+});

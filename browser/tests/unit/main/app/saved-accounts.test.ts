@@ -85,6 +85,14 @@ describe('saved accounts', () => {
     assert.equal(labels[0], 'p11@example.com');
   });
 
+  it('a log out drops the saved login names after the key is gone, not only before', async () => {
+    const keys: string[] = [];
+    ctx.personalLogins = { reset: () => keys.push(ctx.config.values.apiKey) };
+    await signOutOf('oya_key_1');
+    delete ctx.personalLogins;
+    assert.equal(keys.at(-1), '');
+  });
+
   it('without a real keychain nothing is kept, so no key lingers in plain text', async () => {
     ctx.electron.safeStorage = fakeKeychain(false);
     await signOutOf('oya_key_1');

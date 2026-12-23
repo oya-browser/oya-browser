@@ -2,11 +2,13 @@
 import type { LoginCommand, LoginList, LoginFailure, LoginReply, LoginEdit } from '../../../shared/personal-logins.ts';
 import { ViewModel } from '../../core/view-model.ts';
 import type { OyaBrowser } from '../../core/bridge.ts';
+import { PasswordImportViewModel } from './import-view-model.ts';
+import { SignInViewModel } from './sign-in-view-model.ts';
 
-/** Password operations are separate from server imports and profile sync. */
+/** Password operations are separate from browser imports and profile sync. */
 type Bridge = Pick<
   OyaBrowser,
-  'personalLogins' | 'onPersonalLoginClosed' | 'onPersonalLoginOffer' | 'showOverlay' | 'hideOverlay'
+  'personalLogins' | 'onPersonalLoginClosed' | 'onPersonalLoginOffer' | 'onSignInOffer' | 'showOverlay' | 'hideOverlay'
 >;
 
 /** No secrets in this snapshot, including while a form is open. */
@@ -42,6 +44,10 @@ export class PasswordViewModel extends ViewModel<State> {
   private generation = 0;
   /** Finish an in-flight show before removing a native overlay. */
   private overlay = Promise.resolve();
+  /** Taking in a passwords file. Its progress outlives the list, which closes when the file dialog takes focus. */
+  readonly imports: PasswordImportViewModel;
+  /** The offer under the toolbar, which never waits for or displaces this dialog. */
+  readonly signIn: SignInViewModel;
 
   /** Automatic offers are already bound to a specific document and expire in main. */
   constructor(bridge: Bridge) {
@@ -49,6 +55,9 @@ export class PasswordViewModel extends ViewModel<State> {
     this.bridge = bridge;
     this.own(bridge.onPersonalLoginClosed((ticket) => this.revoked(ticket)));
     this.own(bridge.onPersonalLoginOffer((list) => this.offer(list)));
+    this.imports = new PasswordImportViewModel(bridge);
+    this.signIn = new SignInViewModel(bridge);
+    for (const part of [this.imports, this.signIn]) this.own(() => part.dispose());
     this.own(() => this.close());
   }
 
@@ -168,7 +177,7 @@ export class PasswordViewModel extends ViewModel<State> {
 
   /** A locked vault or stale context must not leave old accounts and editable controls on screen. */
   private receive(reply: LoginReply): void {
-    if ('done' in reply) return this.hide();
+    if ('done' in reply || 'imported' in reply) return this.hide();
     if ('ticket' in reply) return this.set({ ...CLEAR, list: reply });
     const error = reply.error;
     if (['invalid', 'duplicate', 'limit', 'target'].includes(error)) return this.set({ busy: false, error });

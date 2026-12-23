@@ -13,10 +13,13 @@ export interface Login extends LoginLabel {
 export class LoginError extends Error {
   /** Localized by the trusted UI. */
   readonly code: LoginFailure;
+  /** How many logins a refused import would have made; absent for every other failure. */
+  readonly total?: number;
   /** Reject without embedding the originating data. */
-  constructor(code: LoginFailure) {
+  constructor(code: LoginFailure, total?: number) {
     super(code);
     this.code = code;
+    this.total = total;
   }
 }
 

@@ -2,8 +2,8 @@
 export const LOGIN_DIRECTORY = 'personal-logins';
 /** Reject unknown vault versions to preserve data during downgrades. */
 export const LOGIN_REVISION = 1;
-/** Bound synchronous decryption and UI work. */
-export const MAX_LOGINS = 500;
+/** Bound synchronous decryption and UI work, while holding a whole password manager's export. */
+export const MAX_LOGINS = 5000;
 /** Account names may contain a full email address. */
 export const MAX_USERNAME = 320;
 /** Bound even generated passphrases. */
@@ -20,8 +20,14 @@ export const EDIT_TIMEOUT_MS = 180_000;
 export const OFFER_TIMEOUT_MS = 30_000;
 /** Exclude delayed redirects unrelated to the last input. */
 export const SIGNIN_GESTURE_MS = 5000;
-/** Restrict manual suggestions to recognizable sign-in routes. */
-export const SIGNIN_ROUTE = /\/(?:login|log-in|signin|sign-in|sign_in|log_in)(?:\/|$)/i;
+/** Largest password export read: tens of thousands of logins, never an unrelated big file. */
+export const MAX_PASSWORD_CSV_BYTES = 20_971_520; // 20 MiB
+/** The server's part of an import is given up after this, leaving the local save as it is. */
+export const UPLOAD_TIMEOUT_MS = 15_000;
+/** The window regains focus shortly after a file dialog closes; the saved list can only open once it has. */
+export const FOCUS_RETURN_MS = 2000;
+/** A domain with an owner has at least a name and a suffix. */
+export const DOMAIN_LABELS = 2;
 /** Newly created vault directories are owner-only before the first write. */
 export const VAULT_MODE = 0o700;
 /** An exposed form must not be readable through desktop automation or a new recording. */

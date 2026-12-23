@@ -1,7 +1,8 @@
 /** A short-lived sign-in hint from native input and navigation alone. Never monitor form fields. */
 import type { AppServices } from '../app/services.ts';
 import type { Tab } from '../tabs/types.ts';
-import { SIGNIN_GESTURE_MS, SIGNIN_ROUTE } from './constants.ts';
+import { SIGNIN_ROUTE } from '../../shared/personal-logins.ts';
+import { SIGNIN_GESTURE_MS } from './constants.ts';
 import { human, selected } from './access.ts';
 import { site } from './entries.ts';
 

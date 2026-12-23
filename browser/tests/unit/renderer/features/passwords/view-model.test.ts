@@ -24,6 +24,7 @@ function model(answer: (command: LoginCommand) => Promise<LoginReply> = async ()
       offer = fn;
       return () => {};
     },
+    onSignInOffer: () => () => {},
     showOverlay: async () => {
       calls.push('show');
     },

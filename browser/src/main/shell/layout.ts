@@ -31,6 +31,8 @@ export class PanelLayout {
   progress = 0;
   /** Where a web page sits in the window, kept for an agent's page that no shown page can lend its size. */
   page: Rectangle | null = null;
+  /** A saved login is offered for the page in view; its row takes the bookmarks bar's place, as the agent banner's does. */
+  offerRow = false;
   /** The chrome's height as last laid out, so a control change that moves nothing lays out nothing. */
   private top = 0;
   /** The slide animation, while it runs. */
@@ -79,17 +81,17 @@ export class PanelLayout {
     if (this.deps.shell.window) this.apply(this.deps.tabs.getShownView(), progress);
   }
 
-  /** The chrome's height now: the agent banner's row counts while an agent holds the shown tab. */
+  /** The chrome's height now: the agent banner's row counts while an agent holds the shown tab, and a sign-in offer's while it is up. */
   private chromeTop(): number {
     const { config, findBar, control, agentTab, tabs } = this.deps;
     const { mode, connected, localClients } = control.snapshot();
     // A lone local command, offline, holds the page for a moment: a row coming and going would move its next click.
     const holds = mode === 'agent' && (connected || localClients > 0);
     const agentRow = holds && !agentTab.humanMay(tabs.shownTabId);
-    return chromeHeight(config, agentRow) + findBar.height();
+    return chromeHeight(config, agentRow || this.offerRow) + findBar.height();
   }
 
-  /** Control moved: makes or removes the banner's row where the bookmarks bar is off, leaving a panel mid-slide alone. */
+  /** Control or a sign-in offer moved: makes or removes the row where the bookmarks bar is off, leaving a panel mid-slide alone. */
   syncAgentRow(): void {
     if (this.chromeTop() !== this.top) this.layoutActiveTab(this.progress);
   }

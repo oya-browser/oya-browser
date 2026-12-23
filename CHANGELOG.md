@@ -6,6 +6,20 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Desktop: when a site's sign-in page opens and you have a login saved for it, Oya offers the account under the toolbar. Press Fill to enter it. Sign-ins that ask for the username first, and forms run by the site's own script, can be filled too.
+
+### Changed
+
+- Desktop: the saved passwords list holds up to 5,000 logins instead of 500. Older versions cannot open a list of more than 500.
+
+- Desktop: importing passwords needs Human Mode, with recording and automation stopped.
+
+### Fixed
+
+- Desktop: Import passwords… now saves the passwords on your device so you can fill them, as well as sending them to your server for your agents. Before, they went to agents only. The result shows beside the button.
+
 ## [1.0.405](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.405) · 2026-12-23
 
 ### Added

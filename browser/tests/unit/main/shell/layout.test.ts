@@ -141,6 +141,21 @@ describe('PanelLayout', () => {
     });
   });
 
+  it('makes a row for a sign-in offer only where the bookmarks bar is off', () => {
+    for (const [bookmarksBar, moved] of [
+      [true, 0],
+      [false, BOOKMARKS_BAR_HEIGHT],
+    ] as const) {
+      ctx.config.values.ui = { bookmarksBar };
+      ctx.layout.offerRow = false;
+      ctx.layout.layoutActiveTab();
+      const before = view.bounds.y;
+      ctx.layout.offerRow = true;
+      ctx.layout.syncAgentRow();
+      assert.equal(view.bounds.y - before, moved);
+    }
+  });
+
   it('moves the page down by the find bar while it is open on the shown tab', () => {
     ctx.findBar.height = () => FIND_BAR_HEIGHT;
     ctx.layout.layoutActiveTab();

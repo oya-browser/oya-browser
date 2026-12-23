@@ -42,6 +42,22 @@ there.
 
 Supported: macOS and Windows. On Linux, use [Import a file](#import-a-file).
 
+## Import saved passwords
+
+Export a CSV from your browser or password manager, then in Oya Browser open
+**Settings → Logins & sync** and press **Import passwords…**. One import does both:
+
+- The logins are saved encrypted on this device. On a site's sign-in page Oya
+  offers the saved account under the toolbar; press **Fill**, then sign in.
+  Nothing is filled until you press it.
+- If the desktop is connected, the same logins go to your server's sealed store
+  so agents can sign in. It keeps one login per website and replaces one you set
+  there before. If you were offline, import the file again once connected.
+
+A login is offered on the exact address it was saved for, with or without
+`www.`. It needs Human Mode, with recording and automation stopped. Delete the
+CSV afterwards: its passwords are not encrypted.
+
 ## Sign in on the desktop
 
 Open the site in Oya Browser and sign in as you always do, CAPTCHA and second

@@ -1,7 +1,7 @@
 /**
  * Imports: on the account page, the rows of the Logins section (the latest import
- * or what one is for, the ones before it, the choice of browser and Import; saved
- * passwords; how it went) and This browser's Make default; on first login, the
+ * or what one is for, the ones before it, the choice of browser and Import; how it
+ * went) and This browser's Make default; on first login, the
  * offer that asks once.
  */
 import { useViewModel } from '../../../hooks/index.ts';
@@ -130,7 +130,7 @@ function ImportStatus({ vm }: ViewProps<ImportViewModel>) {
   );
 }
 
-/** The Logins section's import rows: from a browser, then saved passwords, with how it went. */
+/** The Logins section's import rows: from a browser, with how it went. Passwords have their own section. */
 export function ImportRows({ vm }: ViewProps<ImportViewModel>) {
   return (
     <>
@@ -140,7 +140,6 @@ export function ImportRows({ vm }: ViewProps<ImportViewModel>) {
         <Earlier vm={vm} />
         <ImportStatus vm={vm} />
       </SettingsRow>
-      <PasswordsRow vm={vm} />
     </>
   );
 }
@@ -161,27 +160,6 @@ export function DefaultBrowserRow({ vm }: ViewProps<ImportViewModel>) {
           ? 'Oya is your default browser. Links from other apps open here.'
           : 'Open links from other apps in Oya.'}
       </p>
-    </SettingsRow>
-  );
-}
-
-/** Saved passwords, from an export: the agent signs in with them where a session has expired. */
-function PasswordsRow({ vm }: ViewProps<ImportViewModel>) {
-  const s = useViewModel(vm);
-  const button = (
-    <Button
-      variant="secondary"
-      id="import-passwords"
-      disabled={s.running || !s.connected}
-      onClick={() => void vm.importPasswords()}
-    >
-      Import passwords…
-    </Button>
-  );
-  return (
-    <SettingsRow control={button}>
-      <p className="row-title">Agent passwords</p>
-      <p className="quiet">Import CSV to your connected server.</p>
     </SettingsRow>
   );
 }

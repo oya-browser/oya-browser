@@ -5,7 +5,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { keychain, openVault, sealVault } from './cipher.ts';
 import type { Sealer } from '../app/config-store.ts';
 import { PRIVATE_FILE_MODE } from '../app/constants.ts';
-import { LoginError, validRows, type Login } from './entries.ts';
+import { LoginError, loginLabel, validRows, type Login } from './entries.ts';
+import type { LoginLabel } from '../../shared/personal-logins.ts';
 import { LOGIN_DIRECTORY, LOGIN_REVISION, MAX_FILE_BYTES, VAULT_MODE } from './constants.ts';
 
 /** Bound to both the server account and the actual Electron partition. */
@@ -100,12 +101,14 @@ function writeEncrypted(descriptor: number, bytes: Buffer): void {
   }
 }
 
-/** No cached plaintext and no plaintext fallback or initialization over existing unreadable data. */
+/** No cached passwords and no plaintext fallback or initialization over existing unreadable data. */
 export class LoginStore {
   /** The app's private data folder. */
   private readonly folder: string;
   /** Electron supplies its system-backed encryption provider after app readiness. */
   private readonly safe: Sealer;
+  /** Labels alone, so asking whether a page has a saved login never decrypts the vault again. */
+  private readonly known = new Map<string, LoginLabel[]>();
 
   /** The composition root supplies a private directory and keychain, tests supply scratch equivalents. */
   constructor(directory: string, safe: Sealer) {
@@ -129,6 +132,19 @@ export class LoginStore {
     return this.decode(bytes, owner);
   }
 
+  /** Which accounts exist. This store is the only writer, so labels hold until the next write; a failure is not kept. */
+  labels(owner: LoginOwner): LoginLabel[] {
+    const file = this.file(owner);
+    const labels = this.known.get(file) ?? this.read(owner).rows.map(loginLabel);
+    this.known.set(file, labels);
+    return labels;
+  }
+
+  /** Sign-out leaves no account names in memory. */
+  forget(): void {
+    this.known.clear();
+  }
+
   /** A moved file or unsupported envelope must not be replaced with an empty list. */
   private decode(bytes: Buffer, owner: LoginOwner): LoginSnapshot {
     const vault = openVault(this.safe, bytes) as Vault;
@@ -139,6 +155,13 @@ export class LoginStore {
     return { revision: vault.revision, rows: vault.rows };
   }
 
+  /** Labels follow the file only once it is in place. */
+  private publish(file: string, encrypted: Buffer, rows: Login[]): void {
+    fs.mkdirSync(this.folder, { recursive: true, mode: VAULT_MODE });
+    replace(file, encrypted);
+    this.known.set(file, rows.map(loginLabel));
+  }
+
   /** All writers run synchronously in this application's single main process. Reject stale edits. */
   write(owner: LoginOwner, revision: string, rows: Login[]): LoginSnapshot {
     if (this.read(owner).revision !== revision) throw new LoginError('stale');
@@ -146,8 +169,7 @@ export class LoginStore {
     const snapshot = { rows, revision: randomUUID() };
     const encrypted = sealVault(this.safe, { ...owner, ...snapshot, version: LOGIN_REVISION });
     if (!encrypted.length || encrypted.length > MAX_FILE_BYTES) throw new LoginError('limit');
-    fs.mkdirSync(this.folder, { recursive: true, mode: VAULT_MODE });
-    replace(this.file(owner), encrypted);
+    this.publish(this.file(owner), encrypted, rows);
     return snapshot;
   }
 }

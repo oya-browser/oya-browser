@@ -4,11 +4,13 @@ import { createPortal } from 'react-dom';
 import type { LoginFailure, LoginLabel } from '../../../shared/personal-logins.ts';
 import { useViewModel } from '../../hooks/index.ts';
 import { Button, Dialog, IconButton, StatusLine } from '../../ui/index.ts';
+import type { ImportFailure } from './import-view-model.ts';
+import { hostOf } from './sign-in-view-model.ts';
 import type { PasswordViewModel } from './view-model.ts';
 import './passwords.css';
 
 /** The browser only returns known failure codes. */
-const MESSAGES: Record<LoginFailure, string> = {
+const MESSAGES: Record<Exclude<LoginFailure, ImportFailure>, string> = {
   reload: 'Reload this page in Human Mode before filling a password. Automation had access to it.',
   locked: 'Unlock your system keychain and try again.',
   storage: 'Oya couldn’t open or save your encrypted logins. Your existing file is unchanged.',
@@ -16,9 +18,12 @@ const MESSAGES: Record<LoginFailure, string> = {
   unavailable: 'Use a personal profile in Human Mode with recording stopped and automation disconnected.',
   invalid: 'Enter an HTTPS website, username and password.',
   duplicate: 'This username is already saved for this website. Edit the existing login.',
-  target: 'Open a secure HTTPS sign-in page with one visible password field.',
+  target: 'Oya can’t fill this page. Open an HTTPS sign-in page with one visible username or password field.',
   limit: 'This vault is full. Remove a login to add another.',
 };
+
+/** Rows drawn at a time: an import can bring thousands, and search still covers them all. */
+const LOGINS_SHOWN = 100;
 
 /** The settings panel and toolbar act on the same window's short-lived view. */
 interface Props {
@@ -107,7 +112,8 @@ function DeleteLogin({ vm, row }: Props & { /** Exact selected account. */ row: 
 
 /** Show full origins. Never infer which account the person wants to use. */
 function LoginRow({ vm, row }: Props & { /** Metadata only. */ row: LoginLabel }) {
-  const { mode, busy } = useViewModel(vm);
+  const { mode, busy, list } = useViewModel(vm);
+  const elsewhere = mode !== 'manage' && row.origin !== list?.origin;
   return (
     <li className="login-row">
       <div>
@@ -117,6 +123,11 @@ function LoginRow({ vm, row }: Props & { /** Metadata only. */ row: LoginLabel }
         {mode === 'manage' && (
           <p>
             <bdi>{row.username}</bdi>
+          </p>
+        )}
+        {elsewhere && (
+          <p>
+            Saved for <bdi>{hostOf(row.origin)}</bdi>
           </p>
         )}
       </div>
@@ -136,6 +147,28 @@ function LoginRow({ vm, row }: Props & { /** Metadata only. */ row: LoginLabel }
         )}
       </div>
     </li>
+  );
+}
+
+/** The accounts, a page at a time. */
+function LoginRows({ vm, rows }: Props & { /** What the search left. */ rows: LoginLabel[] }) {
+  const [limit, setLimit] = useState(LOGINS_SHOWN);
+  return (
+    <>
+      {rows.length > 0 && (
+        <ul>
+          {rows.slice(0, limit).map((row) => (
+            <LoginRow key={row.id} vm={vm} row={row} />
+          ))}
+        </ul>
+      )}
+      {rows.length > limit && (
+        <div className="login-row">
+          <p>{`Showing ${limit.toLocaleString('en-US')} of ${rows.length.toLocaleString('en-US')}`}</p>
+          <Button onClick={() => setLimit(limit + LOGINS_SHOWN)}>Show {LOGINS_SHOWN} more</Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -162,7 +195,15 @@ function LoginListView({ vm }: Props) {
             onChange={(event) => setSearch(event.target.value)}
           />
         ) : (
-          <p>{rows.length ? (manage ? 'Saved logins' : 'Choose an account.') : 'No saved logins.'}</p>
+          <p>
+            {rows.length
+              ? manage
+                ? 'Saved logins'
+                : 'Choose an account.'
+              : manage
+                ? 'No saved logins.'
+                : 'No saved logins for this site.'}
+          </p>
         )}
         <Button
           variant={mode === 'pick' && !!rows.length ? 'text' : 'primary'}
@@ -172,13 +213,8 @@ function LoginListView({ vm }: Props) {
           Add login
         </Button>
       </div>
-      {rows.length > 0 && (
-        <ul>
-          {rows.map((row) => (
-            <LoginRow key={row.id} vm={vm} row={row} />
-          ))}
-        </ul>
-      )}
+      {/* A new search starts from the top. */}
+      <LoginRows key={term} vm={vm} rows={rows} />
       {term && !rows.length && <p>No matching logins.</p>}
     </>
   );
@@ -193,7 +229,7 @@ function LoginContents({ vm }: Props) {
       {mode === 'manage' && <p>Encrypted on this device for this profile.</p>}
       {error && (
         <StatusLine live className="login-error">
-          {MESSAGES[error]}
+          {MESSAGES[error as keyof typeof MESSAGES] ?? MESSAGES.storage}
         </StatusLine>
       )}
       {busy && !list && <StatusLine live>Opening saved logins…</StatusLine>}
@@ -209,13 +245,15 @@ function LoginContents({ vm }: Props) {
   );
 }
 
-/** Mount only on the visible settings section. Never read the vault at browser startup. */
+/** Mount only on the visible settings section, reopened after an import: its file dialog closed the list. */
 export function PersonalPasswords({ vm }: Props) {
+  const { finished, busy } = useViewModel(vm.imports);
   useEffect(() => {
     void vm.open('manage');
     return () => vm.close();
-  }, [vm]);
-  return <LoginContents vm={vm} />;
+  }, [vm, finished]);
+  // The list reopens when the import ends, which would throw away a login being typed meanwhile.
+  return busy ? null : <LoginContents vm={vm} />;
 }
 
 /** Explicit account selection is presented in trusted chrome with cancellation focused. */

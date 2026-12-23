@@ -269,14 +269,6 @@ export interface PageSource {
   error?: string;
 }
 
-/** How a passwords import went: logins kept, and rows skipped as not web logins or a second account for a site. */
-export interface PasswordImportResult {
-  /** Logins stored. */
-  imported: number;
-  /** Rows left out. */
-  skipped: number;
-}
-
 /** The connection, the active address and when cookies last synced. */
 export interface ShellStatus extends ConnectionStatus {
   /** The active page's address. */
@@ -485,9 +477,7 @@ export interface ShellCalls {
   importSources(): Promise<Payload[]>;
   /** Imports a browser's logins again. */
   reimportBrowser(sourceId: string): Promise<void>;
-  /** Imports a passwords CSV the person chooses; null when they cancel. */
-  importPasswords(): Promise<PasswordImportResult | null>;
-  /** Only local, explicitly confirmed changes and account labels, separate from agent import. */
+  /** Personal logins: the saved list, a fill, an edit, an import. Replies carry account labels, never a password. */
   personalLogins(
     command: import('./personal-logins.ts').LoginCommand,
   ): Promise<import('./personal-logins.ts').LoginReply>;
@@ -622,6 +612,8 @@ export interface ShellEvents {
   onPersonalLoginClosed: string;
   /** A possible sign-in can prompt for manual entry. */
   onPersonalLoginOffer: import('./personal-logins.ts').LoginList;
+  /** Saved accounts for the sign-in form in view, or null when there is none to offer. */
+  onSignInOffer: import('./personal-logins.ts').SignInOffer | null;
   /** A still of the page to show behind a dialog, or null to drop it. */
   onPageBackdrop: Payload | null;
   /** The window or panel moved. */
@@ -743,8 +735,6 @@ export const CALL_CHANNELS = {
   importSources: 'import-sources',
   /** Imports a browser's logins again. */
   reimportBrowser: 'reimport-browser',
-  /** Imports a passwords CSV the person chooses; null when they cancel. */
-  importPasswords: 'import-passwords',
   personalLogins: 'personal-logins',
   /** The connection, the active address and when cookies last synced. */
   getStatus: 'get-status',
@@ -879,6 +869,7 @@ export const EVENT_CHANNELS = {
   onControlState: 'control-state',
   onPersonalLoginClosed: 'personal-login-closed',
   onPersonalLoginOffer: 'personal-login-offer',
+  onSignInOffer: 'sign-in-offer',
   /** A still of the page to show behind a dialog, or null to drop it. */
   onPageBackdrop: 'page-backdrop',
   /** The window or panel moved. */

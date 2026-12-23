@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.405](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.405) · 2026-12-23
+
 ### Added
 
 - Test pauses on a site's bot check, such as Google's or Cloudflare's, and says a person has to answer it. It goes on when you press Continue. Oya never answers one itself.

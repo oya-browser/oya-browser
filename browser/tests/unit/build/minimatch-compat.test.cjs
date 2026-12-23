@@ -5,12 +5,22 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { promisify } = require('node:util');
+const { setTimeout: sleep } = require('node:timers/promises');
 const glob = require('glob');
 const asar = require('@electron/asar');
 const { patch } = require('../../../build/minimatch-compat.cjs');
 
 /** The package whose postinstall adapts legacy packaging callers. */
 const browser = path.resolve(__dirname, '../../..');
+/** How long, and how often, to look for the archive's last bytes. */
+const FLUSH_TRIES = 200;
+const FLUSH_MS = 10;
+/** A packed file's text. asar resolves before its last write reaches the disk, so an early read finds zeros. */
+async function packed(archive, name) {
+  const read = () => asar.extractFile(archive, name).toString();
+  for (let tries = 0; tries < FLUSH_TRIES && read().startsWith('\0'); tries++) await sleep(FLUSH_MS);
+  return read();
+}
 /** A real directory tree makes missing or extra packaged files observable. */
 function tree(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'oya-minimatch-'));
@@ -43,7 +53,7 @@ test('ASAR packs selected files and excludes ignored private files', async (t) =
   const archive = path.join(cwd, 'fixture.asar');
   await asar.createPackageWithOptions(cwd, archive, { globOptions: { ignore: ['**/*.txt', '**/.hidden.js'] } });
   assert.deepEqual(asar.listPackage(archive).sort(), ['/nested', '/nested/three.js', '/one.js', '/two.ts']);
-  assert.equal(asar.extractFile(archive, 'one.js').toString(), 'one.js');
+  assert.equal(await packed(archive, 'one.js'), 'one.js');
 });
 
 test('repeated installation leaves the reviewed adapter unchanged', () => {

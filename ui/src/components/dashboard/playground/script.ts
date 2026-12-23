@@ -1,20 +1,68 @@
 /** Compile the editor's supported JavaScript statements into explicit SDK operations before making any request. */
 import { javascriptLanguage } from '@codemirror/lang-javascript';
-import { SCRIPT_CHARS, SCRIPT_STEPS } from './constants';
+import { AGENT_SCRIPT_TIMEOUT_MS, SCRIPT_CHARS, SCRIPT_STEPS, SDK_TIMEOUT_MS } from './constants';
 
 /** The existing JavaScript parser supplies syntax and exact source positions. */
 type Node = ReturnType<typeof javascriptLanguage.parser.parse>['topNode'];
-/** Plain properties exposed by tab metadata and the protocol version response. */
-const fields = ['id', 'url', 'title', 'product', 'protocolVersion'] as const;
+/** Plain properties exposed by tabs, the protocol version and a saved playbook. */
+const fields = ['id', 'url', 'title', 'product', 'protocolVersion', 'name', 'code'] as const;
 /** Accept only data fields returned by this runner. */
 const dataField = (field: string): field is (typeof fields)[number] => fields.some((name) => name === field);
+
+/** A prompt or a name, then the values for it. */
+const WITH_VALUES = 2;
+/** How many arguments each call takes, at least and at most. */
+const ARITY = {
+  open: [1, 1],
+  tabs: [0, 0],
+  protocol: [0, 0],
+  replay: [1, 1],
+  wait: [1, 1],
+  log: [0, Infinity],
+  goto: [1, 1],
+  ask: [1, WITH_VALUES],
+  captcha: [0, 0],
+  save: [1, 1],
+  play: [1, WITH_VALUES],
+  status: [0, 0],
+  events: [0, 0],
+  profiles: [0, 0],
+  vendors: [0, 0],
+} as const;
+
+/** The calls a script can make, by the name it writes. */
+const CALLS = new Map<string, keyof typeof ARITY>([
+  ['browser.openTab', 'open'],
+  ['browser.tabs', 'tabs'],
+  ['waitForTab', 'wait'],
+  ['cdp.version', 'protocol'],
+  ['playbook.navigate', 'replay'],
+  ['console.log', 'log'],
+  ['browser.goto', 'goto'],
+  ['browser.ask', 'ask'],
+  ['browser.solveCaptcha', 'captcha'],
+  ['browser.toPlaybook', 'save'],
+  ['browser.play', 'play'],
+  ['project.status', 'status'],
+  ['project.events', 'events'],
+  ['project.profiles', 'profiles'],
+  ['project.vendors', 'vendors'],
+]);
+
+/** The calls that wait on the agent or a solver, so the whole run gets longer. */
+const SLOW = new Set<Operation>(['ask', 'captcha', 'save', 'play']);
+
+/** How long a script may run. */
+export const deadlineOf = (steps: Step[]) =>
+  steps.some(({ op }) => SLOW.has(op)) ? AGENT_SCRIPT_TIMEOUT_MS : SDK_TIMEOUT_MS;
 
 /** A log or argument can only reference plain data created by this script. */
 export type Operand =
   | { /** String value. */ literal: string }
-  | { /** Earlier const. */ binding: string; /** Optional plain tab property. */ field?: (typeof fields)[number] };
+  | { /** Earlier const. */ binding: string; /** Optional plain property. */ field?: (typeof fields)[number] }
+  | { /** Named values for one call. */ record: [string, Operand][] };
 /** Only these operations can run on the selected browser. */
-type Operation = 'value' | 'open' | 'tabs' | 'protocol' | 'replay' | 'wait' | 'log';
+type Operation = 'value' | keyof typeof ARITY;
 /** Fully validated instruction, with its location retained for runtime failures. */
 export interface Step {
   /** The one operation this statement performs. */
@@ -88,15 +136,24 @@ function operand(node: Node, src: Source): Operand {
   return fail(src, node, 'Use a string, a constant, or a supported tab or protocol field.');
 }
 
+/** One `name: value` of a call's options. Names are plain words, so none can reach an object's prototype. */
+function property(node: Node, src: Source): [string, Operand] {
+  const [name, colon, value] = children(node);
+  if (name?.name !== 'PropertyDefinition' || colon?.name !== ':' || !/^[a-z]\w*$/i.test(src.text(name)))
+    return fail(src, node, 'Use name: value here.');
+  return [src.text(name), record(value, src)];
+}
+
+/** The named values of `ask` and `play`, or one value inside them. */
+function record(node: Node, src: Source): Operand {
+  if (node.name !== 'ObjectExpression') return operand(node, src);
+  const parts = children(node).filter((part) => !['{', '}', ','].includes(part.name));
+  return { record: parts.map((part) => property(part, src)) };
+}
+
 /** Calls name a fixed method rather than looking up a property on the SDK client. */
-function operation(name: string, node: Node, src: Source): Operation {
-  if (name === 'browser.openTab') return 'open';
-  if (name === 'browser.tabs') return 'tabs';
-  if (name === 'waitForTab') return 'wait';
-  if (name === 'cdp.version') return 'protocol';
-  if (name === 'playbook.navigate') return 'replay';
-  if (name === 'console.log') return 'log';
-  return fail(src, node, 'Unsupported call: ' + name);
+function operation(name: string, node: Node, src: Source) {
+  return CALLS.get(name) ?? fail(src, node, 'Unsupported call: ' + name);
 }
 
 /** Read a simple dotted call name from tokens so whitespace between them is allowed. */
@@ -108,16 +165,22 @@ function calleeName(node: Node, src: Source) {
 /** Arguments are syntax nodes between separators. */
 const argumentsOf = (list: Node) => children(list).filter((node) => !['(', ')', ','].includes(node.name));
 
+/** A call's arguments. Only the values of `ask` and `play` may be an object. */
+function callArgs(op: keyof typeof ARITY, list: Node, src: Source) {
+  const named = ['ask', 'play'].includes(op);
+  const args = argumentsOf(list).map((arg, index) => (named && index ? record(arg, src) : operand(arg, src)));
+  const [least, most] = ARITY[op];
+  if (args.length < least || args.length > most) fail(src, list, 'Wrong number of arguments.');
+  return args;
+}
+
 /** Check awaited calls and their arity before a previous statement can affect a browser. */
 function call(node: Node, src: Source, awaited: boolean) {
   const [callee, list] = children(node);
   if (node.name !== 'CallExpression' || list?.name !== 'ArgList') return fail(src, node, 'Expected a supported call.');
   const op = operation(calleeName(callee, src), node, src);
-  const args = argumentsOf(list).map((arg) => operand(arg, src));
   if (awaited === (op === 'log')) fail(src, node, 'Use await for SDK calls and call console.log directly.');
-  if (op !== 'log' && args.length !== (['tabs', 'protocol'].includes(op) ? 0 : 1))
-    fail(src, node, 'Wrong number of arguments.');
-  return { op, args };
+  return { op, args: callArgs(op, list, src) };
 }
 
 /** Compile one expression without granting access to JavaScript globals. */
@@ -128,7 +191,7 @@ function expression(node: Node, src: Source): Pick<Step, 'op' | 'args'> {
 }
 
 /** The named SDK facilities cannot be shadowed by a draft. */
-const reserved = new Set(['browser', 'console', 'waitForTab', 'cdp', 'playbook']);
+const reserved = new Set(['browser', 'console', 'waitForTab', 'cdp', 'playbook', 'project']);
 
 /** Export only literal identifier tokens and keep SDK bindings reserved. */
 function checkedName(name: Node, src: Source) {
@@ -163,9 +226,21 @@ function position(source: string, node: Node) {
   return 'Line ' + prefix.split('\n').length + ', column ' + (node.from - prefix.lastIndexOf('\n'));
 }
 
+/**
+ * JavaScript ends a comment at these; the parser and the editor do not. Text after one looks like a comment here and
+ * runs as code in the copied file, beside the project key.
+ */
+const HIDDEN_LINE_BREAK = /\r(?!\n)|[\u2028\u2029]/;
+
+/** Refuse what cannot be compiled whole. */
+function checkText(source: string) {
+  if (source.length > SCRIPT_CHARS) throw Error('The script exceeds the editor size limit.');
+  if (HIDDEN_LINE_BREAK.test(source)) throw Error('Remove the hidden line break characters from this script.');
+}
+
 /** Compile the entire program before attaching to the selected browser. */
 export function compileScript(source: string) {
-  if (source.length > SCRIPT_CHARS) throw Error('The script exceeds the editor size limit.');
+  checkText(source);
   const src: Source = { names: new Set(), text: (n) => source.slice(n.from, n.to), locate: (n) => position(source, n) };
   const root = javascriptLanguage.parser.parse(source).topNode;
   checkSyntax(root, src);

@@ -175,3 +175,14 @@ it('reconciles an undelivered launch with its original nonce on the next explici
   expect(seen).toEqual(['previous']);
   expect(sessionStorage.getItem('slot')).toBeNull();
 });
+
+it('keeps a finished run’s result when the page is left while its browser closes', async () => {
+  const owner = new CloudSession('slot', 'key');
+  transport(() => {
+    owner.cancel();
+    return stopOk();
+  });
+  vi.mocked(executeScript).mockImplementation(async (_input, _signal, print) => print('one'));
+  await owner.play(source);
+  expect(owner.state).toMatchObject({ phase: 'finished', output: 'one', stopped: false });
+});

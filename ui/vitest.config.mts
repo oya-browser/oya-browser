@@ -15,6 +15,7 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_PROTOCOL_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/protocol.example.mjs', import.meta.url), 'utf8'),
       NEXT_PUBLIC_REPLAY_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/replay.example.mjs', import.meta.url), 'utf8'),
+      NEXT_PUBLIC_PROJECT_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/project.example.mjs', import.meta.url), 'utf8'),
     },
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     restoreMocks: true,

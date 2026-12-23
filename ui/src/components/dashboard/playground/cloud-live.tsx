@@ -61,7 +61,7 @@ export function CloudLive({
             <AppWindow aria-hidden="true" />
             <p>
               {apiKey
-                ? 'Play runs your code in a fresh cloud browser and closes it afterward.'
+                ? 'Play runs your code in a fresh cloud browser and closes it afterward. Leaving this page stops it.'
                 : 'Choose a project to play this example.'}
             </p>
           </div>

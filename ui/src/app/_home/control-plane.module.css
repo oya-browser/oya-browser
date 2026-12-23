@@ -105,7 +105,6 @@
 .layer[data-center='true'] {
   --foreground: var(--night);
   --primary: var(--night);
-  --logo-ring: var(--night);
   --muted: var(--night);
   min-height: 200px;
   border-color: var(--line);

@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from './constants';
-import { OyaLogo } from '@/components/oya-logo';
+import { OyaWordmark } from '@/components/oya-logo';
 import { foundersCall } from './content';
 import { Arrow } from './arrow';
 import { PRODUCT, WORDS } from './nav-content';
@@ -132,9 +132,7 @@ export function Nav() {
         <a className={styles.skip} href="#top">
           Skip to content
         </a>
-        <Link className="nav__logo" href="/">
-          <OyaLogo size={24} /> Oya
-        </Link>
+        <OyaWordmark />
         <NavLinks {...nav} />
         <NavActions {...nav} />
       </div>

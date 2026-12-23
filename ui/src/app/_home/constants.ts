@@ -33,8 +33,6 @@ export const HANDOFF_EVENT_LIMIT = 4;
 export const HERO_ART_WIDTH = 1536;
 /** The sculpture's landscape framing stays consistent across responsive image sources. */
 export const HERO_ART_HEIGHT = 1024;
-/** The closing mark is decorative and intentionally crops against its panel edge. */
-export const CLOSING_MARK_SIZE = 420;
 /** Width in pixels of the official Product Hunt launch embed badge. */
 export const PRODUCT_HUNT_BADGE_WIDTH = 250;
 /** Height in pixels of the official Product Hunt launch embed badge. */

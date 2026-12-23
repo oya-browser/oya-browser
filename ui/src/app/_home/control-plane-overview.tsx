@@ -42,7 +42,7 @@ export function ControlPlaneOverview() {
         {LAYERS.map(({ title, detail, icon: Icon }, index) => (
           <div key={title} className={styles.layer} data-center={index === 1} data-active={index === phase}>
             <div className={styles.layerIcon}>
-              {index === 1 ? <OyaLogo size={36} /> : <Icon size={27} aria-hidden="true" />}
+              {index === 1 ? <OyaLogo size={40} /> : <Icon size={27} aria-hidden="true" />}
             </div>
             <h3>{title}</h3>
             <p>{detail}</p>

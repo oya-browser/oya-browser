@@ -128,7 +128,7 @@ oya ask "find the pricing page on example.com"`}</CodeBlock>
   );
 }
 
-/** Point readers to the four runnable programs and explain the Play and Copy actions. */
+/** Point readers to the runnable programs and explain the Play and Copy actions. */
 function PlaygroundGuide() {
   return (
     <>
@@ -142,9 +142,14 @@ function PlaygroundGuide() {
         navigation, tab inspection and CDP in one run.
       </p>
       <p className="mb-3 text-[15px] leading-relaxed">
+        Other examples ask a page questions, fill in a form, sign in with a password or a one-time code, solve a
+        CAPTCHA, save and replay a playbook, and report on your project.
+      </p>
+      <p className="mb-3 text-[15px] leading-relaxed">
         Change the lines marked <strong>Editable code</strong> and press <strong>Play</strong>. Oya starts a fresh cloud
         browser, runs your edits and closes it. Follow the browser in <strong>Live view</strong> and read the result in{' '}
-        <strong>Output</strong>. Each example keeps its own edits while you switch tabs.
+        <strong>Output</strong>. Each example keeps its own edits while you switch. <strong>Stop</strong>, or leaving
+        the page, ends the run and closes its browser.
       </p>
       <p className="mb-4 text-[15px] leading-relaxed">
         <strong>Copy example</strong> copies the complete file shown in the editor, including your edits, SDK setup and

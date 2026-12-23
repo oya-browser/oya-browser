@@ -109,7 +109,8 @@ describe('the console and its colours', () => {
   it('is square: only a true circle is round, and every radius comes from the one --corner token', () => {
     const sheets = files(['.css']).flatMap((file) =>
       rules(read(file))
-        .filter((rule) => !/^(?:0|50%|var\(--corner\))$/.test(rule.declarations.get('border-radius') ?? '0'))
+        // 23.4% is the logo's own tile, 15 of 64.
+        .filter((rule) => !/^(?:0|50%|23\.4%|var\(--corner\))$/.test(rule.declarations.get('border-radius') ?? '0'))
         .map((rule) => `${file}:${rule.line}: ${rule.declarations.get('border-radius')}`),
     );
     const pills = files(['.ts', '.tsx']).flatMap((file) =>

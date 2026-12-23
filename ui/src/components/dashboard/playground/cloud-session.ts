@@ -1,8 +1,8 @@
 /** One Play owns a fresh cloud browser from allocation through confirmed cleanup. */
 import { CloudAllocation } from './cloud-allocation';
-import { CLEANUP_BACKOFF_MS, SDK_TIMEOUT_MS } from './constants';
+import { CLEANUP_BACKOFF_MS } from './constants';
 import { executeScript } from './execute-script';
-import { compileScript } from './script';
+import { compileScript, deadlineOf } from './script';
 
 /** Phases shared by the execution toolbar, preview and Output. */
 type Phase = 'idle' | 'starting' | 'running' | 'stopping' | 'finished' | 'cleanupFailed';
@@ -16,6 +16,7 @@ export interface CloudState {
   /** Validation, startup or execution failure. */ error: string;
   /** An unconfirmed stop that can be retried. */ cleanupError: string;
   /** The last allocated browser was confirmed closed. */ closed: boolean;
+  /** The person ended the run. */ stopped: boolean;
 }
 
 /** Displayed before the first user gesture. */
@@ -27,6 +28,7 @@ export const EMPTY_CLOUD: CloudState = {
   error: '',
   cleanupError: '',
   closed: false,
+  stopped: false,
 };
 
 /** Different mounts of the same project must not recover a browser while it is still being launched. */
@@ -74,7 +76,12 @@ export class CloudSession {
   }
 
   /** Stop executing the snapshot when its initiating view closes; cleanup retains ownership. */
-  cancel = () => this.request?.abort();
+  cancel = () => {
+    if (!this.request) return;
+    this.request.abort();
+    // Once the script is over, its result stands: only the cleanup is left.
+    if (['starting', 'running'].includes(this.state.phase)) this.update({ phase: 'stopping', stopped: true });
+  };
 
   /** Subscribe without creating a cloud browser. */
   subscribe = (listener: () => void) => {
@@ -146,7 +153,7 @@ export class CloudSession {
 
   /** The program deadline starts when the browser is ready; closing uses independent requests. */
   private async execute(source: string, id: string, cancel: AbortSignal) {
-    const signal = AbortSignal.any([cancel, AbortSignal.timeout(SDK_TIMEOUT_MS)]);
+    const signal = AbortSignal.any([cancel, AbortSignal.timeout(deadlineOf(compileScript(source)))]);
     this.update({ phase: 'running', id });
     try {
       await executeScript({ source, id, key: this.key }, signal, (output) => this.update({ output }));

@@ -50,7 +50,7 @@ export const DOC_PAGES: DocPage[] = [
     topic: {
       heading: 'TypeScript SDK for browser agents',
       description:
-        'Try four examples in SDK Playground, copy a complete Node.js program, and use @oya-ai/browser to start and close a cloud browser.',
+        'Try the examples in SDK Playground, copy a complete Node.js program, and use @oya-ai/browser to start and close a cloud browser.',
     },
   },
   {

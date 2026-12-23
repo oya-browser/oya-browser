@@ -6,6 +6,26 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- SDK Playground has eleven more examples, and every one runs with Play: ask in plain language, fill in a form, sign in with a password or a one-time code, solve a CAPTCHA, save and replay a playbook, and see your project's status, events, profiles and vendors.
+
+- Stop ends a Playground run and closes its browser.
+
+### Changed
+
+- The website, docs, sign-in pages and console all show the app's own logo, with the same lettering.
+
+- Dropdowns across the site have one clean arrow, spaced in from the edge.
+
+- SDK Playground highlights the lines you can edit and blurs the setup around them. Click the setup to read it.
+
+### Fixed
+
+- The home page header's "Book a demo" button shows its arrow, which was squeezed to a dot.
+
+- SDK Playground refuses a script with hidden line break characters. They could make text that looks like a comment run as code in the file you copy.
+
 ## [1.0.406](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.406) · 2026-12-23
 
 ### Changed

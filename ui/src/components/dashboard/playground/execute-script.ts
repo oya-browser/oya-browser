@@ -1,10 +1,10 @@
 /** Interpret validated SDK instructions against one browser, with bounded plain-text output. */
 import { compileScript, type Operand, type Step } from './script';
-import { scriptBrowser, type ScriptTab, type ProtocolVersion } from './sdk-example';
+import { scriptBrowser } from './sdk-example';
 import { OUTPUT_CHARS } from './constants';
 
 /** Only data values enter the variable table. */
-type Value = string | ProtocolVersion | ScriptTab | ScriptTab[] | undefined;
+type Value = string | object | undefined;
 /** State owned by one submission. */
 interface Execution {
   /** Allowlisted SDK adapter. */
@@ -32,6 +32,7 @@ function transcript(publish: (output: string) => void) {
 /** Read only explicit fields from a plain tab record. */
 function resolve(arg: Operand, vars: Execution['vars']): Value {
   if ('literal' in arg) return arg.literal;
+  if ('record' in arg) return Object.fromEntries(arg.record.map(([name, value]) => [name, resolve(value, vars)]));
   const value = vars.get(arg.binding);
   if (!arg.field) return value;
   if (value === undefined) throw Error('Cannot read a field from an undefined value.');
@@ -43,6 +44,9 @@ function stringArg(value: Value) {
   if (typeof value !== 'string') throw Error('Expected a string argument.');
   return value;
 }
+
+/** The named strings `ask` and `play` accept, from the script's own object. */
+const namedArg = (value: Value) => (value ?? {}) as Record<string, never>;
 
 /** Keep bounded output readable for strings, records and arrays. */
 function format(value: Value): string {
@@ -74,6 +78,15 @@ const operations = {
   protocol: (s: Execution) => s.browser.protocol(),
   replay: (s: Execution, args: Value[]) => s.browser.replay(stringArg(args[0])),
   tabs: (s: Execution) => s.browser.tabs(),
+  goto: (s: Execution, args: Value[]) => s.browser.goto(stringArg(args[0])),
+  ask: (s: Execution, args: Value[]) => s.browser.ask(stringArg(args[0]), namedArg(args[1])),
+  captcha: (s: Execution) => s.browser.captcha(),
+  save: (s: Execution, args: Value[]) => s.browser.save(stringArg(args[0])),
+  play: (s: Execution, args: Value[]) => s.browser.play(stringArg(args[0]), namedArg(args[1])),
+  status: (s: Execution) => s.browser.project.status(),
+  events: (s: Execution) => s.browser.project.events(),
+  profiles: (s: Execution) => s.browser.project.profiles(),
+  vendors: (s: Execution) => s.browser.project.vendors(),
   log: (s: Execution, args: Value[]) => {
     s.log(printLine(args));
     return undefined;

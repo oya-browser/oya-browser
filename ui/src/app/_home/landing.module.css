@@ -170,14 +170,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.page :global(.nav__logo) {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font: 400 23px/1 var(--display);
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
 .workflowSection {
   padding-block: var(--space-section);
   background: var(--ivory);

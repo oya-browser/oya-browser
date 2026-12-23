@@ -1,9 +1,10 @@
 /** The installed JavaScript SDK drives the same browser and URL shown in the example. */
 import { Oya } from '@oya-ai/browser';
 import { readProtocol } from './protocol.example.mjs';
+import { projectReport } from './project.example.mjs';
 import { replayNavigation } from './replay.example.mjs';
 import { apiOrigin } from '@/lib/api';
-import { TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
+import { PLAYBOOK_PREFIX, TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
 
 /** Only navigable web URLs without embedded credentials are accepted. */
 export function pageUrl(input: string) {
@@ -13,6 +14,13 @@ export function pageUrl(input: string) {
   } catch {
     return '';
   }
+}
+
+/** The address to open, or an error the person can act on. */
+function checkedUrl(input: string) {
+  const url = pageUrl(input);
+  if (!url) throw Error('Enter an HTTP or HTTPS URL without embedded credentials.');
+  return url;
 }
 
 /** Read only the tab this example opened, even when another tab is active. */
@@ -35,8 +43,7 @@ function projectSdk(key: string, signal: AbortSignal) {
 
 /** Cancel pending SDK calls when this project or example closes. */
 export async function readPageTitle(key: string, browserId: string, input: string, signal: AbortSignal) {
-  const url = pageUrl(input);
-  if (!url) throw new Error('Enter an HTTP or HTTPS URL without embedded credentials.');
+  const url = checkedUrl(input);
   const oya = projectSdk(key, signal);
   const browser = await oya.browser.get(browserId);
   signal.throwIfAborted();
@@ -99,24 +106,50 @@ async function versionOf(sdk: Oya, id: string, signal: AbortSignal): Promise<Pro
 }
 
 /** Isolate the supported operations from the SDK client and its credentials. */
-function scriptOperations(sdk: Oya, browser: ProjectBrowser, signal: AbortSignal) {
+const scriptOperations = (sdk: Oya, browser: ProjectBrowser, signal: AbortSignal) => ({
+  ...tabOperations(browser, signal),
+  ...agentOperations(browser),
+  protocol: () => versionOf(sdk, browser.id, signal),
+  replay: (url: string) => replayNavigation(browser, url),
+  project: projectReport(sdk),
+});
+
+/** Tabs, of which only those this run opened can be waited for. */
+function tabOperations(browser: ProjectBrowser, signal: AbortSignal) {
   const opened = new Set<string>();
   return {
-    protocol: () => versionOf(sdk, browser.id, signal),
-    replay: (url: string) => replayNavigation(browser, url),
     open: async (input: string) => openWebTab(browser, input, opened, signal),
     tabs: async () => (await browser.tabs()).map(({ id, url, title }) => ({ id: String(id), url, title })),
     wait: async (id: string) => waitForOpened(browser, id, opened, signal),
   };
 }
 
+/** The calls the agent, the solver and saved playbooks answer. A replay here never rewrites the saved playbook. */
+const agentOperations = (browser: ProjectBrowser) => ({
+  goto: async (input: string) => browser.goto(checkedUrl(input)),
+  ask: (prompt: string, values: AskValues) => browser.ask(prompt, values),
+  captcha: () => browser.solveCaptcha(),
+  save: async (name: string) => browser.toPlaybook(playgroundName(name)),
+  play: async (name: string, data: AskValues['data']) => browser.play(playgroundName(name), data, { autoHeal: false }),
+});
+
+/**
+ * The playground keeps to playbooks of its own. Saving replaces one of the same name, and replaying one of the
+ * project's would let a pasted draft act with the logins saved in it.
+ */
+function playgroundName(name: string) {
+  if (!name.startsWith(PLAYBOOK_PREFIX)) throw Error(`Start the playbook’s name with ${PLAYBOOK_PREFIX}`);
+  return name;
+}
+
 /** The SDK instance scoped to the current browser and request signal. */
 type ProjectBrowser = Awaited<ReturnType<Oya['browser']['get']>>;
+/** What a prompt can fill in: `data` the agent reads, `secrets` it does not. */
+type AskValues = NonNullable<Parameters<ProjectBrowser['ask']>[1]>;
 
 /** Validate destinations before sending the real openTab operation. */
 async function openWebTab(browser: ProjectBrowser, input: string, opened: Set<string>, signal: AbortSignal) {
-  const url = pageUrl(input);
-  if (!url) throw Error('Enter an HTTP or HTTPS URL without embedded credentials.');
+  const url = checkedUrl(input);
   signal.throwIfAborted();
   const id = String(await browser.openTab(url));
   opened.add(id);

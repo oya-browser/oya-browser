@@ -447,12 +447,3 @@
     width: auto;
   }
 }
-.sdk-code .peer-tabs {
-  padding-inline: 0.8rem;
-}
-@container (max-width: 27rem) {
-  .sdk-code .peer-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}

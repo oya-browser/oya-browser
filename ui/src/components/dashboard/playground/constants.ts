@@ -6,6 +6,10 @@ export const TITLE_ATTEMPTS = 12;
 export const TITLE_INTERVAL_MS = 500;
 /** Overall deadline for an interactive SDK example, including opening the tab. */
 export const SDK_TIMEOUT_MS = 35_000;
+/** Overall deadline once a script uses the agent, which reads and acts on pages step by step. */
+export const AGENT_SCRIPT_TIMEOUT_MS = 300_000;
+/** What every playbook saved from the playground is called first. */
+export const PLAYBOOK_PREFIX = 'playground-';
 /** Bound parsing work before building the SDK operation list. */
 export const SCRIPT_CHARS = 16_384;
 /** Cap each submission's calls and log statements. */

@@ -14,7 +14,7 @@ const CARDS = [
   ['quickstart', 'Quickstart', 'Run your first task with the SDK'],
   ['playbooks', 'Playbooks', 'Record once, replay with no model'],
   ['mcp-setup', 'MCP', 'Claude, Cursor and any MCP client'],
-  ['sdk-playground', 'SDK Playground', 'Edit and run four cloud browser examples'],
+  ['sdk-playground', 'SDK Playground', 'Edit and run cloud browser examples'],
   ['cli', 'CLI', 'The same, from a terminal'],
   ['self-hosting', 'Self-hosting', 'Your network, one command'],
 ];

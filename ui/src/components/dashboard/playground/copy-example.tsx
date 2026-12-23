@@ -86,7 +86,7 @@ export default function CopyExample({
         <button type="button" className="sdk-jump" onClick={() => focusFile(host.current, file.range.from)}>
           Editable code
         </button>{' '}
-        · Edit the marked lines. Setup and cleanup are read-only.
+        · Edit the highlighted lines. Click the blurred setup to read it.
       </p>
       <div className="sdk-editor" ref={host}>
         <CodeEditor

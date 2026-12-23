@@ -44,9 +44,9 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  color: var(--lime);
-  font-size: 23px;
-  font-weight: 500;
+  color: var(--ivory);
+  font: 400 32px/1 var(--display);
+  text-transform: uppercase;
 }
 .connector {
   display: grid;

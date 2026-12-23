@@ -53,7 +53,6 @@ const LIME_TEXT_ON_DARK = [
   '_home/workflow-story.module.css .repair > svg',
   '_answers/answers.module.css .eyebrow',
   '_answers/visuals.module.css .node svg',
-  '_answers/visuals.module.css .hub',
   '_answers/visuals.module.css .task',
   '_answers/visuals.module.css .comparisonLabel',
 ];

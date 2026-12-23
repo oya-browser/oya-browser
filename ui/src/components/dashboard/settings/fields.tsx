@@ -5,7 +5,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 
 /** A labelled settings row. */
 export interface RowProps {
@@ -47,23 +47,12 @@ export function Row({ id, label, hint, children }: RowProps) {
   );
 }
 
-/** A native select with the dialog's chevron. */
+/** A native select, styled as the dialog's other fields. */
 export function Select({ id, value, onChange, children }: FieldProps & { /** The options. */ children: ReactNode }) {
   return (
-    <div className="relative">
-      <select
-        id={id}
-        className="settings-input appearance-none pr-10"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-      />
-    </div>
+    <select id={id} className="settings-input" value={value} onChange={(e) => onChange(e.target.value)}>
+      {children}
+    </select>
   );
 }
 

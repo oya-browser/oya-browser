@@ -41,6 +41,10 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+/** Choose an example from the list. */
+const open = (name: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name: /^Choose from \d+ examples$/ }), { target: { value: name } });
+
 /** Edit only the task section of the full file shown in the editor. */
 function editBody(editor: HTMLElement, source: string) {
   const input = editor as HTMLTextAreaElement;
@@ -106,15 +110,15 @@ it.each(EXAMPLES)('copies every character displayed in the edited %s file', asyn
   const writeText = vi.fn();
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<SdkWorkspace />);
-  fireEvent.click(screen.getByRole('tab', { name }));
+  open(name);
   const editor = screen.getByRole('textbox') as HTMLTextAreaElement;
   const draft = "  // preserve whitespace and quotes\n  console.log( 'edited' );  ";
   editBody(editor, draft);
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy example' })));
   expect(editor.value).toContain(draft);
   expect(writeText).toHaveBeenCalledWith(editor.value);
-  fireEvent.click(screen.getByRole('tab', { name: name === 'CDP' ? 'Playbook' : 'CDP' }));
-  fireEvent.click(screen.getByRole('tab', { name }));
+  open(name === 'CDP' ? 'Playbook' : 'CDP');
+  open(name);
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(editor.value);
 });
 
@@ -127,4 +131,25 @@ it('keeps unsupported code visible while withholding the runnable export and ins
   expect(writeText).not.toHaveBeenCalled();
   expect(screen.queryByText('Run locally')).toBeNull();
   expect(screen.getByText(/Line 5,/)).toBeTruthy();
+});
+
+it('stops a run once, closes its browser and can play again', async () => {
+  serve();
+  vi.mocked(executeScript).mockImplementation(
+    (_input, signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+  );
+  render(<SdkWorkspace />);
+  const stop = screen.getByRole('button', { name: 'Stop' });
+  expect(stop.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await vi.waitFor(() => expect(executeScript).toHaveBeenCalledTimes(1));
+  expect(stop.getAttribute('aria-disabled')).toBeNull();
+  fireEvent.click(stop);
+  expect(stop.getAttribute('aria-disabled')).toBe('true');
+  expect(screen.getByRole('status', { name: 'Execution status' }).textContent).toBe('Stopping browser…');
+  expect(
+    await within(screen.getByRole('region', { name: 'Output' })).findByText('Stopped. Browser closed.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Play' }).getAttribute('aria-disabled')).toBeNull();
 });

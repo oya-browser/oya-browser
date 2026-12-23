@@ -1,7 +1,7 @@
 /** Edit a project-scoped SDK script alongside its live cloud browser and console. */
-import { Monitor, Play, Terminal } from 'lucide-react';
-import { EXAMPLES, type useExamples } from './examples';
-import ExampleTabs from './example-tabs';
+import { Monitor, Play, Square, Terminal } from 'lucide-react';
+import type { useExamples } from './examples';
+import ExampleSelect from './example-select';
 import { BODY_OFFSET } from './standalone';
 import PageHeading from '../page-heading';
 import { CloudLive, type Cloud } from './cloud-live';
@@ -21,20 +21,20 @@ function Editor({ examples, visible }: Pick<Props, 'examples'> & { /** Selected 
   const { source, edit, selected, select } = examples;
   return (
     <section id="sdk-code" className="sdk-code" aria-labelledby="sdk-code-heading" hidden={!visible}>
-      <ExampleTabs selected={selected} select={select} />
-      <div
-        className="sdk-document"
-        role="tabpanel"
-        id="sdk-document"
-        aria-labelledby={'sdk-example-' + EXAMPLES.indexOf(selected)}
-      >
+      <ExampleSelect selected={selected} select={select} />
+      <div className="sdk-document">
         <CopyExample key={selected} source={source} edit={edit} />
       </div>
       <details>
         <summary>Supported JavaScript</summary>
         <p>
-          Use <code>const</code>, strings and <code>await</code>. Open a URL with <code>browser.openTab(url)</code> or
-          list tabs with <code>browser.tabs()</code>.
+          Use <code>const</code>, strings and <code>await</code>. Open a URL with <code>browser.goto(url)</code> or{' '}
+          <code>browser.openTab(url)</code>, or list tabs with <code>browser.tabs()</code>.
+        </p>
+        <p>
+          Give the agent a task with <code>browser.ask(prompt)</code>. Pass <code>{'{ data }'}</code> it can read or{' '}
+          <code>{'{ secrets }'}</code> it types without seeing. <code>browser.toPlaybook(name)</code> saves the task and{' '}
+          <code>browser.play(name)</code> repeats it.
         </p>
         <p>
           <code>waitForTab(id)</code> waits for a tab you opened. Print its <code>title</code>, <code>url</code> or{' '}
@@ -52,7 +52,13 @@ function runStatus(state: CloudState) {
     starting: 'Starting browser…',
     running: 'Running…',
     stopping: 'Stopping browser…',
-    finished: state.closed ? 'Browser closed.' : state.error ? 'Run failed.' : '',
+    finished: state.stopped
+      ? 'Stopped. Browser closed.'
+      : state.closed
+        ? 'Browser closed.'
+        : state.error
+          ? 'Run failed.'
+          : '',
     cleanupFailed: 'Browser cleanup needs attention.',
   };
   return labels[state.phase];
@@ -62,11 +68,15 @@ function runStatus(state: CloudState) {
 function ExecutionBar({
   compact,
   enabled,
+  active,
   play,
+  stop,
 }: {
   /** On a phone this toolbar serves all three panes. */ compact: boolean;
   /** The project and source are ready for another Play. */ enabled: boolean;
+  /** A run is starting or going on. */ active: boolean;
   /** Capture the current source. */ play: () => void;
+  /** End the run and close its browser. */ stop: () => void;
 }) {
   return (
     <header className="sdk-bar sdk-execution">
@@ -85,6 +95,17 @@ function ExecutionBar({
         >
           <Play aria-hidden="true" />
           Play
+        </button>
+        <button
+          type="button"
+          className="btn-ghost sdk-run"
+          aria-disabled={!active || undefined}
+          onClick={() => {
+            if (active) stop();
+          }}
+        >
+          <Square aria-hidden="true" />
+          Stop
         </button>
       </div>
     </header>
@@ -107,7 +128,9 @@ function Output({
           Output
         </h2>
         <span className="sdk-phase" aria-hidden="true">
-          {job.phase === 'finished' && !job.error && !job.output ? 'Completed with no output.' : runStatus(job)}
+          {job.phase === 'finished' && !job.error && !job.output && !job.stopped
+            ? 'Completed with no output.'
+            : runStatus(job)}
         </span>
       </header>
       {job.example && <p className="sdk-output-source">{job.example}</p>}
@@ -143,7 +166,13 @@ export default function SdkWorkspace(p: Props) {
   const editor = <Editor key="editor" examples={p.examples} visible={!hidden('code')} />;
   const session = (
     <div key="session" className="sdk-session">
-      <ExecutionBar compact={!!compact} enabled={enabled} play={play} />
+      <ExecutionBar
+        compact={!!compact}
+        enabled={enabled}
+        active={['starting', 'running'].includes(job.phase)}
+        play={play}
+        stop={() => p.cloud.owner?.cancel()}
+      />
       {job.cleanupError && (
         <p className="sdk-error" role="alert">
           {job.cleanupError}

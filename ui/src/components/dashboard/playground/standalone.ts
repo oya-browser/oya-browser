@@ -1,9 +1,9 @@
 /** Generate the complete Node example from the same editor snapshot Run consumes. */
-import { compileScript } from './script';
+import { compileScript, deadlineOf } from './script';
 import { SDK_TIMEOUT_MS } from './constants';
-import { TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
+import { PLAYBOOK_PREFIX, TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
 
-/** Match the three operations available in the hosted editor, including native tab IDs. */
+/** Match the tab operations available in the hosted editor, including native tab IDs. */
 const operations = `const opened = new Set();
 function pageUrl(value) {
   try {
@@ -75,7 +75,7 @@ const cleanup = `} finally {
 `;
 
 /** Starting a browser only begins after its recovery transport and finally handler exist. */
-const run = `const launchKey = process.env.OYA_LAUNCH_KEY || crypto.randomUUID();
+const start = `const launchKey = process.env.OYA_LAUNCH_KEY || crypto.randomUUID();
 const options = { provider: 'oya-cloud', idempotencyKey: launchKey };
 async function startSession() {
   try { return await oya.browser.start(options); }
@@ -87,29 +87,91 @@ async function startSession() {
   }
 }
 try {
-  session = await startSession();
-  taskSignal = AbortSignal.timeout(${SDK_TIMEOUT_MS});
-  const deadline = new Promise((_, reject) =>
-    taskSignal.addEventListener('abort', () => reject(new Error('The run timed out.')), { once: true }));
+  session = await startSession();`;
+
+/** Run the task until it ends, its time is up or Ctrl+C; each way the browser is closed after it. */
+const run = (timeoutMs: number) => `  taskSignal = AbortSignal.timeout(${timeoutMs});
+  const deadline = new Promise((_, reject) => {
+    taskSignal.addEventListener('abort', () => reject(new Error('The run timed out.')), { once: true });
+    process.once('SIGINT', () => reject(new Error('Stopped.')));
+  });
   await Promise.race([runExample(), deadline]);`;
+
+/** What an incomplete draft seems to use, by a word in it. */
+const DRAFT_WORDS = [
+  ['cdp', 'protocol'],
+  ['playbook.navigate', 'replay'],
+  ['project.', 'status'],
+  ['.goto', 'goto'],
+  ['.ask', 'ask'],
+  ['.solveCaptcha', 'captcha'],
+  ['.toPlaybook', 'save'],
+  ['.play(', 'play'],
+];
 
 /** A temporarily incomplete draft still has a complete, selectable document. */
 function usedOperations(source: string) {
   try {
     return new Set(compileScript(source).map((step) => step.op));
   } catch {
-    return new Set<string>(['protocol', 'replay'].filter((_, i) => source.includes(['cdp', 'playbook'][i])));
+    return new Set<string>(DRAFT_WORDS.filter(([word]) => source.includes(word)).map(([, op]) => op));
   }
 }
 
+/** The same deadline Play uses; an unfinished draft gets the short one. */
+function timeoutOf(source: string) {
+  try {
+    return deadlineOf(compileScript(source));
+  } catch {
+    return SDK_TIMEOUT_MS;
+  }
+}
+
+/** The SDK calls added to `browser`, each only when the document uses it. */
+const BROWSER_CALLS = {
+  goto: `browser.goto = async (value) => {
+  const url = pageUrl(value);
+  if (!url) throw new Error('Enter an HTTP or HTTPS URL without embedded credentials.');
+  await session.goto(url);
+};`,
+  ask: 'browser.ask = (prompt, values) => session.ask(prompt, values);',
+  captcha: 'browser.solveCaptcha = () => session.solveCaptcha();',
+  save: 'browser.toPlaybook = async (name) => session.toPlaybook(playgroundName(name));',
+  play: 'browser.play = async (name, data) => session.play(playgroundName(name), data, { autoHeal: false });',
+};
+
+/** The baked helper files and what each defines, by the calls that need it. */
+const HELPERS = [
+  {
+    ops: ['protocol'],
+    file: process.env.NEXT_PUBLIC_PROTOCOL_EXAMPLE,
+    call: `const cdp = { version: async () => readProtocol(await oya.browser.get(session.id), taskSignal, baseUrl) };`,
+  },
+  {
+    ops: ['replay'],
+    file: process.env.NEXT_PUBLIC_REPLAY_EXAMPLE,
+    call: 'const playbook = { navigate: url => replayNavigation(session, url) };',
+  },
+  {
+    ops: ['status', 'events', 'profiles', 'vendors'],
+    file: process.env.NEXT_PUBLIC_PROJECT_EXAMPLE,
+    call: 'const project = projectReport(oya);',
+  },
+];
+
+/** Keeps the copied file to the playground's own playbooks, as the page does. */
+const nameCheck = `function playgroundName(name) {
+  if (!name.startsWith('${PLAYBOOK_PREFIX}')) throw new Error('Start the playbook’s name with ${PLAYBOOK_PREFIX}');
+  return name;
+}`;
+
 /** Include only the integration helpers used by this document, in their original readable form. */
 function integrations(source: string) {
-  const capabilities = usedOperations(source);
-  const protocolCall = `const cdp = { version: async () => readProtocol(await oya.browser.get(session.id), taskSignal, baseUrl) };`;
-  const replayCall = 'const playbook = { navigate: url => replayNavigation(session, url) };';
-  const protocol = capabilities.has('protocol') ? [process.env.NEXT_PUBLIC_PROTOCOL_EXAMPLE, protocolCall] : [];
-  const replay = capabilities.has('replay') ? [process.env.NEXT_PUBLIC_REPLAY_EXAMPLE, replayCall] : [];
-  return [...protocol, ...replay].join('\n');
+  const used = usedOperations(source);
+  const helpers = HELPERS.filter(({ ops }) => ops.some((op) => used.has(op)));
+  const calls = Object.entries(BROWSER_CALLS).filter(([op]) => used.has(op));
+  const names = used.has('save') || used.has('play') ? [nameCheck] : [];
+  return [...helpers.flatMap(({ file, call }) => [file, call]), ...names, ...calls.map(([, code]) => code)].join('\n');
 }
 
 /** The immutable opening keeps the editable task visible at the top of the module. */
@@ -121,9 +183,8 @@ export const BODY_OFFSET = prefix.split('\n').length - 1;
 
 /** Keep every typed character while the source is incomplete or temporarily invalid. */
 export function exampleFile(source: string, origin: string) {
-  const suffix = ['', '// End editable code.', '}', '', preamble(origin), integrations(source), '', run, cleanup].join(
-    '\n',
-  );
+  const parts = [preamble(origin), integrations(source), '', start, run(timeoutOf(source)), cleanup];
+  const suffix = ['', '// End editable code.', '}', '', ...parts].join('\n');
   return { text: prefix + source + suffix, range: { from: prefix.length, tail: suffix.length } };
 }
 

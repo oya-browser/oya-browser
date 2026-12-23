@@ -7,16 +7,11 @@ import { Reveal } from '@/components/ui/reveal';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { ANSWER_PAGES } from '../_answers/content';
-import { OyaLogo } from '@/components/oya-logo';
+import { OyaWordmark } from '@/components/oya-logo';
 import { browserDownloads, thanksHref } from '@/lib/browser-downloads';
 import { PRODUCT_HUNT_BADGE, SAASCITY_BADGE, discord, foundersCall, repository } from './content';
 import { Arrow } from './arrow';
-import {
-  CLOSING_MARK_SIZE,
-  PRODUCT_HUNT_BADGE_HEIGHT,
-  PRODUCT_HUNT_BADGE_WIDTH,
-  SAASCITY_BADGE_SIZE,
-} from './constants';
+import { PRODUCT_HUNT_BADGE_HEIGHT, PRODUCT_HUNT_BADGE_WIDTH, SAASCITY_BADGE_SIZE } from './constants';
 import styles from './closing.module.css';
 
 /** The directory's columns: a heading and its links. */
@@ -138,9 +133,7 @@ function Directory({ launchBadge }: { /** Whether the launch badge sits under th
     <div className="closing__links">
       <div className="grid">
         <div className="span-4 stack-4">
-          <Link className="nav__logo" href="/">
-            <OyaLogo size={24} /> Oya
-          </Link>
+          <OyaWordmark />
           <p className="footer__lede">
             Browser automation for healthtech and RCM companies. Built by engineers from Google; AWS Partner, AWS
             Startups and Google for Startups.
@@ -192,9 +185,6 @@ export function Closing({
       {invitation && (
         <div className="closing__panel">
           <Reveal className="wrap closing__cta">
-            <span className="closing__mark" aria-hidden="true">
-              <OyaLogo size={CLOSING_MARK_SIZE} />
-            </span>
             <div className="section-head">
               <h2 id="close-h">Scope your first workflow with the founders.</h2>
               <p className="t-lead">Bring one portal task, an SOP or a screen recording.</p>

@@ -1,42 +1,38 @@
 /**
- * The Oya mark and the "Oya Browser" wordmark that links home.
+ * The Oya logo and the wordmark that links home. Every page draws them from here: the home page once drew its own,
+ * and the console's no longer matched it.
  */
 import Link from 'next/link';
 
-/** Shared Oya identity. */
-/** The mark's props. */
+/** The tile's side beside the wordmark, in pixels. */
+const WORDMARK_TILE = 28;
+
+/** The logo's props. */
 interface LogoProps {
   /** Width and height in pixels. */
   size?: number;
 }
 
 /**
- * The two-ring mark: the back ring is always the logo's lime, on paper and on charcoal alike. Only on a
- * lime surface, where lime would vanish, does that surface set --logo-ring to ink.
+ * The app icon: an ivory ring over a lime one on an ink tile, drawn as in browser/build/dock-icon.svg. The tile is
+ * part of the logo, so it looks the same in both themes and on any surface.
  */
-export function OyaLogo({ size = 24 }: LogoProps) {
+export function OyaLogo({ size = WORDMARK_TILE }: LogoProps) {
   return (
-    <svg viewBox="0 0 512 512" width={size} height={size} fill="none" aria-hidden="true" className="shrink-0">
-      <circle cx="276" cy="276" r="160" stroke="var(--logo-ring, var(--lime))" strokeWidth="80" />
-      <circle cx="236" cy="236" r="160" stroke="var(--foreground)" strokeWidth="80" />
+    <svg viewBox="0 0 64 64" width={size} height={size} fill="none" aria-hidden="true" className="oya-logo">
+      <rect width="64" height="64" rx="15" fill="var(--night)" />
+      <circle cx="34.75" cy="34.75" r="17" stroke="var(--lime)" strokeWidth="8" />
+      <circle cx="29.25" cy="29.25" r="17" stroke="var(--ivory)" strokeWidth="8" />
     </svg>
   );
 }
 
-/** The wordmark's props. */
-interface WordmarkProps {
-  /** Where the wordmark links. */
-  href?: string;
-  /** Brand text displayed beside the ring mark. */
-  label?: string;
-}
-
-/** Pairs the mark with the surface's brand text in one home link. */
-export function OyaWordmark({ href = '/', label = 'Browser' }: WordmarkProps) {
+/** The logo and the name, in one link home. */
+export function OyaWordmark({ href = '/' }: { /** Where it links. */ href?: string }) {
   return (
-    <Link href={href} className="inline-flex shrink-0 items-center gap-2.5" aria-label="Oya Browser home">
-      <OyaLogo size={26} />
-      <span className="font-display text-[15px] tracking-tight">{label}</span>
+    <Link href={href} className="oya-wordmark" aria-label="Oya Browser home">
+      <OyaLogo />
+      Oya
     </Link>
   );
 }

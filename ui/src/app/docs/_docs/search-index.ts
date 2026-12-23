@@ -164,7 +164,12 @@ const ITEMS: [string, string, string][] = [
   ['Showcase: Watch recording, Connect to run live and See it live on Oya Desktop', 'showcase', 'H3'],
   ['Training portals: Availity, Carelon and RadMD. Web examples: Oya docs, Amazon and Zillow', 'showcase', 'P'],
   ['SDK Playground: Getting started, CDP, Playbook and Full example', 'sdk-playground', 'H3'],
-  ['Editable code, Play, Live view, Output, Copy example and Run locally', 'sdk-playground', 'P'],
+  ['Editable code, Play, Stop, Live view, Output, Copy example and Run locally', 'sdk-playground', 'P'],
+  [
+    'Ask a question, fill in a form, sign in, solve a CAPTCHA, save and replay a playbook, project status',
+    'sdk-playground',
+    'P',
+  ],
   ['Chat', 'chat', 'H3'],
   ['Natural language browser control with formatted responses and tool badges', 'chat', 'P'],
   ['Open Assistant in the desktop toolbar', 'chat', 'P'],

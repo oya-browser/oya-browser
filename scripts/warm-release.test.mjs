@@ -5,7 +5,7 @@ import { release } from '../k8s/warm-pool/release/rollout.mjs';
 import { isolated } from '../k8s/warm-pool/release/workers.mjs';
 import { DEPLOYMENT, IMAGE, PODS, RUNTIME, SOURCE, SERVER_PODS } from '../k8s/warm-pool/release/limits.mjs';
 
-const env = { GITHUB_REF_NAME: 'v1.2.3' };
+const env = { GITHUB_REF_NAME: 'v1.2.3', SERVER_DIGEST: 'sha256:' + 'e'.repeat(64) };
 const oldImage = 'fixture/old';
 const nextImage = 'fixture/new';
 const privateRoute = 'oya-route-' + 'a'.repeat(32);
@@ -35,7 +35,7 @@ function deployment() {
   const valueFrom = { secretKeyRef: { name: 'oya-worker-runtime', key: IMAGE } };
   const server = {
     name: 'server',
-    image: SOURCE + '-server:' + env.GITHUB_REF_NAME,
+    image: SOURCE + '-server@' + env.SERVER_DIGEST,
     env: [
       { name: IMAGE, valueFrom },
       { name: 'OYA_K8S_PROJECTED_IMAGE', value: '1' },
@@ -332,7 +332,7 @@ test('an unacknowledged Secret write never grants rollback authority', async () 
 
 test('a different server release cannot restart this pool', async () => {
   const f = fixture();
-  f.deployment.spec.template.spec.containers[0].image = SOURCE + '-server:v1.2.4';
+  f.deployment.spec.template.spec.containers[0].image = SOURCE + '-server:' + env.GITHUB_REF_NAME;
   const r = await f.run();
   assert.match(r.message, /Configuration changed/);
   assert.equal(f.mirrors, 0);

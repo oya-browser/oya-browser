@@ -13,10 +13,12 @@ SCRIPT = ROOT / "k8s/scripts/release-overlay.mjs"
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/deploy-prod.yaml").read_text())
 ENV = {k: v for k, v in WORKFLOW["env"].items() if k.startswith("IMAGE_") or k == "NAMESPACE"}
 TAG = "v1.2.3"
+DIGESTS = {"DIGEST_SERVER": "sha256:" + "a" * 64, "DIGEST_BROWSER": "sha256:" + "b" * 64,
+           "DIGEST_PORTAL_MOCKS": "sha256:" + "c" * 64}
 IMAGES = {"server": "IMAGE_SERVER", "browser": "IMAGE_BROWSER", "portal-mocks": "IMAGE_PORTAL_MOCKS"}
 
 
-def render(base, app="revision-a", portals="revision-b", fail=False):
+def render(base, app="revision-a", portals="revision-b", fail=False, **digests):
     """Only the runner's temporary receipt files and its public image settings enter the renderer."""
     with tempfile.TemporaryDirectory(dir=base) as target:
         root = Path(target)
@@ -26,7 +28,7 @@ def render(base, app="revision-a", portals="revision-b", fail=False):
         copytree(ROOT / "k8s/overlays/prod", overlay / "prod")
         (root / "app-revision").write_text(app)
         (root / "portals-revision").write_text(portals)
-        env = dict(ENV, PATH=os.environ["PATH"], RUNNER_TEMP=target, GITHUB_REF_NAME=TAG)
+        env = dict(ENV, PATH=os.environ["PATH"], RUNNER_TEMP=target, GITHUB_REF_NAME=TAG, **{**DIGESTS, **digests})
         result = subprocess.run(["node", SCRIPT], env=env, cwd=root, capture_output=True)
         if fail:
             assert result.returncode and not (overlay / "release").exists()
@@ -46,14 +48,16 @@ def check():
         assert render(directory) == initial
         for name, key in IMAGES.items():
             spec = initial[name]["spec"]
-            assert spec["containers"][0]["image"] == ENV[key] + ":" + TAG
+            assert spec["containers"][0]["image"] == ENV[key] + "@" + DIGESTS[key.replace("IMAGE", "DIGEST")]
         for params, affected in [({"app": "app-change"}, {"server", "browser"}),
-                                 ({"portals": "mock-change"}, {"portal-mocks"})]:
+                                 ({"portals": "mock-change"}, {"portal-mocks"}),
+                                 ({"DIGEST_SERVER": "sha256:" + "d" * 64}, {"server"})]:
             retry = render(directory, **params)
             assert {name for name in initial if initial[name] != retry[name]} == affected
         render(directory, app="", fail=True)
         render(directory, portals="", fail=True)
+        render(directory, DIGEST_SERVER="", fail=True)
 
 
 check()
-print("PASS pinned Kubernetes images, same-tag retries, changed Secret consumers and absent receipts")
+print("PASS pinned Kubernetes images, same-tag retries, rebuilt images, changed Secret consumers and absent receipts")

@@ -1,7 +1,7 @@
 /** Version-checked release transaction. The pool controller alone retires and replenishes idle pods. */
 import { consumesImage, settled } from './controller.mjs';
 import { isDeepStrictEqual } from 'node:util';
-import { CONFLICT, DEPLOYMENT, IMAGE, INVALID_PATCH, RELEASE, ROLLOUT_MS, RUNTIME } from './limits.mjs';
+import { CONFLICT, DEPLOYMENT, IMAGE, INVALID_PATCH, RELEASE, ROLLOUT_MS, RUNTIME, SHA256 } from './limits.mjs';
 import { settings, probe, reap, replenished, until } from './workers.mjs';
 import { mirror } from './image.mjs';
 
@@ -58,7 +58,7 @@ async function waitForController(ctx, secret, config = undefined) {
     const current = await api('GET', DEPLOYMENT);
     sameDeployment(ctx.deployment, current);
     sameSecret(secret, await api('GET', RUNTIME));
-    if (!(await settled(api, current, ctx.tag))) return false;
+    if (!(await settled(api, current, ctx.server))) return false;
     return !config || replenished(api, config);
   });
   await guard(ctx, secret);
@@ -113,11 +113,11 @@ async function refresh(ctx, env) {
   ctx.before = settings(prior);
   if (!ctx.before) return 'Skipped. Warm pool disabled.';
   const tag = env.GITHUB_REF_NAME;
-  if (!RELEASE.test(tag)) throw Error();
-  ctx.tag = tag;
+  ctx.server = env.SERVER_DIGEST;
+  if (!RELEASE.test(tag) || !SHA256.test(ctx.server)) throw Error();
   ctx.deployment = await ctx.api('GET', DEPLOYMENT);
   const { replicas, template } = ctx.deployment.spec;
-  if (replicas !== 1 || !consumesImage(template.spec, tag)) throw new Conflict();
+  if (replicas !== 1 || !consumesImage(template.spec, ctx.server)) throw new Conflict();
   ctx.stage = 'probe cleanup';
   await reap(ctx.api);
   ctx.stage = 'image mirror';

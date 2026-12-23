@@ -17,9 +17,9 @@ function projectsImage(spec, server) {
 }
 
 /** Reject a stale server build or a configuration that could leave it using only the startup value. */
-export function consumesImage(spec, tag) {
+export function consumesImage(spec, digest) {
   const server = spec.containers.find((c) => c.name === 'server');
-  if (server?.image !== SOURCE + '-server:' + tag) return false;
+  if (server?.image !== SOURCE + '-server@' + digest) return false;
   const field = (key) => server.env?.find((e) => e.name === key);
   const source = field(IMAGE)?.valueFrom?.secretKeyRef;
   return (
@@ -31,7 +31,7 @@ export function consumesImage(spec, tag) {
 }
 
 /** Projections can arrive at different times on different nodes. A single active controller owns each change. */
-export async function settled(api, deployment, tag) {
+export async function settled(api, deployment, digest) {
   const status = deployment.status;
   if (
     status?.observedGeneration !== deployment.metadata.generation ||
@@ -44,5 +44,5 @@ export async function settled(api, deployment, tag) {
   const { items } = await api('GET', SERVER_PODS);
   const active = items.filter((p) => !['Failed', 'Succeeded'].includes(p.status?.phase));
   const [pod] = active;
-  return active.length === 1 && !pod.metadata.deletionTimestamp && ready(pod) && consumesImage(pod.spec, tag);
+  return active.length === 1 && !pod.metadata.deletionTimestamp && ready(pod) && consumesImage(pod.spec, digest);
 }

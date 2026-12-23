@@ -345,6 +345,8 @@ jobs:
     # red suite, which is why ci is checked explicitly: a skipped dependency
     # does not make !cancelled() false.
     if: ${{ !cancelled() && needs.ci.result == 'success' }}
+    outputs:
+      digest: ${{ steps.server.outputs.digest }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -427,6 +429,7 @@ jobs:
 
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
     - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      id: server
       with:
         context: .
         push: true
@@ -494,6 +497,8 @@ jobs:
     # The hosted mock payer portals the admin Demos tab runs against (k8s/overlays/prod/portal-mocks.yaml).
     name: Build & push mock portals image
     needs: ci
+    outputs:
+      digest: ${{ steps.portals.outputs.digest }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -507,6 +512,7 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
     - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      id: portals
       with:
         context: qa/portal-mocks
         file: qa/portal-mocks/server/Dockerfile
@@ -539,12 +545,17 @@ jobs:
         DAYTONA_API_KEY: ${{ secrets.DAYTONA_API_KEY }}
         DAYTONA_API_URL: ${{ secrets.DAYTONA_API_URL }}
         DAYTONA_TARGET: ${{ secrets.DAYTONA_TARGET }}
+        BROWSER_DIGEST: ${{ needs['build-browser'].outputs.digest }}
       run: |
+        # Named after the build, not only the version: a re-run rebuilds the same version,
+        # and a snapshot that already has the name would be kept with the old build in it.
+        [[ "$BROWSER_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
         VERSION="${GITHUB_REF_NAME#v}"
-        NAME="oya-browser-${VERSION}"
+        BUILD="${BROWSER_DIGEST#sha256:}"
+        NAME="oya-browser-${VERSION}-${BUILD:0:12}"
         cd server
         node publish-snapshot.js \
-          --image "${{ env.IMAGE_BROWSER }}:${GITHUB_REF_NAME}" \
+          --image "${{ env.IMAGE_BROWSER }}@${BROWSER_DIGEST}" \
           --name "$NAME"
         echo "snapshot=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -774,6 +785,11 @@ jobs:
         node-version: 24
     - name: Pin images to this release
       # Include only Secret versions, so new settings and images share one rollout.
+      # Digests, not the tag: a re-run rebuilds the same tag, and an unchanged tag replaces no pods.
+      env:
+        DIGEST_SERVER: ${{ needs['build-image'].outputs.digest }}
+        DIGEST_BROWSER: ${{ needs['build-browser'].outputs.digest }}
+        DIGEST_PORTAL_MOCKS: ${{ needs['build-portal-mocks'].outputs.digest }}
       run: node k8s/scripts/release-overlay.mjs
 
     # The hosted image starts the server directly, so create billing adjustment and
@@ -808,6 +824,7 @@ jobs:
     - name: Refresh warm browser image
       timeout-minutes: 30
       env:
+        SERVER_DIGEST: ${{ needs['build-image'].outputs.digest }}
         WORKER_DIGEST: ${{ needs['build-browser'].outputs.digest }}
         WORKER_PROJECT: ${{ secrets.GKE_PROJECT }}
         GH_TOKEN: ${{ github.token }}

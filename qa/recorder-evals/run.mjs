@@ -71,11 +71,11 @@ async function attempt(test) {
     desk.person.origin = site?.origin;
     await Promise.race([walk(test, desk, out), late()]);
   } catch (error) {
-    const { url = '', title = '' } = (desk && (await pageOf(desk.person))) || {};
+    const { url = '', title = '', text = '' } = (desk && (await pageOf(desk.person))) || {};
     const host = botCheck({ getURL: () => url, getTitle: () => title });
     out.why = host
       ? `${host} showed its bot check while recording`
-      : `harness: ${String(error.message).split('\n')[0]} (on ${url})`;
+      : `harness: ${String(error.message).split('\n')[0]} (on ${url}, showing "${text}")`;
   } finally {
     await desk?.close();
     site?.close();
@@ -86,9 +86,11 @@ async function attempt(test) {
   return out;
 }
 
+/** In-page: where it is and what it shows, the field with focus first: a failure on another computer has only this to go by. */
+const PAGE = `(() => { const f = document.activeElement; const text = [f?.tagName, f?.value, document.body.innerText].join(' ');
+  return { url: location.href, title: document.title, text: text.replace(/\\s+/g, ' ').slice(0, 160) }; })()`;
 /** The page in view, or undefined when it does not answer. */
-const pageOf = (person) =>
-  Promise.race([person.eval('({ url: location.href, title: document.title })').catch(() => {}), sleep(3000)]);
+const pageOf = (person) => Promise.race([person.eval(PAGE).catch(() => {}), sleep(3000)]);
 
 /** Fails once a case has had its time. */
 const late = () => sleep(CASE_MS).then(() => Promise.reject(Error('took longer than ' + CASE_MS / 1000 + 's')));

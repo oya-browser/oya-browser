@@ -99,10 +99,22 @@ test('full releases consume their own build output inside the serialized deploy,
   assert.match(deploy, /packages: read/);
   assert.match(deploy, /Apply pinned images with Kustomize[^]*kubectl apply -k k8s\/overlays\/release/);
   assert.match(deploy, /node k8s\/scripts\/release-overlay.mjs/);
+  // A re-run rebuilds the same tag; only the digest makes Kubernetes replace the pods.
+  for (const [image, job, step] of [
+    ['SERVER', 'build-image', 'server'],
+    ['BROWSER', 'build-browser', 'browser'],
+    ['PORTAL_MOCKS', 'build-portal-mocks', 'portals'],
+  ]) {
+    assert.ok(deploy.includes(`DIGEST_${image}: \${{ needs['${job}'].outputs.digest }}`));
+    const built = flow.split(`\n  ${job}:\n`)[1].split(/\n {2}[a-z-]+:\n/)[0];
+    assert.ok(built.includes(`digest: \${{ steps.${step}.outputs.digest }}`));
+    assert.match(built, new RegExp(`docker/build-push-action@\\w+.*\\n +id: ${step}\\n`));
+  }
   for (const name of ['app', 'portals'])
     assert.ok(deploy.includes(`-o jsonpath='{.metadata.resourceVersion}' > "$RUNNER_TEMP/${name}-revision"`));
   assert.doesNotMatch(deploy, /kubectl (?:patch deployment|rollout restart)|Rolling restart/);
   assert.equal(deploy.match(/kubectl rollout status deployment\//g).length, 3);
+  assert.match(deploy, /SERVER_DIGEST: \$\{\{ needs\['build-image'\].outputs.digest \}\}/);
   assert.match(deploy, /WORKER_DIGEST: \$\{\{ needs\['build-browser'\].outputs.digest \}\}/);
   assert.match(deploy, /WORKER_PROJECT: \$\{\{ secrets.GKE_PROJECT \}\}/);
   assert.match(
@@ -135,4 +147,12 @@ test('public release summaries never dump live pod addresses, ingress or warning
   assert.doesNotMatch(flow, /kubectl get (?:pods|events|svc|ingress)\b/);
   assert.doesNotMatch(flow, /\$deployed.*GITHUB_STEP_SUMMARY/);
   assert.match(flow, /Review cluster events privately/);
+});
+
+test('a re-run release registers the browser it rebuilt, not the snapshot the version already has', () => {
+  const flow = readFileSync(new URL('../.github/workflows/deploy-prod.yaml', import.meta.url), 'utf8');
+  const register = flow.split('\n  register-snapshot:\n')[1].split('\n  deploy:\n')[0];
+  assert.ok(register.includes("BROWSER_DIGEST: ${{ needs['build-browser'].outputs.digest }}"));
+  assert.ok(register.includes('--image "${{ env.IMAGE_BROWSER }}@${BROWSER_DIGEST}"'));
+  assert.ok(register.includes('NAME="oya-browser-${VERSION}-${BUILD:0:12}"'));
 });

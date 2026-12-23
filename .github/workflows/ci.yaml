@@ -165,7 +165,8 @@ jobs:
       - run: npm ci --prefix ui
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: xvfb-run -a npm run test:recorder-evals --prefix browser
+      # Each app starts a virtual screen of its own (see ownScreen in app.mjs).
+      - run: npm run test:recorder-evals --prefix browser
         env:
           JOBS: '2'
 

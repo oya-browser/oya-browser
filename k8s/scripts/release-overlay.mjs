@@ -1,8 +1,8 @@
-/** Build a single immutable production rollout from a tag and the two Secret apply receipts. */
+/** Build a single immutable production rollout from the built image digests and the two Secret apply receipts. */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RELEASE } from '../warm-pool/release/limits.mjs';
+import { RELEASE, SHA256 } from '../warm-pool/release/limits.mjs';
 
 /** Hash only opaque metadata. Credentials must never be read by the renderer or copied to a template. */
 function revision(name) {
@@ -19,14 +19,20 @@ function stamp(name, version) {
   return { patch: JSON.stringify({ apiVersion: 'apps/v1', kind: 'Deployment', metadata, spec }) };
 }
 
+/** One image pinned to what this run built: a re-run keeps its tag, and the same tag would leave the old pods running. */
+function pin(env, image) {
+  const name = env['IMAGE_' + image];
+  const digest = env['DIGEST_' + image];
+  if (!name || !SHA256.test(digest)) throw Error('Missing release image or digest.');
+  return { name, digest };
+}
+
 /** A separate Kustomization inherits the production overlay unchanged and pins each released image. */
 function overlay(env) {
-  const newTag = env.GITHUB_REF_NAME;
-  const names = [env.IMAGE_SERVER, env.IMAGE_BROWSER, env.IMAGE_PORTAL_MOCKS];
-  if (!env.NAMESPACE || !RELEASE.test(newTag) || !names.every(Boolean)) throw Error('Missing release settings.');
+  if (!env.NAMESPACE || !RELEASE.test(env.GITHUB_REF_NAME)) throw Error('Missing release settings.');
   const app = revision('app');
   const patches = [stamp('server', app), stamp('browser', app), stamp('portal-mocks', revision('portals'))];
-  const images = names.map((name) => ({ name, newTag }));
+  const images = ['SERVER', 'BROWSER', 'PORTAL_MOCKS'].map((image) => pin(env, image));
   return {
     apiVersion: 'kustomize.config.k8s.io/v1beta1',
     kind: 'Kustomization',

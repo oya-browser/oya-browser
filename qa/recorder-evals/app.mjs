@@ -2,6 +2,8 @@
  * The real desktop app under a throwaway profile, with a person at it: every click, key and wheel turn
  * goes in through Chromium's input pipeline (trusted events), so the recorder sees what it sees in use.
  */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,17 +38,33 @@ const FIND = `(target) => {
   return all.filter((n) => shows(n) && words(n) === target.slice(5)).at(-1);
 }`;
 
+/** Whether this is a Linux CI runner, which has no screen or Electron sandbox of its own. */
+const LINUX_CI = process.platform === 'linux' && process.env.CI === 'true';
+
+/** A virtual screen for one app: on a shared one, another app starting takes the focus and pointer, which closes menus. */
+async function ownScreen() {
+  const args = ['-displayfd', '3', '-screen', '0', '1280x1024x24', '-nolisten', 'tcp'];
+  const server = spawn('Xvfb', args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe'] });
+  const [number] = await Promise.race([
+    once(server.stdio[3], 'data'),
+    once(server, 'exit').then(() => Promise.reject(Error('Xvfb did not start'))),
+  ]);
+  return { env: { DISPLAY: ':' + String(number).trim() }, close: () => server.kill() };
+}
+
 /** Launches the app; `person` acts in the tab in view, `shell` is the app's own window. */
 export async function launch() {
   const profile = await mkdtemp(join(tmpdir(), 'oya-recorder-eval-'));
   await writeFile(join(profile, 'config.json'), JSON.stringify({ ui: { importOffered: true } }));
+  const screen = LINUX_CI ? await ownScreen() : null;
   const app = await electron.launch({
     executablePath: process.env.OYA_TEST_EXECUTABLE || developmentExecutable(),
     // A CI runner refuses Electron's sandbox until root sets up its helper; CI only visits the practice site.
-    args: [...(process.platform === 'linux' && process.env.CI === 'true' ? ['--no-sandbox'] : []), BROWSER],
+    args: [...(LINUX_CI ? ['--no-sandbox'] : []), BROWSER],
     cwd: BROWSER,
     env: {
       ...process.env,
+      ...screen?.env,
       OYA_USER_DATA_DIR: profile,
       OYA_API_KEY: '',
       OYA_AUTO_CONNECT: 'false',
@@ -61,6 +79,7 @@ export async function launch() {
   const close = async () => {
     await Promise.race([app.close().catch(() => {}), sleep(CLOSE_MS)]);
     running.kill('SIGKILL'); // a page that hung must not leave its app behind
+    screen?.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
   };
   try {
@@ -72,9 +91,18 @@ export async function launch() {
   }
 }
 
+/** The app's own window. Not firstWindow(): now and then that is the shield the app lays over pages, which is never ready. */
+async function shellOf(app) {
+  for (const end = Date.now() + PATIENCE_MS; Date.now() < end; await sleep(50)) {
+    const shell = app.windows().find((w) => w.url().includes('/renderer/index.html'));
+    if (shell) return shell;
+  }
+  throw Error('the app never opened its window');
+}
+
 /** The app's own window, once it answers. */
 async function ready(app) {
-  const shell = await app.firstWindow();
+  const shell = await shellOf(app);
   await shell.waitForFunction(() => document.documentElement.dataset.ready === 'true');
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({ response: 1 }); // "Run workflow"
@@ -172,17 +200,18 @@ class Person {
     });
   }
 
-  /** Where `target` is, scrolled into view and still. */
+  /** Where `target` is, scrolled into view and still. One that goes away meanwhile is waited for again. */
   async spot(target) {
     await this.see(target);
-    const at = `(() => { const n = (${FIND})(${JSON.stringify(target)}); n.scrollIntoView({ block: 'nearest' });
+    const at = `(() => { const n = (${FIND})(${JSON.stringify(target)}); if (!n) return null; n.scrollIntoView({ block: 'nearest' });
       const r = [...n.getClientRects()].find((r) => r.width > 1) || n.getBoundingClientRect();
       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`;
     let was = await this.eval(at);
     for (;;) {
       await sleep(BEAT_MS);
       const now = await this.eval(at);
-      if (now.x === was.x && now.y === was.y) return now;
+      if (now && now.x === was?.x && now.y === was?.y) return now;
+      if (!now) await this.see(target);
       was = now;
     }
   }

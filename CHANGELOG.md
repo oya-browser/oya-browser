@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.408](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.408) · 2026-12-23
+
 ### Added
 
 - Desktop: when a site's sign-in page opens and you have a login saved for it, Oya offers the account under the toolbar. Press Fill to enter it. Sign-ins that ask for the username first, and forms run by the site's own script, can be filled too.

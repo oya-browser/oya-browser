@@ -160,6 +160,8 @@ jobs:
           node-version: 24
       # Stock Electron, the engine the desktop app ships; Playwright only launches it.
       - run: npm ci --prefix browser
+      # The package ships macOS's path.txt, so on Linux it names an app that is not there until this corrects it.
+      - run: node browser/node_modules/electron/install.js
       - run: npm ci --prefix ui
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'

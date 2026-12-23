@@ -20,6 +20,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 - Desktop: Import passwords… now saves the passwords on your device so you can fill them, as well as sending them to your server for your agents. Before, they went to agents only. The result shows beside the button.
 
+- SDK: a web app that includes `@oya-ai/browser` no longer pulls Playwright into its page, which failed the build.
+
 ### Security
 
 - Server: the web framework behind the MCP server (hono) and the WhatsApp library (Baileys) are updated to releases with security fixes.

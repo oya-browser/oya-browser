@@ -5,6 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { OyaError } from '../../dist/index.js';
 import { client, type Route } from './support/fake-fetch.ts';
 
@@ -185,6 +186,15 @@ describe('play', () => {
     const { b, calls } = await browser({ [route]: { body: { steps: 2, total: 2, fellBack: false } } });
     assert.equal((await b.play('menu', { dish: 'x' })).steps, 2);
     assert.deepEqual(calls[0].body, { variables: { dish: 'x' }, autoHeal: true });
+  });
+});
+
+describe('the built package', () => {
+  it('tells bundlers to leave every import() alone, so a web page can include the SDK', async () => {
+    const built = await readFile(new URL('../../dist/index.js', import.meta.url), 'utf8');
+    const imports = [...built.matchAll(/await import\(([^)]*)\)/g)].map(([, inside]) => inside);
+    assert.ok(imports.length);
+    for (const inside of imports) assert.match(inside, /webpackIgnore: true[\s\S]*@vite-ignore/);
   });
 });
 

@@ -48,13 +48,17 @@ interface StepError {
 
 /**
  * The module's `run`. This executes code the server sent, with this process's rights:
- * only a `baseUrl` you trust belongs in the client. The specifier is a variable so a
- * bundler leaves the import for the runtime.
+ * only a `baseUrl` you trust belongs in the client. The comments make a
+ * bundler leave the import for the runtime.
  */
 async function loaded(playbook: PlaybookDefinition): Promise<Run> {
   if (typeof playbook.playwright !== 'string') throw new OyaError(NO_CODE, Status.SERVER_ERROR, playbook);
   const specifier = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(playbook.playwright);
-  return ((await import(specifier)) as { /** The module's entry point. */ default: Run }).default;
+  return (
+    (await import(/* webpackIgnore: true */ /* @vite-ignore */ specifier)) as {
+      /** The module's entry point. */ default: Run;
+    }
+  ).default;
 }
 
 /** Lowercase SHA-256 hex of text, as `expectedUrlHash` is written. */
@@ -74,11 +78,21 @@ export function refuseTabId(expectedTabId?: string | number): void {
   if (expectedTabId !== undefined) throw new TypeError(NO_TAB_ID);
 }
 
-/** `expect` for a workflow's assertions; a data: module cannot import a package itself. */
+/** What a workflow needs of `@playwright/test`. */
+interface Assertions {
+  /** Playwright's assertion entry point. */
+  expect: unknown;
+}
+
+/**
+ * `expect` for a workflow's assertions; a data: module cannot import a package itself. Followed by a bundler, this
+ * import would put all of Playwright in the caller's web page, and fail its build.
+ */
 async function expectOf(): Promise<unknown> {
   const name = '@playwright/test';
   try {
-    return ((await import(name)) as { /** Playwright's assertion entry point. */ expect: unknown }).expect;
+    const playwright: Assertions = await import(/* webpackIgnore: true */ /* @vite-ignore */ name);
+    return playwright.expect;
   } catch (cause) {
     throw new Error(NO_EXPECT, { cause });
   }

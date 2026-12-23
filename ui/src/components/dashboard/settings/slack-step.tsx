@@ -22,7 +22,7 @@ interface Props {
 
 /** The step's card tone: done, unreachable, or open. */
 function tone(done: boolean, muted?: boolean) {
-  if (done) return 'border-accent/25 bg-accent-soft';
+  if (done) return 'border-accent bg-accent-soft';
   return muted ? 'border-border bg-bg-sunken/40' : 'border-border bg-bg-sunken/60';
 }
 

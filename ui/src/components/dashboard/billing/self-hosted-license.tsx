@@ -14,10 +14,7 @@ import { useCopy, useSelfHostedLicense, type PlanShown, type SelfHostedLicenseSt
 
 /** A plain secondary button, the page's look for a way out to Stripe. */
 const Button = (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button
-    {...props}
-    className="self-start rounded-md border border-border px-3 py-1.5 text-xs font-medium text-text hover:bg-text/5 disabled:opacity-50"
-  />
+  <button {...props} className="btn-ghost h-8 self-start px-3 text-xs" />
 );
 
 /** The founders' booking page, as a link. */
@@ -37,7 +34,7 @@ function KeyField({ value }: { /** The key. */ value: string }) {
         aria-label="License key"
         value={value}
         onFocus={(e) => e.target.select()}
-        className="min-w-0 flex-1 rounded-md border border-border bg-bg-sunken px-2 py-1 font-mono text-xs text-text"
+        className="field min-w-0 flex-1 px-2 font-mono text-xs"
       />
       <Button onClick={copy}>Copy</Button>
       <span aria-live="polite" className="self-center text-xs text-text-dim">

@@ -28,7 +28,7 @@
   width: 18px;
   height: 18px;
   padding: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner);
   background: var(--ink);
 }
 .hipaaIcon {

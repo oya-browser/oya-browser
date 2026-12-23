@@ -1,4 +1,4 @@
-/** The product carries the explanation: a deep-green stage, one portal and its connected outcome. */
+/** The product carries the explanation: a charcoal stage, one portal and its connected outcome. */
 .demo {
   margin-top: 0;
   scroll-margin-top: 96px;
@@ -26,8 +26,8 @@
   max-width: 100%;
   margin-bottom: 32px;
   padding: 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
   background: var(--surface);
 }
 .taskTabs button {
@@ -35,7 +35,7 @@
   min-height: 48px;
   padding: 10px 20px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: transparent;
   color: var(--ink);
   font-size: 15px;
@@ -56,12 +56,12 @@
 .scene {
   overflow: hidden;
   border: 6px solid var(--night);
-  border-radius: 26px;
+  border-radius: var(--corner);
   background: var(--ivory);
   text-align: left;
   box-shadow:
-    0 32px 64px -36px color-mix(in srgb, var(--shadow-ink) 44%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--shadow-ink) 6%, transparent);
+    0 32px 64px -36px color-mix(in srgb, var(--night) 44%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--night) 6%, transparent);
 }
 .sceneBar {
   display: flex;
@@ -93,7 +93,7 @@
   min-height: 44px;
   padding-inline: 10px;
   border: 1px solid var(--dark-control-edge);
-  border-radius: 7px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--ivory) 3%, transparent);
   color: var(--ivory);
   font-size: 13px;
@@ -109,16 +109,16 @@
   align-items: center;
   gap: 48px;
   padding: var(--space-panel);
-  background: var(--brand);
+  background: var(--forest);
 }
 .portalShell {
   overflow: hidden;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--ivory);
   color: var(--ink);
-  box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--shadow-ink) 69%, transparent);
+  box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--night) 69%, transparent);
 }
 .portalBar {
   display: flex;
@@ -135,7 +135,7 @@
   font-size: 22px;
   line-height: 1;
   letter-spacing: 2px;
-  color: var(--line-strong);
+  color: var(--line);
 }
 .process {
   --focus: var(--lime);
@@ -157,7 +157,7 @@
   bottom: calc(-1 * var(--space-content));
   left: 21px;
   width: 1px;
-  background: var(--lime-line);
+  background: var(--dark-line);
 }
 .processIcon {
   display: grid;
@@ -165,8 +165,8 @@
   flex: none;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--dark-line-strong);
-  border-radius: 12px;
+  border: 1px solid var(--dark-line);
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--ivory) 3%, transparent);
   color: var(--ivory);
 }
@@ -185,9 +185,9 @@
   align-items: flex-start;
   gap: 10px;
   padding: 18px;
-  border: 1px solid var(--lime-line);
-  border-radius: 10px;
-  background: var(--lime-tint);
+  border: 1px solid var(--lime);
+  border-radius: var(--corner);
+  background: var(--night-soft);
   color: var(--ivory);
   font-size: 14px;
   line-height: 1.5;
@@ -246,7 +246,7 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--corner);
   background: var(--night);
   color: var(--ivory);
 }
@@ -260,9 +260,6 @@
   .demo {
     margin-top: 0;
   }
-  .demo .demoHeading h2 {
-    font-size: 34px;
-  }
   .taskTabs {
     justify-content: flex-start;
     overflow-x: auto;
@@ -274,7 +271,7 @@
   }
   .scene {
     border-width: 4px;
-    border-radius: 20px;
+    border-radius: var(--corner);
   }
   .sceneBar {
     padding-inline: 16px;
@@ -335,8 +332,8 @@
   gap: 7px;
   min-height: 44px;
   padding: 9px 13px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
   background: var(--ivory);
   color: var(--ink);
   font-size: 14px;
@@ -344,7 +341,7 @@
 .handoffBar button:first-child {
   border-color: var(--lime);
   background: var(--lime);
-  color: var(--on-lime);
+  color: var(--night);
 }
 .ownershipEvents {
   display: grid;
@@ -383,8 +380,8 @@
 .artifact {
   margin-top: 16px;
   padding: 16px;
-  border: 1px solid var(--dark-line-strong);
-  border-radius: 8px;
+  border: 1px solid var(--dark-line);
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--ivory) 3%, transparent);
   overflow-wrap: anywhere;
 }

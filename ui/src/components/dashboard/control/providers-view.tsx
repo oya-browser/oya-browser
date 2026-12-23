@@ -49,11 +49,7 @@ function ProviderToolbar({
     void ctl.act('strategy', () => post(ctl.apiKey, '/gateway/strategy', { strategy }));
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button
-        disabled={!!ctl.busy}
-        onClick={ctl.toggleAdd}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[12px] font-medium bg-accent text-accent-foreground hover:opacity-90"
-      >
+      <button disabled={!!ctl.busy} onClick={ctl.toggleAdd} className="btn-primary">
         <Plus className="w-3.5 h-3.5" /> Add provider
       </button>
       <span className="text-xs text-text-dim uppercase tracking-wider">Strategy</span>
@@ -62,7 +58,7 @@ function ProviderToolbar({
         disabled={!!ctl.busy}
         value={routing.strategy}
         onChange={(e) => setStrategy(e.target.value)}
-        className="bg-bg-elevated border border-border rounded px-2 py-1 text-sm"
+        className="field w-auto px-2 text-sm"
       >
         {STRATEGIES.map((s) => (
           <option key={s} value={s}>

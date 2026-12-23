@@ -25,7 +25,7 @@ function Refresh({
       onClick={loading ? undefined : refresh}
       aria-disabled={loading}
       aria-label={error ? 'Retry Keel usage' : 'Refresh Keel usage'}
-      className="min-h-11 rounded-md border border-border-control px-4 text-sm text-text hover:bg-bg-card focus-visible:ring-2 focus-visible:ring-accent aria-disabled:opacity-70"
+      className="btn-ghost min-h-11 aria-disabled:opacity-70"
     >
       {loading ? 'Refreshing…' : error ? 'Retry' : 'Refresh'}
     </button>
@@ -135,7 +135,7 @@ export function KeelView({ state }: { /** Independent protected feed. */ state: 
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="font-display text-xl text-text">Keel</h2>
+          <h2 className="text-xl font-semibold text-text">Keel</h2>
           <p className="text-sm text-text-muted">Usage across completed UTC days. Check-ins confirm presence only.</p>
         </div>
         <Refresh {...state} />

@@ -89,9 +89,8 @@ export const EXPIRY_CHOICES: ExpiryChoice[] = [
 ];
 
 /** Text inputs in the switcher. */
-export const FIELD_CLASS =
-  'w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-text placeholder:text-text-dim focus:outline-none focus:ring-1 focus:ring-accent/50';
+export const FIELD_CLASS = 'field h-9 px-3 text-sm';
 
 /** Full-width action buttons in the switcher. */
 export const ACTION_CLASS =
-  'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors hover:bg-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50';
+  'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors hover:bg-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50';

@@ -24,10 +24,6 @@
 }
 .workspace-page .data-scroll {
   background: var(--card);
-  border-radius: 16px;
-}
-.workspace-page :is(input, textarea, select) {
-  border-radius: 8px;
 }
 .workspace-page main > h1 {
   letter-spacing: -0.04em;
@@ -91,10 +87,7 @@
   margin-bottom: 1.5rem;
 }
 .project-heading h1 {
-  font-size: 2rem;
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.045em;
+  font-size: 28px;
   overflow-wrap: anywhere;
 }
 .project-heading h1 span {
@@ -103,8 +96,10 @@
   margin-inline-start: 0.65rem;
   padding: 0.15rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--corner);
   font: 500 0.875rem/1.4 var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--foreground);
 }
 .project-heading p {
@@ -120,12 +115,8 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.project-frame :is(.btn-primary, .btn-ghost, .btn-danger),
-.project-editor :is(.btn-primary, .btn-ghost) {
-  border-radius: 8px;
-}
 .project-frame .data-scroll {
-  border-radius: 10px;
+  border-radius: var(--corner);
   max-height: 72dvh;
   margin-inline: 0;
   scrollbar-gutter: auto;
@@ -144,7 +135,7 @@
 }
 .project-metrics {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--card);
 }
 .project-stats {
@@ -153,12 +144,12 @@
   gap: 1px;
   border: 1px solid var(--border);
   background: var(--border);
-  border-radius: 10px;
+  border-radius: var(--corner);
   overflow: hidden;
 }
 .project-stats > div {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--corner);
   background: var(--card);
 }
 
@@ -166,7 +157,7 @@
   min-width: 0;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--corner);
   padding: clamp(1rem, 2vw, 1.75rem);
 }
 .work-card h2 {
@@ -190,7 +181,7 @@
   width: 100%;
   background: var(--sunken);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--corner);
 }
 @container (max-width:52rem) {
   .work-grid {
@@ -203,6 +194,9 @@
   }
   .project-heading {
     margin-bottom: 1.25rem;
+  }
+  .project-heading h1 {
+    font-size: 26px;
   }
   .project-actions {
     width: 100%;

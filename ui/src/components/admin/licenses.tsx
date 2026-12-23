@@ -16,10 +16,7 @@ function Field({ label, ...input }: { /** What it is. */ label: string } & Input
   return (
     <label className="flex flex-col gap-1 text-xs text-text-dim">
       {label}
-      <input
-        {...input}
-        className="h-8 rounded-md border border-border bg-bg px-2 text-sm text-text outline-none focus:border-accent"
-      />
+      <input {...input} className="field w-auto px-2 text-sm" />
     </label>
   );
 }
@@ -49,10 +46,7 @@ function IssueForm({ issue }: { /** Issues a license. */ issue: AdminState['issu
           value={f.fields.expires}
           onChange={(e) => f.set({ expires: e.target.value })}
         />
-        <button
-          onClick={() => void f.submit()}
-          className="h-8 rounded-md bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
-        >
+        <button onClick={() => void f.submit()} className="btn-primary h-8 px-3 text-xs">
           Issue
         </button>
       </div>
@@ -60,12 +54,7 @@ function IssueForm({ issue }: { /** Issues a license. */ issue: AdminState['issu
       {f.key && (
         <label className="flex flex-col gap-1 text-xs text-text-dim">
           License key, shown once. Send it to the licensee to set as OYA_LICENSE_KEY:
-          <textarea
-            readOnly
-            value={f.key}
-            rows={3}
-            className="rounded-md border border-border bg-bg p-2 font-mono text-[11px] text-text"
-          />
+          <textarea readOnly value={f.key} rows={3} className="field h-auto w-auto p-2 font-mono text-[11px]" />
         </label>
       )}
     </>

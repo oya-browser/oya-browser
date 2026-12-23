@@ -110,7 +110,7 @@ function SentBubble({
         <span
           role="img"
           aria-label={'Assistant reacted ' + reaction}
-          className="absolute -bottom-2.5 left-2 rounded-full border border-border bg-bg-card px-1.5 text-sm leading-6"
+          className="absolute -bottom-2.5 left-2 border border-border bg-bg-card px-1.5 text-sm leading-6"
         >
           {reaction}
         </span>

@@ -52,7 +52,7 @@ export default function PanelHeader(p: PanelHeaderProps) {
   return (
     <div className="project-editor flex flex-wrap items-start gap-3 border-b border-border bg-bg-card p-4">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="btn-flat flex items-center gap-2">
           {d && <span className={`dot dot-${d.health}`} title={HEALTH_LABEL[d.health]} />}
           <h2 className="break-words text-lg font-semibold text-text">{d?.name || '…'}</h2>
         </div>

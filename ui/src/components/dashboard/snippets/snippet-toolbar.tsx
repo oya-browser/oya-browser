@@ -53,7 +53,7 @@ export default function SnippetToolbar({
           </button>
         ))}
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="btn-flat ml-auto flex items-center gap-2">
         <button className="btn-ghost h-7" onClick={onToggleReveal} title={reveal ? 'Hide the key' : 'Show the key'}>
           {reveal ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{' '}
           {reveal ? 'Hide key' : 'Show key'}

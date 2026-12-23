@@ -84,7 +84,7 @@ function RecordedElement({ el }: { /** The element. */ el: Step['el'] }) {
 /** Delete step on the left, Cancel and Confirm on the right. */
 function Actions({ p }: { /** The state. */ p: Panel }) {
   return (
-    <div className="mt-auto flex items-center gap-2 border-t border-border pt-3">
+    <div className="btn-flat mt-auto flex items-center gap-2 border-t border-border pt-3">
       <button type="button" className="mr-auto text-[12px] text-red hover:underline" onClick={p.remove}>
         {EDITOR_TEXT.deleteStep}
       </button>

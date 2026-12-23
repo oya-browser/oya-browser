@@ -17,7 +17,7 @@ import type { TabId } from '@/components/admin/constants';
 /** Access notices reveal no previous protected snapshot. */
 const Notice = ({ children }: { /** Authentication or permission message. */ children: React.ReactNode }) => (
   <main className="flex min-h-screen flex-col items-center justify-center gap-2 bg-bg p-6 text-sm text-text-muted">
-    <h1 className="text-lg font-medium text-text">Admin</h1>
+    <h1 className="font-display text-[28px] text-text">Admin</h1>
     {children}
   </main>
 );

@@ -13,10 +13,7 @@ function Field({ label, ...input }: { /** Visible label. */ label: string } & In
   return (
     <label className="flex flex-col gap-1 text-xs text-text-muted">
       {label}
-      <input
-        {...input}
-        className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-text focus:border-accent focus:outline-none"
-      />
+      <input {...input} className="field h-9 w-auto px-2 text-sm" />
     </label>
   );
 }
@@ -39,7 +36,7 @@ function PlanControl({ f }: { /** Pending state and fields. */ f: Form }) {
           <select
             value={f.fields.plan}
             onChange={(e) => f.set({ plan: e.target.value })}
-            className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-text"
+            className="field h-9 w-auto px-2 text-sm"
           >
             <option value="">Follow subscription</option>
             <option value="free">Free</option>
@@ -53,7 +50,7 @@ function PlanControl({ f }: { /** Pending state and fields. */ f: Form }) {
           type="button"
           disabled={f.busy || !f.fields.reason.trim()}
           onClick={() => void f.submit('plan')}
-          className="h-9 rounded-md border border-border px-3 text-xs font-semibold text-text hover:border-accent disabled:opacity-50"
+          className="btn-ghost px-3 text-xs"
         >
           Save plan access
         </button>
@@ -199,7 +196,7 @@ function GrantButton({ f }: { /** Form state. */ f: Form }) {
         !(Number(f.fields.hours) > 0 || Number(f.fields.credits) > 0 || Number(f.fields.steps) > 0)
       }
       onClick={() => void f.submit('grant')}
-      className="h-9 rounded-md bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
+      className="btn-primary px-3 text-xs"
     >
       Grant allowance
     </button>

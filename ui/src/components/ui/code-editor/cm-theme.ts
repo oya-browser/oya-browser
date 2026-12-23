@@ -15,14 +15,14 @@ const chrome = EditorView.theme({
   '.cm-gutters': { backgroundColor: 'var(--background)', color: 'var(--dim)', border: 'none', minWidth: '48px' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--foreground) 6%, transparent)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-    backgroundColor: 'color-mix(in srgb, var(--primary) 18%, transparent) !important',
+    backgroundColor: 'color-mix(in srgb, var(--foreground) 18%, transparent) !important',
   },
   '.cm-cursor': { borderLeftColor: 'var(--foreground)' },
   '.cm-tooltip': {
     backgroundColor: 'var(--elevated)',
     color: 'var(--foreground)',
     border: '1px solid var(--border)',
-    borderRadius: '6px',
+    borderRadius: 'var(--corner)',
   },
   '.cm-panels': { backgroundColor: 'var(--elevated)', color: 'var(--foreground)' },
   '&.cm-focused': { outline: 'none' },

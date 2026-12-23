@@ -33,7 +33,7 @@ export function CodeForm({ s }: ViewProps) {
           maxLength={TOTP_CODE_LENGTH}
           pattern="[0-9]*"
           autoFocus
-          className="h-10 rounded-lg border border-border bg-bg px-3 text-center font-mono text-lg tracking-[0.4em] text-text focus:border-accent"
+          className="field h-10 w-auto px-3 text-center font-mono text-lg tracking-[0.4em]"
         />
       </label>
       <FormError error={s.error} />
@@ -43,8 +43,7 @@ export function CodeForm({ s }: ViewProps) {
 }
 
 /** A button styled as a secondary action. */
-const SECONDARY =
-  'rounded-lg border border-border px-4 py-2 text-sm text-text transition-colors hover:bg-bg-elevated disabled:opacity-60';
+const SECONDARY = 'btn-ghost';
 
 /** Adding an app: first the offer, then the QR code, its secret and the first code. */
 export function SetupView({ s }: ViewProps) {

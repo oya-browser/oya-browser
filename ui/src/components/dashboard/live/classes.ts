@@ -15,7 +15,7 @@ export function sizeCaps(large: boolean) {
 export function surfaceClass(fit: Fit, large: boolean, captured: boolean): string {
   const { fitCap, actualCap } = sizeCaps(large);
   const size = fit === 'fit' ? fitCap : `${actualCap} overflow-auto`;
-  return `relative select-none outline-none ${size} ${captured ? 'ring-1 ring-inset ring-accent/60' : ''}`;
+  return `relative select-none outline-none ${size} ${captured ? 'ring-1 ring-inset ring-accent' : ''}`;
 }
 
 /** The frame image: scaled into the cap when fitted, natural size otherwise. */
@@ -26,7 +26,7 @@ export function frameClass(fit: Fit, large: boolean): string {
 /** The hint in the corner: solid while captured, shown on hover otherwise. */
 export function hintClass(captured: boolean): string {
   const state = captured
-    ? 'border-accent/40 bg-ink/80 text-paper opacity-100'
+    ? 'border-accent bg-ink/80 text-paper opacity-100'
     : 'border-border bg-ink/80 text-paper/70 opacity-0 group-hover:opacity-100';
   return `pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-opacity ${state}`;
 }

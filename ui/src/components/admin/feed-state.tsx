@@ -24,7 +24,7 @@ export function SnapshotHeading({
   return (
     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
       <div className="space-y-1">
-        <h2 className="font-display text-xl text-text">{title}</h2>
+        <h2 className="text-xl font-semibold text-text">{title}</h2>
         <p className="text-xs text-text-muted">{scope}</p>
         <p role="status" className="text-xs text-text-dim">
           {updated ? `Updated ${utcTime(updated)}` : 'No snapshot loaded yet.'}
@@ -35,7 +35,7 @@ export function SnapshotHeading({
         onClick={feed.refresh}
         disabled={feed.loading}
         aria-label={`Refresh ${title}`}
-        className="min-h-11 rounded-md border border-border px-4 text-xs text-text hover:bg-bg-card focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+        className="btn-ghost min-h-11 disabled:opacity-50"
       >
         {feed.loading ? 'Refreshing…' : feed.error ? 'Retry' : 'Refresh'}
       </button>

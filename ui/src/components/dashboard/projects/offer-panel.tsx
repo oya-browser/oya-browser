@@ -59,15 +59,11 @@ export default function OfferPanel({ c }: PanelProps) {
         <button
           type="button"
           onClick={() => show(c, 'manage', target && { ...target, pendingTransfer: { expiresAt: offer.expiresAt } })}
-          className="h-10 rounded-lg border border-border px-4 text-sm text-text-muted hover:bg-text/5"
+          className="btn-ghost h-10"
         >
           Done
         </button>
-        <button
-          type="button"
-          onClick={() => void copyCode(c)}
-          className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-foreground hover:bg-accent-hover"
-        >
+        <button type="button" onClick={() => void copyCode(c)} className="btn-primary h-10 flex-1">
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {copied ? 'Copied to clipboard' : 'Copy code'}
         </button>

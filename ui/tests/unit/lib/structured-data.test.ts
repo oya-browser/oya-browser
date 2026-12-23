@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('next/font/google', () => ({
   DM_Sans: () => ({ variable: 'dm-sans' }),
-  Archivo_Black: () => ({ variable: 'archivo-black' }),
+  Anton: () => ({ variable: 'anton' }),
 }));
 
 import { metadata } from '@/app/layout';

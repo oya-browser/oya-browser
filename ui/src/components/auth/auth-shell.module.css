@@ -30,18 +30,20 @@
 .card {
   padding: 28px 24px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--corner);
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
 .card h1 {
-  font-size: 30px;
-  line-height: 1.15;
-  letter-spacing: -0.045em;
+  font-size: clamp(28px, 3vw, 30px);
 }
 .card :is(input, select) {
   min-height: 46px;
   font-size: 16px;
+}
+/* Sign-in is a full-size screen: its one action takes the full-size button. */
+.card {
+  --button-depth: 4px;
 }
 .card :is(button, a.btn-ghost, a.btn-primary) {
   min-height: 44px;

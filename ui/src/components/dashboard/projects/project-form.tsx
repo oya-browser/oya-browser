@@ -115,14 +115,11 @@ function Buttons({ c, form }: FormProps) {
         type="button"
         disabled={busy}
         onClick={() => show(c, back ? 'manage' : null, back ? target : null)}
-        className="h-10 rounded-lg border border-border px-4 text-sm text-text-muted hover:bg-text/5"
+        className="btn-ghost h-10"
       >
         Cancel
       </button>
-      <button
-        disabled={busy}
-        className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium disabled:opacity-50 ${form === 'delete' ? 'bg-red/10 text-red hover:bg-red/15' : 'bg-accent text-accent-foreground hover:bg-accent-hover'}`}
-      >
+      <button disabled={busy} className={`h-10 flex-1 ${form === 'delete' ? 'btn-danger' : 'btn-primary'}`}>
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}
         {submitLabel(c.ui)}
       </button>

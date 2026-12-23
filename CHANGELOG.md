@@ -6,6 +6,22 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- The website, docs, sign-in pages and console look like the desktop browser: the same shades in light and dark, headlines, square corners, buttons and fields.
+
+- During Test, the tab in view follows the steps, so you can watch a recording that uses more than one tab.
+
+### Fixed
+
+- When a bot check appears in a tab that isn't in view, Test shows that tab before asking you to answer it.
+
+- A page stuck in its own script no longer hangs Test: the step fails around its timeout, and Stop ends the run within a second. A page that never finishes loading ends its step too, and you can take control while it loads.
+
+- Tabs opened by a recording's pages close at the next Test, with the run's own. Each Test used to leave one more behind. A tab you pinned stays.
+
+- Test no longer hangs on a recording that opens a new tab on Linux. A page that never shows ends the step with "the page was not ready in time." on every system.
+
 ## [1.0.405](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.405) · 2026-12-23
 
 ### Added

@@ -33,17 +33,11 @@
   margin-top: 16px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .btn-primary,
-  .btn-ghost,
-  .btn-danger,
-  .btn-icon {
-    transition:
-      background-color 180ms ease,
-      border-color 180ms ease,
-      transform 180ms ease;
+  :is(.btn-primary, .btn-ghost, .btn-danger, .btn-icon) {
+    transition: transform 150ms var(--ease-out, ease-out);
   }
-  :is(.btn-primary, .btn-ghost, .btn-danger, .btn-icon):active:not(:disabled) {
-    transform: scale(0.98);
+  .btn-primary:active:not(:disabled) {
+    transform: translate(calc(var(--button-depth, 2px) / 2), calc(var(--button-depth, 2px) / 2));
   }
   .faq__item > [role='region']:not([hidden]),
   .workspace-page [role='alert'] {
@@ -61,7 +55,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
+  :is(.btn-primary, .btn-ghost):hover:not(:disabled, :active) {
+    transform: translate(calc(var(--button-depth, 2px) / -2), calc(var(--button-depth, 2px) / -2));
   }
 }

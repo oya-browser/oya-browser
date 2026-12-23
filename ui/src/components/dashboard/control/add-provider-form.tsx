@@ -21,19 +21,10 @@ export default function AddProviderForm({ ctl }: { /** Control state and actions
       {ctl.draft.type === 'cdp' ? <CdpUrlField ctl={ctl} /> : <VendorKeyField ctl={ctl} />}
       <NumberFields ctl={ctl} />
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!!ctl.busy}
-          className="px-3 py-1.5 rounded text-xs font-medium bg-accent text-accent-foreground disabled:opacity-40"
-        >
+        <button type="submit" disabled={!!ctl.busy} className="btn-primary h-8 px-3 text-xs">
           {ctl.busy === 'add-provider' ? 'Adding…' : 'Add provider'}
         </button>
-        <button
-          type="button"
-          disabled={!!ctl.busy}
-          onClick={ctl.cancelAdd}
-          className="px-3 py-1.5 rounded text-xs text-text-dim hover:text-text"
-        >
+        <button type="button" disabled={!!ctl.busy} onClick={ctl.cancelAdd} className="btn-ghost h-8 px-3 text-xs">
           Cancel
         </button>
       </div>

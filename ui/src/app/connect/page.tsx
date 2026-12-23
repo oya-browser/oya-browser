@@ -14,12 +14,10 @@ import { useConnect, type Connect } from './use-connect';
 const linkClass = 'font-medium text-accent hover:text-accent-hover';
 
 /** The primary button's look, as the sign-in forms use it. */
-const primary =
-  'flex-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60';
+const primary = 'btn-primary min-h-11 flex-1 text-[15px]';
 
 /** The secondary button's look. */
-const secondary =
-  'flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-text hover:bg-text/5 disabled:cursor-not-allowed disabled:opacity-60';
+const secondary = 'btn-ghost min-h-11 flex-1 text-[15px]';
 
 /** The app's name, or a plain stand-in when the request did not carry one. */
 const appName = (client?: string) => client || 'the app';

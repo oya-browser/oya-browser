@@ -12,15 +12,14 @@ import type { Sales } from './use-sales';
 /** A chip's look, picked or not. */
 const CHIP = {
   on: 'border-accent bg-accent-soft text-text',
-  off: 'border-border text-text-muted hover:text-text',
+  off: 'border-border-control text-text-muted hover:text-text',
 };
 
 /** A label above a control. */
 const LABEL = 'mb-2 block text-sm font-medium text-text-muted';
 
 /** A select's look. */
-const SELECT =
-  'block w-full rounded-lg border border-border bg-bg-input px-3 py-2.5 text-sm text-text focus:border-border-focus focus:outline-none';
+const SELECT = 'field h-11 px-3 text-sm';
 
 /** Chips' props. */
 interface ChipsProps {
@@ -46,7 +45,7 @@ function Chips({ legend, options, value, onChange }: ChipsProps) {
             type="button"
             aria-pressed={value.includes(o)}
             onClick={() => onChange(toggled(value, o))}
-            className={`rounded-full border px-3.5 py-1.5 text-sm ${value.includes(o) ? CHIP.on : CHIP.off}`}
+            className={`border px-3.5 py-1.5 text-sm ${value.includes(o) ? CHIP.on : CHIP.off}`}
           >
             {o}
           </button>

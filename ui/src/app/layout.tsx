@@ -5,7 +5,7 @@
 import type { PropsWithChildren } from 'react';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { DM_Sans, Archivo_Black } from 'next/font/google';
+import { Anton, DM_Sans } from 'next/font/google';
 import { AuthProvider } from '@/components/auth-provider';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { Analytics } from '@/components/analytics';
@@ -29,11 +29,11 @@ const dmSans = DM_Sans({
   weight: ['400', '500', '600', '700'],
 });
 
-/** The display font. */
-const archivo = Archivo_Black({
+/** The headline font, the desktop browser's: tall, condensed, and set in capitals (globals.css, --display). */
+const anton = Anton({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-archivo',
+  variable: '--font-anton',
   weight: '400',
 });
 
@@ -108,7 +108,7 @@ export default async function RootLayout({ children }: PropsWithChildren) {
   const metaPixel = metaPixelId();
   const sentry = sentryDsn();
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${dmSans.variable} ${archivo.variable}`}>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${dmSans.variable} ${anton.variable}`}>
       <head>
         <script
           nonce={nonce}

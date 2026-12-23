@@ -10,7 +10,7 @@ import type { ToastItem, ToastType } from './types';
 
 /** Colors per type. */
 const TONE: Record<ToastType, string> = {
-  success: 'bg-accent-soft border-accent/25 text-accent',
+  success: 'bg-accent-soft border-accent text-accent',
   error: 'bg-red/10 border-red/20 text-red',
   info: 'bg-info/10 border-info/20 text-info',
 };

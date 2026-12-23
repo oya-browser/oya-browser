@@ -7,7 +7,7 @@
     );
   min-height: clamp(29rem, calc(100dvh - 15rem), 64rem);
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner);
   background: var(--card);
   overflow: clip;
 }
@@ -265,7 +265,7 @@
 }
 .sdk-editor .cm-task-line {
   border-inline-start: 3px solid var(--primary);
-  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  background: var(--accent-soft);
 }
 .sdk-jump {
   color: var(--foreground);

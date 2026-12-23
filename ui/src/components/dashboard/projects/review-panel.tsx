@@ -45,16 +45,10 @@ function Terms({ p }: PreviewProps) {
 /** Cancel, and Take over project; on a paid project for a free account, Upgrade plan instead. */
 function Actions({ c, p }: PanelProps & PreviewProps) {
   const busy = c.ui.busy;
-  const primary =
-    'flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-foreground hover:bg-accent-hover disabled:opacity-50';
+  const primary = 'btn-primary h-10 flex-1';
   return (
     <div className="flex gap-2 pt-1">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => show(c, null)}
-        className="h-10 rounded-lg border border-border px-4 text-sm text-text-muted hover:bg-text/5"
-      >
+      <button type="button" disabled={busy} onClick={() => show(c, null)} className="btn-ghost h-10">
         Cancel
       </button>
       {p.planRequired ? (

@@ -30,10 +30,10 @@
   text-decoration-color: currentColor;
 }
 .title {
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.055em;
+  font: 400 clamp(40px, 5vw, 64px) / 1.08 var(--display);
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 .lead {
@@ -55,14 +55,14 @@
   margin-bottom: var(--space-grid);
 }
 .faqList {
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line);
 }
 .faqRow {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 48px;
   padding-block: 28px;
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
 }
 .faqRow h3 {
   font-size: 19px;

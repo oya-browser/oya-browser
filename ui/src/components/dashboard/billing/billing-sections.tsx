@@ -21,9 +21,8 @@ function Go({
   /** Its text. */ children: React.ReactNode;
   /** The accent style. */ primary?: boolean;
 }) {
-  const look = primary ? 'bg-accent text-accent-foreground' : 'border border-border text-text hover:bg-text/5';
   return (
-    <button onClick={onClick} className={`rounded-md px-3 py-1.5 text-xs font-medium ${look}`}>
+    <button onClick={onClick} className={`h-8 px-3 text-xs ${primary ? 'btn-primary' : 'btn-ghost'}`}>
       {children}
     </button>
   );
@@ -115,9 +114,9 @@ export function Usage({ b }: { /** The plan. */ b: Billing }) {
 /** How much of an allowance is used. */
 function Bar({ value }: { /** 0 to 1. */ value: number }) {
   return (
-    <div className="h-1.5 w-32 rounded-full bg-text/10">
+    <div className="h-1.5 w-32 bg-text/10">
       <div
-        className={`h-1.5 rounded-full ${value >= 1 ? 'bg-red' : 'bg-accent'}`}
+        className={`h-1.5 ${value >= 1 ? 'bg-red' : 'bg-accent'}`}
         style={{ width: `${Math.round(value * PERCENT)}%` }}
       />
     </div>

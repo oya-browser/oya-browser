@@ -10,7 +10,7 @@ export default function HealthBadge() {
   const { status, ok } = useHealth();
   return (
     <div
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center px-2 py-0.5 text-xs font-medium ${
         ok ? 'bg-accent-soft text-accent' : 'bg-red/10 text-red'
       }`}
     >

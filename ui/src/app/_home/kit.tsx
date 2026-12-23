@@ -4,7 +4,8 @@ import styles from './landing.module.css';
 /** Keeps the landing font declaration local, even when navigating to another route. */
 export function Kit({ nonce }: { /** Allows the font declaration through the request's CSP. */ nonce?: string }) {
   return (
-    <style nonce={nonce}>{`.${styles.page} {
+    // The page root composes the light theme, so its name is two classes; both go in the selector.
+    <style nonce={nonce}>{`.${styles.page.replaceAll(' ', '.')} {
       --font-text: var(--font-dm-sans), sans-serif;
       --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
     }`}</style>

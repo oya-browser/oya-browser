@@ -38,7 +38,7 @@ function UpgradeButtons({ upgrade }: Pick<ReturnType<typeof usePlan>, 'upgrade'>
           key={plan.id}
           type="button"
           onClick={() => void upgrade(plan.id)}
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground"
+          className="btn-primary h-8 px-3 text-xs"
         >
           {plan.label}, {plan.price}
         </button>
@@ -66,10 +66,7 @@ export default function PlanSection({ open }: { /** Whether the dialog is showin
       <div className="flex flex-wrap gap-2 pt-1">
         {offersPlans(billing) && <UpgradeButtons upgrade={upgrade} />}
         {managesPlan(billing) && (
-          <button
-            onClick={() => void manage()}
-            className="rounded-md border border-border px-3 py-1.5 text-xs text-text hover:bg-text/5"
-          >
+          <button onClick={() => void manage()} className="btn-ghost h-8 px-3 text-xs">
             Manage billing
           </button>
         )}

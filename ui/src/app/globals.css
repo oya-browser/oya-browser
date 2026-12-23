@@ -7,10 +7,11 @@
 @import './sdk-playground.css';
 
 /*
- * Oya's five colours (tooling/colours): ink, paper, lime, red and amber, named once here. Every other
- * colour is one of them or a mix of them. Dark (the default) and light are the same five, with ink and
- * paper changing places. Lime is the logo's and the only green; on paper it is a fill with ink on it,
- * never text, because lime on paper cannot be read.
+ * Oya's design tokens, the same ones as the desktop browser (browser/src/renderer/core/tokens.css): five
+ * colours named once, and every other colour a mix of them. Dark (the default) and light are the same five
+ * with ink and paper changing places. tests/unit/app/globals.test.ts compares the two files and fails when
+ * they drift apart, so a shade changes in both or in neither. Lime is the only green and is never diluted;
+ * on paper it is a fill with ink on it, never text, because lime on paper cannot be read.
  */
 :root {
   color-scheme: dark;
@@ -21,50 +22,72 @@
   --lime: #cdf01e;
   --red: #f2554a;
   --amber: #f5b14c;
-  --background: color-mix(in srgb, var(--paper) 3%, var(--ink));
+  /* Every corner is square, as in the browser. Only true circles (avatars, dots, spinners) are round. */
+  --corner: 0px;
+  /* The headline face, always in capitals and at its one weight. */
+  --display: var(--font-anton), Impact, 'Arial Narrow', sans-serif;
+  /* For sections that stay dark in both themes. --night and --ivory never change places, as --ink does there. */
+  --night: var(--ink);
+  --ivory: var(--paper);
+  --forest: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  --night-soft: color-mix(in srgb, var(--paper) 12%, var(--ink));
+  --night-muted: color-mix(in srgb, var(--paper) 62%, var(--ink));
+  --dark-line: color-mix(in srgb, var(--paper) 15%, var(--ink));
+  --dark-control-edge: color-mix(in srgb, var(--paper) 45%, var(--ink));
+  --background: var(--ink);
   --foreground: var(--paper);
-  --card: color-mix(in srgb, var(--paper) 6%, var(--ink));
-  --elevated: color-mix(in srgb, var(--paper) 10%, var(--ink));
+  --card: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  --elevated: color-mix(in srgb, var(--paper) 8%, var(--ink));
+  --hover: color-mix(in srgb, var(--paper) 11%, var(--ink));
   --sunken: var(--ink);
   /* Dividers. A control's outline is --border-control, which stands 3:1 off what is behind it. */
-  --border: color-mix(in srgb, var(--paper) 16%, transparent);
+  --border: color-mix(in srgb, var(--paper) 15%, var(--ink));
   --border-control: color-mix(in srgb, var(--paper) 45%, var(--ink));
-  --secondary: color-mix(in srgb, var(--paper) 82%, var(--ink));
-  --muted: color-mix(in srgb, var(--paper) 74%, var(--ink));
-  --dim: color-mix(in srgb, var(--paper) 66%, var(--ink));
+  /* The browser has one quieter text colour: nothing dimmer can be read on a selected row. All three names are it. */
+  --secondary: color-mix(in srgb, var(--paper) 62%, var(--ink));
+  --muted: var(--secondary);
+  --dim: var(--secondary);
   /* The accent has two roles: --primary can always be read (text, rings, lines; ink on paper, lime on
      charcoal), --accent-fill is lime as a surface with --primary-foreground (ink) on it. */
   --primary: var(--lime);
   --primary-foreground: var(--ink);
   --accent-fill: var(--lime);
   --accent-fill-hover: color-mix(in srgb, var(--lime) 80%, var(--paper));
-  --accent-soft: color-mix(in srgb, var(--lime) 8%, transparent);
+  /* Selected and highlighted surfaces: a neutral wash, never a pale lime. */
+  --accent-soft: color-mix(in srgb, var(--paper) 12%, var(--ink));
   /* The ink edge round a lime, amber or red fill on paper, where the fill alone would melt in. */
   --fill-edge: transparent;
   --info: var(--foreground);
   --warning: var(--amber);
-  --destructive: color-mix(in srgb, var(--red) 65%, var(--paper));
+  --destructive: color-mix(in srgb, var(--red) 80%, var(--paper));
   /* Nothing is darker than ink, so on charcoal a raised surface is lifted by an edge, not a shadow. */
   --lift-edge: 0 0 0 1px color-mix(in srgb, var(--paper) 14%, transparent);
 }
-:root[data-theme='light'] {
+/*
+ * The light theme, for the whole page or, through .theme-light, for the public pages, which are always light.
+ * A token built from another is worked out where it is declared, so every one that differs is declared again here.
+ */
+:root[data-theme='light'],
+:where(.theme-light) {
   color-scheme: light;
-  --background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  --background: color-mix(in srgb, var(--ink) 5%, var(--paper));
   --foreground: var(--ink);
   --card: var(--paper);
-  --elevated: color-mix(in srgb, var(--ink) 9%, var(--paper));
-  --sunken: color-mix(in srgb, var(--ink) 6%, var(--paper));
-  --border: color-mix(in srgb, var(--ink) 19%, transparent);
-  --border-control: color-mix(in srgb, var(--ink) 55%, var(--paper));
-  --secondary: color-mix(in srgb, var(--ink) 85%, var(--paper));
-  --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
-  --dim: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  --elevated: color-mix(in srgb, var(--ink) 8%, var(--paper));
+  --hover: color-mix(in srgb, var(--ink) 11%, var(--paper));
+  --sunken: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --border: color-mix(in srgb, var(--ink) 17%, var(--paper));
+  --border-control: color-mix(in srgb, var(--ink) 56%, var(--paper));
+  --secondary: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  --muted: var(--secondary);
+  --dim: var(--secondary);
   --primary: var(--ink);
   --accent-fill-hover: color-mix(in srgb, var(--lime) 88%, var(--ink));
-  --accent-soft: color-mix(in srgb, var(--lime) 30%, transparent);
+  --accent-soft: color-mix(in srgb, var(--ink) 9%, var(--paper));
   --fill-edge: var(--ink);
+  --info: var(--foreground);
   --warning: color-mix(in srgb, var(--amber) 42%, var(--ink));
-  --destructive: color-mix(in srgb, var(--red) 58%, var(--ink));
+  --destructive: color-mix(in srgb, var(--red) 62%, var(--ink));
   --lift-edge: 0 0 0 0 transparent;
 }
 
@@ -78,6 +101,7 @@
   --color-bg-elevated: var(--elevated);
   --color-bg-sunken: var(--sunken);
   --color-bg-input: transparent;
+  --color-hover: var(--hover);
   --color-border: var(--border);
   --color-border-control: var(--border-control);
   --color-border-focus: var(--primary);
@@ -102,13 +126,18 @@
   --color-paper: var(--paper);
 
   --font-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-display: var(--font-archivo), Impact, 'Arial Black', sans-serif;
+  --font-display: var(--display);
   --font-mono: 'Cascadia Code', ui-monospace, 'Source Code Pro', Menlo, Monaco, Consolas, monospace;
 
-  --radius-sm: 3px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
-  --radius-xl: 16px;
+  --radius-*: initial;
+  --radius: var(--corner);
+  --radius-xs: var(--corner);
+  --radius-sm: var(--corner);
+  --radius-md: var(--corner);
+  --radius-lg: var(--corner);
+  --radius-xl: var(--corner);
+  --radius-2xl: var(--corner);
+  --radius-3xl: var(--corner);
   --shadow-card: 0 2px 8px color-mix(in srgb, var(--ink) 7%, transparent), var(--lift-edge);
   --shadow-elevated: 0 20px 64px -24px color-mix(in srgb, var(--ink) 38%, transparent), var(--lift-edge);
   --shadow-sm:
@@ -152,6 +181,19 @@ body {
   }
 }
 
+/* Headlines, as in the browser: tall condensed capitals. Unlayered, so a font-bold beside it cannot fake a weight. */
+.font-display,
+.project-heading h1,
+.docs-page main h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
@@ -162,7 +204,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border);
-  border-radius: 99px;
+  border-radius: var(--corner);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
@@ -181,7 +223,11 @@ body {
 /* Focus visible. Solid primary: a translucent ring falls under 3:1 in light. */
 :focus-visible {
   outline: 2px solid var(--primary);
+  /* Clear of a main button's hard shadow, wherever its depth is set. */
   outline-offset: 3px;
+}
+.btn-primary:focus-visible {
+  outline-offset: calc(var(--button-depth, 2px) + 2px);
 }
 
 /* Smooth transitions globally */
@@ -226,22 +272,70 @@ textarea {
    Buttons, table rows and inputs read the same everywhere. Numbers are
    tabular so a refreshing column does not jitter. */
 @utility btn-base {
-  @apply inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  @apply inline-flex h-9 items-center justify-center gap-2 px-4 text-[13px] font-semibold whitespace-nowrap select-none;
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+  /* Disabled is neutral: lime is never faded to say "not now". */
+  &:disabled {
+    border-color: var(--border);
+    background: var(--elevated);
+    color: var(--secondary);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+}
+/*
+ * The browser's buttons (browser/src/renderer/ui/button.css). --button-depth is how far the hard shadow reaches
+ * and, halved, how far a hover lifts: 2px here, 4px for a full-size button, 0px (.btn-flat) in rows and toolbars.
+ */
+.btn-flat,
+.data-table {
+  --button-depth: 0px;
 }
 @utility btn-primary {
-  @apply btn-base bg-accent text-accent-foreground hover:bg-accent-hover;
+  @apply btn-base;
+  border: 2px solid var(--night);
+  background: var(--lime);
+  color: var(--night);
+  box-shadow: var(--button-depth, 2px) var(--button-depth, 2px) 0 var(--foreground);
+  &:hover:not(:disabled) {
+    box-shadow: calc(var(--button-depth, 2px) * 1.5) calc(var(--button-depth, 2px) * 1.5) 0 var(--foreground);
+  }
+  &:active:not(:disabled) {
+    box-shadow: calc(var(--button-depth, 2px) / 2) calc(var(--button-depth, 2px) / 2) 0 var(--foreground);
+  }
 }
 @utility btn-ghost {
-  @apply btn-base border border-border bg-transparent text-text-secondary hover:border-text/20 hover:bg-text/5 hover:text-text;
+  @apply btn-base;
+  border: 1px solid var(--border-control);
+  background: var(--card);
+  color: var(--foreground);
+  &:hover:not(:disabled) {
+    border-color: var(--foreground);
+    box-shadow: calc(var(--button-depth, 2px) * 1.5) calc(var(--button-depth, 2px) * 1.5) 0 var(--lime);
+  }
+  &:active:not(:disabled) {
+    background: var(--hover);
+    box-shadow: none;
+  }
 }
 @utility btn-danger {
-  @apply btn-base bg-red/10 text-red hover:bg-red/15 border border-red/30;
+  @apply btn-base;
+  --button-depth: 0px;
+  border: 1px solid var(--destructive);
+  background: var(--card);
+  color: var(--destructive);
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--red) 10%, var(--card));
+  }
 }
 @utility btn-icon {
-  @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-text/5 hover:text-text disabled:opacity-40;
+  @apply inline-flex h-8 w-8 items-center justify-center text-text-muted hover:bg-text/8 hover:text-text active:bg-text/14 disabled:opacity-40;
 }
 @utility field {
-  @apply h-8 w-full rounded-md border border-border-control bg-bg px-2.5 text-[13px] text-text placeholder:text-text-dim focus:border-border-focus focus:outline-none focus:ring-1 focus:ring-border-focus;
+  @apply h-8 w-full border border-border-control bg-bg-elevated px-2.5 text-[13px] text-text placeholder:text-text-dim focus:border-border-focus focus:bg-bg-card focus:outline-none focus:ring-4 focus:ring-(--lime);
 }
 @utility label {
   @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-text-muted;
@@ -398,7 +492,7 @@ textarea {
 
 /* Settings: one control height, stacked labels, calm section rhythm. */
 @utility settings-input {
-  @apply h-11 w-full min-w-0 rounded-lg border border-border bg-bg-sunken px-3.5 text-[13px] text-text placeholder:text-text-dim focus:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/10 disabled:opacity-50;
+  @apply h-11 w-full min-w-0 border border-border-control bg-bg-elevated px-3.5 text-[13px] text-text placeholder:text-text-dim focus:border-border-focus focus:bg-bg-card focus:outline-none focus:ring-4 focus:ring-(--lime) disabled:opacity-50;
 }
 .settings-row {
   display: grid;
@@ -480,7 +574,7 @@ textarea {
 .product-preview {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--card);
   box-shadow: 0 20px 70px -45px var(--ink);
 }

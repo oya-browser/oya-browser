@@ -6,13 +6,8 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 
-/** The input style every auth field shares; the password input adds room for its toggle in between. */
-const INPUT_BOX = 'block w-full rounded-lg border border-border bg-bg-input px-3.5 py-2.5';
-/** The rest of the input style. */
-const INPUT_TEXT =
-  'text-sm text-text placeholder:text-text-dim focus:border-border-focus focus:outline-none focus:ring-1 focus:ring-border-focus';
-/** A plain field's input style. */
-const INPUT = `${INPUT_BOX} ${INPUT_TEXT}`;
+/** The input style every auth field shares: the console's field, at a size a phone can tap. */
+const INPUT = 'field h-11 px-3.5 text-sm';
 
 /** A field's props. */
 interface FieldProps {
@@ -74,7 +69,7 @@ export function PasswordField({ autoComplete, placeholder, value, onChange, hint
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`${INPUT_BOX} pr-11 ${INPUT_TEXT}`}
+          className={`${INPUT} pr-11`}
         />
         <button
           type="button"
@@ -119,11 +114,7 @@ interface SubmitProps {
 /** The full-width submit button, with a spinner while busy. */
 export function SubmitButton({ busy, label, busyLabel }: SubmitProps) {
   return (
-    <button
-      type="submit"
-      disabled={busy}
-      className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-    >
+    <button type="submit" disabled={busy} className="btn-primary min-h-11 w-full text-[15px]">
       {busy ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />

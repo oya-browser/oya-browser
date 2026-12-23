@@ -26,10 +26,7 @@ export default function KeyPanel({ c }: PanelProps) {
           className={`${FIELD_CLASS} font-mono`}
         />
       </label>
-      <button
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-foreground hover:bg-accent-hover"
-        onClick={() => void copyRevealed(c)}
-      >
+      <button className="btn-primary h-10 w-full" onClick={() => void copyRevealed(c)}>
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? 'Copied to clipboard' : 'Copy API key'}
       </button>

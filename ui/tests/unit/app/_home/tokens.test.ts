@@ -1,8 +1,8 @@
 /**
  * The public site's design-system guard: the landing page and the public pages around it
  * (trust, comparisons, research, release notes, legal and the answer pages) use Oya's five
- * colours (tooling/colours) and nothing else. Each palette names the five once and mixes
- * everything else from them; this fails, naming file and line, on any other colour, on lime
+ * colours (tooling/colours) and nothing else. They take them from globals.css's light theme and
+ * its --night family, so they name no colour themselves; this fails, naming file and line, on any other colour, on lime
  * written as text where it sits on paper (it cannot be read there), and on a text colour
  * that does not stand out from what is behind it.
  */
@@ -22,7 +22,7 @@ import {
 } from '../../../../../tooling/colours/index.js';
 
 const APP = path.resolve(import.meta.dirname, '../../../../src/app');
-/** The two palettes: the home page's, and the one the other public pages share. Each names the five, once. */
+/** The two page roots, which put the public pages on globals.css's light theme: home's, and the other pages'. */
 const PALETTES = ['_home/landing.module.css', 'page.module.css'];
 /**
  * Every folder of the app: the public pages and, since the console moved onto the five too, the console's
@@ -33,15 +33,6 @@ const PUBLIC = readdirSync(APP, { withFileTypes: true })
   .map((entry) => entry.name);
 /** The favicon: an image the browser draws before any stylesheet, so it names the five itself. */
 const ICON = 'icon.svg';
-/** How each palette calls the five. */
-const NAMES: Readonly<Record<keyof typeof FIVE, string>> = {
-  ink: '--night',
-  paper: '--ivory',
-  lime: '--lime',
-  red: '--red',
-  amber: '--amber',
-};
-
 /**
  * The rules that set lime as text, each on a dark section where it reads at 13:1. Anywhere else lime
  * is text on paper (1.2:1). A new one has to be checked and added; one that is gone has to be removed.
@@ -79,16 +70,18 @@ function files(folder: string, extensions: string[]): string[] {
 const sheets = [...PUBLIC.flatMap((folder) => files(folder, ['.css'])), 'page.module.css'];
 const code = [...PUBLIC.flatMap((folder) => files(folder, ['.ts', '.tsx'])), 'page.tsx'];
 
-/** A palette's tokens: what its `.page` block declares. */
-const tokensOf = (file: string): Map<string, string> => declared(cssCode(read(file)), /^\.page$/);
+/** The tokens in effect on a page: globals.css's, its light theme's, then what the page's own root declares. */
+function tokensOf(file: string): Map<string, string> {
+  const globals = read('globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const light = declared(globals, /:where\(\.theme-light\)$/);
+  return new Map([...declared(globals, /(?:^|[\s;]):root$/), ...light, ...declared(cssCode(read(file)), /^\.page$/)]);
+}
 
 describe('the public site and its colours', () => {
-  it('names each of the five once in each palette, and no other colour', () => {
+  it('takes every colour from globals.css: no palette names one, and both are on its light theme', () => {
     for (const file of PALETTES) {
-      const literals = violations(read(file), file).map((hit) => hit.split(': ')[1].toLowerCase());
-      expect(literals.sort(), file).toEqual(Object.values(FIVE).sort());
-      for (const [colour, name] of Object.entries(NAMES))
-        expect(tokensOf(file).get(name), `${file} ${name}`).toBe(FIVE[colour as keyof typeof FIVE]);
+      expect(violations(read(file), file)).toEqual([]);
+      expect(read(file)).toContain('composes: theme-light from global;');
     }
   });
 
@@ -115,10 +108,6 @@ describe('the public site and its colours', () => {
     );
     expect(lime.sort()).toEqual([...LIME_TEXT_ON_DARK].sort());
   });
-
-  it('keeps no accent of its own: the old forest-green one is gone', () => {
-    expect(tokensOf(PALETTES[0]).has('--accent')).toBe(false);
-  });
 });
 
 describe('the palettes can be read', () => {
@@ -134,9 +123,10 @@ describe('the palettes can be read', () => {
     ['--night-muted', '--forest', '--night'],
     ['--lime', '--night', '--night'],
     ['--lime', '--forest', '--night'],
-    ['--lime', '--lime-tint', '--night'],
-    ['--on-lime', '--lime', '--lime'],
-    ['--ink', '--lime-soft', '--ivory'],
+    ['--lime', '--night-soft', '--night'],
+    ['--ivory', '--night-soft', '--night'],
+    ['--night', '--lime', '--lime'],
+    ['--ink', '--accent-soft', '--ivory'],
   ];
   /** A control's outline, what it sits on, and what that sits on: 3:1 is enough for an outline (WCAG 1.4.11). */
   const EDGES: Array<[string, string, string]> = [
@@ -159,7 +149,7 @@ describe('the palettes can be read', () => {
       (text) =>
         ['--background', '--elevated', '--sunken'].map((behind): [string, string, string] => [text, behind, '--ivory']),
     ),
-    ['--primary-foreground', '--primary', '--primary'],
+    ['--primary-foreground', '--accent-fill', '--accent-fill'],
     ['--night-muted', '--night', '--night'],
     ['--night-muted', '--forest', '--night'],
     ['--lime', '--forest', '--night'],

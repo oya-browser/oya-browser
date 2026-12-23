@@ -66,7 +66,7 @@ export function DocsIntro() {
               e.preventDefault();
               navigate(id);
             }}
-            className="group rounded-xl border border-border bg-bg-card/40 p-4 hover:border-accent/40"
+            className="group rounded-xl border border-border bg-bg-card/40 p-4 hover:border-accent"
           >
             <span className="flex items-center justify-between text-[14.5px] font-medium text-text">
               {title}

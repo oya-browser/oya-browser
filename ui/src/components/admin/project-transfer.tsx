@@ -15,8 +15,7 @@ import type { AdminState } from './use-admin';
 import type { Found, OwnedProject } from './types';
 
 /** A secondary button, as the billing controls use. */
-const BUTTON =
-  'h-8 rounded-md border border-border px-3 text-xs font-semibold text-text hover:border-accent disabled:opacity-50';
+const BUTTON = 'btn-ghost h-8 px-3 text-xs';
 
 /** The project's name, with what would stop or change a transfer under it. */
 function ProjectName({ p }: { /** The project. */ p: OwnedProject }) {
@@ -53,7 +52,7 @@ function Recipient({ t }: { /** The transfer. */ t: ProjectTransfer }) {
           value={r.email}
           onChange={(e) => r.setEmail(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void r.search()}
-          className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-text focus:border-accent focus:outline-none"
+          className="field h-9 w-auto px-2 text-sm"
         />
       </label>
       <button type="button" className={`${BUTTON} self-start`} disabled={!!r.pending} onClick={() => void r.search()}>
@@ -120,7 +119,7 @@ function Reason({ t }: { /** The transfer. */ t: ProjectTransfer }) {
         maxLength={BILLING_REASON_MAX}
         placeholder="e.g. Owner left the company, ticket #1234"
         onChange={(e) => t.patch({ reason: e.target.value })}
-        className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-text focus:border-accent focus:outline-none"
+        className="field h-9 w-auto px-2 text-sm"
       />
     </label>
   );

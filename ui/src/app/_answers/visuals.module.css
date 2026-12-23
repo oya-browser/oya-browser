@@ -7,7 +7,7 @@
   min-height: 320px;
   padding: 28px 20px 44px;
   border: 1px solid var(--dark-line);
-  border-radius: 20px;
+  border-radius: var(--corner);
   background-color: var(--forest);
   background-image:
     linear-gradient(color-mix(in srgb, var(--ivory) 2%, transparent) 1px, transparent 1px),
@@ -29,8 +29,8 @@
   gap: 12px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--dark-line-strong);
-  border-radius: 12px;
+  border: 1px solid var(--dark-line);
+  border-radius: var(--corner);
   background: var(--forest);
   font-size: 15px;
   line-height: 1.4;
@@ -56,7 +56,7 @@
 .connector > div {
   width: 1px;
   height: 26px;
-  background: color-mix(in srgb, var(--lime) 50%, transparent);
+  background: var(--lime);
   transform-origin: top;
 }
 .connector i {
@@ -76,7 +76,7 @@
 .desktop > .node {
   justify-self: stretch;
   justify-content: center;
-  border-color: color-mix(in srgb, var(--lime) 50%, transparent);
+  border-color: var(--lime);
 }
 .fleet {
   display: grid;
@@ -88,7 +88,7 @@
 .human {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px dashed color-mix(in srgb, var(--lime) 30%, transparent);
+  border-top: 1px dashed var(--dark-line);
 }
 .human .node {
   width: fit-content;
@@ -117,7 +117,7 @@
 }
 .documents article {
   padding: 20px;
-  border-radius: 10px;
+  border-radius: var(--corner);
   background: var(--ivory);
   color: var(--night);
 }
@@ -166,15 +166,15 @@
 }
 .vendors > div {
   padding: 10px 14px;
-  border: 1px solid var(--dark-line-strong);
-  border-radius: 999px;
+  border: 1px solid var(--dark-line);
+  border-radius: var(--corner);
   font-size: 16px;
 }
 .criteria {
   display: grid;
   gap: 14px;
   padding-top: 20px;
-  border-top: 1px solid var(--dark-line-strong);
+  border-top: 1px solid var(--dark-line);
 }
 .criteria > div {
   display: flex;

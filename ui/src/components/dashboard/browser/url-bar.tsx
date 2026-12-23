@@ -66,7 +66,7 @@ function HistoryButtons({ send, human, needsControl }: HistoryProps) {
 export default function UrlBar({ d, nav, send, busy, human, needsControl, urlRef }: Props) {
   return (
     <form
-      className="flex items-center gap-1.5"
+      className="btn-flat flex items-center gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         if (human) nav.go();

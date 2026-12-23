@@ -37,7 +37,7 @@ function BrowserPicker({ d }: { /** Tab state. */ d: DemosState }) {
         value={d.browserId}
         onChange={(e) => d.setBrowser(e.target.value)}
         disabled={d.busy}
-        className="min-h-11 truncate rounded-md border border-border bg-bg px-3 text-[13px] text-text"
+        className="field min-h-11 w-auto truncate px-3"
       >
         {d.feed.value?.browsers.map((b) => (
           <option key={b.id} value={b.id} title={b.name}>
@@ -122,12 +122,7 @@ function DemoForm({ d }: { /** Tab state. */ d: DemosState }) {
     <div className="flex flex-col gap-4">
       <BrowserPicker d={d} />
       <DemoCards d={d} />
-      <button
-        type="button"
-        onClick={d.start}
-        disabled={d.busy || !d.browserId}
-        className="min-h-11 w-fit rounded-md bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
-      >
+      <button type="button" onClick={d.start} disabled={d.busy || !d.browserId} className="btn-primary min-h-11 w-fit">
         {d.busy ? 'Running…' : again ? 'Run again' : 'Run demo'}
       </button>
       <RunLine d={d} />

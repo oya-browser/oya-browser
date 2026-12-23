@@ -1,50 +1,21 @@
 /** Shared landing tokens and editorial composition stay isolated from the application theme. */
 .page {
-  /* Oya's five colours (tooling/colours): the only colours this site names. Everything below is one of them or a mix. */
-  --night: #1a1a1a;
-  --ivory: #f7f5f0;
-  --lime: #cdf01e;
-  --red: #f2554a;
-  --amber: #f5b14c;
-  /* On dark: a raised charcoal, quieter text, and hairlines of paper. */
-  --forest: color-mix(in srgb, var(--ivory) 8%, var(--night));
-  --night-muted: color-mix(in srgb, var(--ivory) 72%, var(--night));
-  --dark-line: color-mix(in srgb, var(--ivory) 12%, transparent);
-  --dark-line-strong: color-mix(in srgb, var(--ivory) 25%, transparent);
-  /* On paper: ink text, quieter text, hairlines and sunken panels, all paper with ink in it. */
-  --ink: var(--night);
-  --muted: color-mix(in srgb, var(--night) 75%, var(--ivory));
-  --line: color-mix(in srgb, var(--night) 12%, var(--ivory));
-  --line-strong: color-mix(in srgb, var(--night) 20%, var(--ivory));
-  /* The outline of a control: 3:1 off what is behind it, on paper and on dark. Lines above are for dividers. */
-  --control-edge: color-mix(in srgb, var(--night) 56%, var(--ivory));
-  --dark-control-edge: color-mix(in srgb, var(--ivory) 45%, var(--night));
-  --surface: color-mix(in srgb, var(--night) 6%, var(--ivory));
-  --surface-soft: color-mix(in srgb, var(--night) 3%, var(--ivory));
-  --brand: var(--forest);
-  /* The accent that can always be read: ink on paper. Dark sections set it to lime, which on paper cannot be read. */
-  --primary: var(--night);
-  --foreground: var(--ink);
-  /* Lime as a surface: ink on it, a pale lime for success on paper, tints and lines of it on dark, a halo beside ink. */
-  --on-lime: var(--night);
-  --lime-soft: color-mix(in srgb, var(--lime) 30%, var(--ivory));
-  --lime-tint: color-mix(in srgb, var(--lime) 12%, transparent);
-  --lime-line: color-mix(in srgb, var(--lime) 30%, transparent);
-  --lime-ring: color-mix(in srgb, var(--lime) 70%, transparent);
-  --shadow-ink: var(--night);
-  --radius-control: 8px;
-  --radius-window: 20px;
+  /* Always light with dark sections, whatever the console's theme: every colour is globals.css's. */
+  composes: theme-light from global;
+  --surface: var(--elevated);
+  --surface-soft: var(--sunken);
+  --line: var(--border);
+  --control-edge: var(--border-control);
   --space-section: 104px;
   --space-grid: 40px;
   --space-content: 24px;
   --space-panel: 32px;
-  --type-section: clamp(32px, 4.2vw, 52px);
+  --type-section: clamp(36px, 4.4vw, 56px);
   --type-lead: 20px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100dvh;
   background: var(--ivory);
   color: var(--ink);
-  color-scheme: light;
   font:
     400 17px/1.7 var(--font-text),
     sans-serif;
@@ -110,10 +81,10 @@
   grid-column: 7 / span 6;
 }
 .page h2 {
-  font-size: var(--type-section);
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.055em;
+  font: 400 var(--type-section) / 1.1 var(--display);
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 .page :is(h3, h4) {
@@ -146,49 +117,49 @@
   align-items: center;
   gap: 12px;
 }
+/* The browser's full-size buttons (globals.css has the compact ones); a flat one sets --button-depth to 0px. */
 .page :global(.btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: 54px;
-  padding: 12px 24px;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: var(--corner);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
-  transition:
-    transform 300ms var(--ease-out),
-    box-shadow 300ms var(--ease-out);
+  transition: transform 150ms var(--ease-out);
 }
 .page :global(.btn:hover) {
-  transform: translateY(-2px);
-}
-.page :global(.btn:active) {
-  transform: scale(0.98);
+  transform: translate(calc(var(--button-depth, 4px) / -2), calc(var(--button-depth, 4px) / -2));
 }
 .page :global(.btn--primary) {
-  border-color: var(--button-edge, var(--button-fill, var(--lime)));
+  border: 2px solid var(--night);
   background: var(--button-fill, var(--lime));
-  color: var(--button-ink, var(--on-lime));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--ivory) 19%, transparent),
-    0 4px 12px color-mix(in srgb, var(--shadow-ink) 7%, transparent);
-}
-.page :global(.btn--primary:has(svg)) {
-  padding-right: 12px;
+  color: var(--button-ink, var(--night));
+  box-shadow: var(--button-depth, 4px) var(--button-depth, 4px) 0 var(--button-shadow, var(--foreground));
 }
 .page :global(.btn--primary:hover) {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--ivory) 31%, transparent),
-    0 8px 24px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+  box-shadow: calc(var(--button-depth, 4px) * 1.5) calc(var(--button-depth, 4px) * 1.5) 0
+    var(--button-shadow, var(--foreground));
+}
+.page :global(.btn--primary:focus-visible) {
+  outline-offset: calc(var(--button-depth, 4px) + 2px);
 }
 .page :global(.btn--secondary) {
-  border-color: var(--button-border, var(--control-edge));
+  border: 1px solid var(--button-border, var(--control-edge));
   color: var(--button-secondary-ink, var(--ink));
   background: transparent;
+}
+.page :global(.btn--secondary:hover) {
+  border-color: var(--button-secondary-ink, var(--ink));
+  box-shadow: calc(var(--button-depth, 4px) + 1px) calc(var(--button-depth, 4px) + 1px) 0 var(--lime);
+}
+.page :global(.btn:active) {
+  transform: translate(calc(var(--button-depth, 4px) / 2), calc(var(--button-depth, 4px) / 2));
+  box-shadow: none;
 }
 .page :global(.m-arrow) {
   width: 14px;
@@ -199,30 +170,16 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.page :global(.btn .m-arrow) {
-  box-sizing: content-box;
-  padding: 8px;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  transition: transform 300ms var(--ease-out);
-}
-.page :global(.btn:hover .m-arrow) {
-  transform: rotate(-35deg);
-}
 .page :global(.nav__logo) {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 25px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font: 400 23px/1 var(--display);
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 .workflowSection {
-  position: relative;
-  margin-top: -20px;
   padding-block: var(--space-section);
-  border-radius: 32px 32px 0 0;
   background: var(--ivory);
 }
 .operations {
@@ -267,7 +224,7 @@
 }
 .page :global(.comparison > div) {
   padding-top: 24px;
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line);
 }
 .page :global(.comparison dt) {
   margin-bottom: 24px;
@@ -275,10 +232,9 @@
   font-size: 15px;
 }
 .page :global(.comparison dd) {
-  font-size: clamp(40px, 4.5vw, 64px);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.065em;
+  font: 400 clamp(40px, 4.5vw, 64px) / 1.05 var(--display);
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 .page :global(.comparison > div:last-child dd) {
@@ -287,8 +243,9 @@
 .page :global(.comparison-unit) {
   display: block;
   margin-top: 12px;
-  font-size: 17px;
+  font: 400 17px/1.5 var(--font-text);
   letter-spacing: 0;
+  text-transform: none;
 }
 .page :global(.comparison-label) {
   margin-bottom: 28px;
@@ -309,10 +266,10 @@
   margin-top: 24px;
 }
 .page :global(.faq__item) {
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
 }
 .page :global(.faq__item:first-child) {
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line);
 }
 .page :global(.faq__item h3) {
   font-size: 18px;
@@ -356,7 +313,7 @@
 }
 .page :global(.deployment-columns > div) {
   padding-top: 24px;
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line);
 }
 .page :global(.deployment-columns p) {
   max-width: 470px;
@@ -415,7 +372,6 @@
     width: calc(100% - 32px);
   }
   .workflowSection {
-    border-radius: 24px 24px 0 0;
     padding-top: 64px;
   }
   .operations :global(.section) {
@@ -460,6 +416,9 @@
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  .page :global(.btn:is(:hover, :active)) {
+    transform: none;
   }
 }
 

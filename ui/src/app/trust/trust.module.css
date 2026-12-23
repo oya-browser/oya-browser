@@ -5,10 +5,10 @@
 }
 .main h1 {
   max-width: 20ch;
-  font-size: clamp(36px, 5vw, 64px);
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.055em;
+  font: 400 clamp(40px, 5vw, 64px) / 1.08 var(--display);
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 .lead {
   max-width: 68ch;
@@ -26,7 +26,7 @@
 .card {
   padding: 28px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--corner);
   background: var(--card);
 }
 .card h3 {
@@ -160,7 +160,7 @@
   margin-top: 24px;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--card);
 }
 .scroll .table {

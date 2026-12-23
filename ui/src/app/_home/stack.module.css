@@ -26,7 +26,7 @@
 .examples {
   margin-top: 28px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-window);
+  border-radius: var(--corner);
   background: var(--surface-soft);
 }
 .examples summary {

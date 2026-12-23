@@ -58,14 +58,14 @@
 }
 .showcase-portal {
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner);
   background: var(--card);
 }
 .showcase-preview {
   position: relative;
   overflow: hidden;
   aspect-ratio: 16 / 10;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--corner);
   border-bottom: 1px solid var(--border);
   background: var(--sunken);
 }
@@ -79,7 +79,7 @@
   right: 0.625rem;
   bottom: 0.625rem;
   padding: 0.12rem 0.4rem;
-  border-radius: 3px;
+  border-radius: var(--corner);
   background: var(--ink);
   color: var(--paper);
   font: 500 0.75rem/1.5 var(--font-mono);
@@ -117,7 +117,7 @@
   line-height: 1.3;
   text-align: center;
   border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner);
 }
 .showcase-actions :is(button, a):hover {
   background: var(--elevated);
@@ -141,7 +141,7 @@
 }
 .showcase-actions .showcase-pair {
   background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--primary) 60%, var(--border));
+  border-color: var(--primary);
 }
 .showcase-actions [aria-disabled='true'] {
   color: var(--muted);

@@ -4,10 +4,10 @@
   padding: 80px 0 96px;
 }
 .main h1 {
-  font-size: clamp(36px, 5vw, 64px);
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.055em;
+  font: 400 clamp(40px, 5vw, 64px) / 1.08 var(--display);
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
 }
 .lead {
   margin-top: 12px;
@@ -60,7 +60,7 @@
 }
 .release code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--corner);
   background: var(--elevated);
   font-family: var(--font-mono, ui-monospace), monospace;
   font-size: 0.88em;

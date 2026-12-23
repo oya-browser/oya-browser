@@ -40,7 +40,7 @@ export function Kpi({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg-card p-4">
       <span className="text-[11px] font-medium tracking-[0.08em] text-text-dim uppercase">{label}</span>
-      <span className="break-words font-display text-3xl leading-none text-text tabular-nums">{value}</span>
+      <span className="break-words text-3xl leading-none font-semibold text-text tabular-nums">{value}</span>
       <div className="flex min-h-4 flex-col gap-0.5 text-xs text-text-muted">
         {trend}
         {sub && <span>{sub}</span>}

@@ -30,7 +30,7 @@ export function OAuthButtons() {
           key={provider}
           type="button"
           onClick={() => start(provider)}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-text hover:bg-bg-input"
+          className="btn-ghost min-h-11 w-full text-[15px]"
         >
           {provider === 'github' ? (
             <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true">

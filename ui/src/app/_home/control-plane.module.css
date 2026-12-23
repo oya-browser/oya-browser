@@ -3,7 +3,6 @@
   --ink: var(--ivory);
   --muted: var(--night-muted);
   --line: var(--dark-line);
-  --line-strong: var(--dark-line-strong);
   --primary: var(--lime);
   --surface-soft: var(--forest);
   --surface: var(--lime);
@@ -11,12 +10,12 @@
   --focus: var(--lime);
   overflow: hidden;
   margin-top: 0 !important;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-window);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
   background: var(--night);
   color: var(--ink);
   text-align: left;
-  box-shadow: 0 24px 64px -36px color-mix(in srgb, var(--shadow-ink) 38%, transparent);
+  box-shadow: 0 24px 64px -36px color-mix(in srgb, var(--night) 38%, transparent);
   scroll-margin-top: 112px;
 }
 .toolbar {
@@ -36,8 +35,8 @@
   flex: none;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
   background: transparent;
   color: var(--ivory);
   font-size: 13px;
@@ -60,7 +59,7 @@
   left: 10%;
   right: 10%;
   height: 1px;
-  background: var(--line-strong);
+  background: var(--line);
 }
 .packet {
   position: absolute;
@@ -92,7 +91,7 @@
   min-height: 160px;
   padding: 20px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--corner);
   background: var(--surface-soft);
   text-align: center;
   transition:
@@ -109,7 +108,7 @@
   --logo-ring: var(--night);
   --muted: var(--night);
   min-height: 200px;
-  border-color: var(--line-strong);
+  border-color: var(--line);
   background: var(--surface);
   color: var(--night);
 }
@@ -143,8 +142,8 @@
 }
 .controlTags span {
   padding: 4px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
   font-size: 12px;
 }
 .arrow {
@@ -172,7 +171,7 @@
 .highlight {
   padding-block: 4px;
   background: var(--lime);
-  color: var(--on-lime);
+  color: var(--night);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -230,7 +229,7 @@
   align-self: stretch;
   padding: var(--space-panel);
   border: 1px solid var(--line);
-  border-radius: var(--radius-window);
+  border-radius: var(--corner);
   background: var(--ivory);
 }
 .panelLead {
@@ -288,7 +287,7 @@
   }
   .overview {
     margin-top: 0 !important;
-    border-radius: 14px;
+    border-radius: var(--corner);
   }
   .toolbar {
     flex-wrap: wrap;

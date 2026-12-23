@@ -16,9 +16,18 @@
 
 .scroll {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--card);
 }
 .scroll table {
   min-width: 640px;
+}
+
+/* A post's title is a whole sentence, so it stays in the reading face. */
+h1.title.title {
+  font:
+    600 clamp(32px, 4vw, 52px) / 1.1 var(--font-dm-sans),
+    sans-serif;
+  letter-spacing: -0.04em;
+  text-transform: none;
 }

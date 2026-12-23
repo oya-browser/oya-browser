@@ -27,11 +27,11 @@ export default function ProjectRow({ c, project }: Props) {
         disabled={busy}
         onClick={() => void select(c, project)}
         aria-current={current}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-3 pl-3 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-wait"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-3 pl-3 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-wait"
       >
         <span
           aria-hidden
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold ${current ? 'border-accent/20 bg-accent-soft text-accent' : 'border-border bg-text/3 text-text-muted'}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold ${current ? 'border-accent bg-accent-soft text-accent' : 'border-border bg-text/3 text-text-muted'}`}
         >
           {project.name.slice(0, BADGE_LETTERS).toUpperCase()}
         </span>
@@ -54,7 +54,7 @@ export default function ProjectRow({ c, project }: Props) {
           aria-label={`Options for ${project.name}`}
           title="Project options"
           onClick={() => show(c, 'manage', project)}
-          className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text-dim hover:bg-text/8 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text-dim hover:bg-text/8 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>

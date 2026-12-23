@@ -62,7 +62,7 @@ function LoginAs({
     <div className="flex flex-col items-end gap-1">
       <button
         onClick={() => loginAs(p.profile.id).catch((e) => setError(e instanceof Error ? e.message : String(e)))}
-        className="h-8 rounded-md bg-accent px-3 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
+        className="btn-primary h-8 px-3 text-xs"
       >
         Login as
       </button>
@@ -102,7 +102,7 @@ function FoundPerson({
     <div className="flex flex-col gap-4 rounded-lg border border-border bg-bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-display text-xl text-text">{p.profile.email}</span>
+          <span className="text-xl font-semibold text-text">{p.profile.email}</span>
           {customer && (
             <a
               className="text-xs text-accent hover:underline"

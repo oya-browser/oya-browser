@@ -15,6 +15,7 @@ import {
   declared,
   lineAt,
   literalColours,
+  resolve,
   rules,
   violations,
 } from '../../../../tooling/colours/index.js';
@@ -43,11 +44,11 @@ const PALETTE = new RegExp(
 );
 /**
  * Classes that undo the design: indigo (info is neutral now), a lime tint by opacity (bg-accent-soft is
- * the tint, and a tint gets no edge), a lime gradient or glow, and a red tint strong enough to sink the
- * red text on it below 4.5:1.
+ * the tint, and a tint gets no edge), lime diluted in a border or ring, a lime gradient or glow, and a red
+ * tint strong enough to sink the red text on it below 4.5:1.
  */
 const BANNED =
-  /(?<![\w-])(?:[\w-]+:)*(?:[a-z-]+-indigo(?![\w-])|bg-accent\/|(?:from|via|to|shadow)-accent(?![\w-])|bg-red\/(?:[2-9]\d|1[6-9]))/g;
+  /(?<![\w-])(?:[\w-]+:)*(?:[a-z-]+-indigo(?![\w-])|(?:bg|border|ring|text)-accent\/|(?:from|via|to|shadow)-accent(?![\w-])|bg-red\/(?:[2-9]\d|1[1-9]))/g;
 
 /** Every match of `pattern` in `file`, as `file:line: match`. */
 function hits(file: string, pattern: RegExp): string[] {
@@ -55,13 +56,16 @@ function hits(file: string, pattern: RegExp): string[] {
   return [...source.matchAll(pattern)].map((match) => `${file}:${lineAt(source, match.index)}: ${match[0]}`);
 }
 
+/** The light block: the page's theme, or a part of a page that is always light. */
+const LIGHT = /(?:^|[\s;]):root\[data-theme='light'\],\s*:where\(\.theme-light\)$/;
+
 /** The tokens in effect in each theme, as the cascade leaves them on the root element. */
 function themes(): Record<'dark' | 'light', Map<string, string>> {
   // Comments go, but quoted strings stay: the light block is selected by [data-theme='light'].
   const css = read(GLOBALS).replace(/\/\*[\s\S]*?\*\//g, '');
   // globals.css opens with its @imports, which sit in front of the first block.
   const dark = declared(css, /(?:^|[\s;]):root$/);
-  return { dark, light: new Map([...dark, ...declared(css, /(?:^|[\s;]):root\[data-theme='light'\]$/)]) };
+  return { dark, light: new Map([...dark, ...declared(css, LIGHT)]) };
 }
 
 describe('the console and its colours', () => {
@@ -102,6 +106,36 @@ describe('the console and its colours', () => {
     expect(files(['.ts', '.tsx', '.css']).flatMap((file) => hits(file, PALETTE))).toEqual([]);
   });
 
+  it('is square: only a true circle is round, and every radius comes from the one --corner token', () => {
+    const sheets = files(['.css']).flatMap((file) =>
+      rules(read(file))
+        .filter((rule) => !/^(?:0|50%|var\(--corner\))$/.test(rule.declarations.get('border-radius') ?? '0'))
+        .map((rule) => `${file}:${rule.line}: ${rule.declarations.get('border-radius')}`),
+    );
+    const pills = files(['.ts', '.tsx']).flatMap((file) =>
+      [...read(file).matchAll(/(['"`])[^'"`]*\brounded-full\b[^'"`]*\1/g)]
+        // A circle sets its own width and height; anything else rounded that far is a pill.
+        .filter(([classes]) => !/\bw-[\d.]+\b/.test(classes))
+        .map(([classes]) => `${file}: ${classes}`),
+    );
+    // The status dots and window dots of the pages' pictures are circles, and stay so.
+    const dots = read('app/_home/demo.module.css') + read('app/_home/replay-showcase.module.css');
+    expect(dots.match(/border-radius: 50%/g)).toHaveLength(3);
+    expect([...sheets, ...pills]).toEqual([]);
+    expect(themes().dark.get('--corner')).toBe('0px');
+  });
+
+  it('never dilutes lime in a stylesheet: only a lime button changes shade, under the pointer', () => {
+    const diluted = files(['.css']).flatMap((file) =>
+      read(file)
+        .split('\n')
+        .filter((line) => /color-mix\(in srgb, var\(--(?:lime|accent-fill)\) \d/.test(line))
+        .filter((line) => !line.trim().startsWith('--accent-fill-hover:'))
+        .map((line) => `${file}: ${line.trim()}`),
+    );
+    expect(diluted).toEqual([]);
+  });
+
   it('uses no indigo, no lime tint by opacity, no lime gradient or glow, and no strong red tint', () => {
     expect(files(['.ts', '.tsx']).flatMap((file) => hits(file, BANNED))).toEqual([]);
   });
@@ -129,6 +163,74 @@ describe('the console and its colours', () => {
     expect(light.get('--primary')).toBe('var(--ink)');
     expect(light.get('--fill-edge')).toBe('var(--ink)');
     expect(dark.get('--primary-foreground')).toBe('var(--ink)');
+  });
+});
+
+describe('the site and the desktop browser are one design system', () => {
+  /** The desktop shell's tokens, and which of them each of ours is. */
+  const SHELL = readFileSync(path.resolve(SRC, '../../browser/src/renderer/core/tokens.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const SAME: Array<[string, string]> = [
+    ['--background', '--bg'],
+    ['--sunken', '--bg'],
+    ['--card', '--surface'],
+    ['--elevated', '--muted-surface'],
+    ['--hover', '--hover'],
+    ['--foreground', '--text'],
+    ['--info', '--info'],
+    ['--secondary', '--secondary'],
+    ['--muted', '--secondary'],
+    ['--dim', '--secondary'],
+    ['--border', '--border'],
+    ['--border-control', '--control-edge'],
+    ['--primary', '--accent'],
+    ['--primary-foreground', '--on-accent'],
+    ['--accent-fill', '--accent-fill'],
+    ['--accent-fill-hover', '--accent-hover'],
+    ['--accent-soft', '--accent-soft'],
+    ['--warning', '--warning'],
+    ['--destructive', '--danger'],
+  ];
+  /** What the public pages' dark sections use, which is the browser's dark theme whatever the page's. */
+  const NIGHT: Array<[string, string]> = [
+    ['--night', '--bg'],
+    ['--forest', '--surface'],
+    ['--night-soft', '--accent-soft'],
+    ['--night-muted', '--secondary'],
+    ['--dark-line', '--border'],
+    ['--dark-control-edge', '--control-edge'],
+    ['--ivory', '--text'],
+  ];
+  const light = declared(SHELL, /^:root$/);
+  const shell = { light, dark: new Map([...light, ...declared(SHELL, /^:root\[data-theme='dark'\]$/)]) };
+  /** The pairs whose two sides come to different colours in `theme`. */
+  const drifted = (pairs: Array<[string, string]>, theme: 'dark' | 'light') =>
+    pairs.filter(
+      ([ours, theirs]) =>
+        String(resolve(`var(${ours})`, themes()[theme])) !== String(resolve(`var(${theirs})`, shell[theme])),
+    );
+
+  it('shares every colour with the browser, in both themes', () => {
+    expect({ dark: drifted(SAME, 'dark'), light: drifted(SAME, 'light') }).toEqual({ dark: [], light: [] });
+    expect(drifted(NIGHT, 'dark')).toEqual([]);
+  });
+
+  it('shares its square corners and its headline face', () => {
+    expect(Number.parseFloat(shell.light.get('--radius') ?? '')).toBe(
+      Number.parseFloat(themes().dark.get('--corner') ?? ''),
+    );
+    expect(shell.light.get('--font-display')).toContain("'Anton'");
+    expect(themes().dark.get('--display')).toMatch(/^var\(--font-anton\)/);
+  });
+
+  it('declares again in the light block every token that differs there, or a light section would inherit the dark one', () => {
+    const css = read(GLOBALS).replace(/\/\*[\s\S]*?\*\//g, '');
+    const redeclared = declared(css, LIGHT);
+    const changes = ([name, value]: [string, string]): boolean =>
+      !redeclared.has(name) && [...redeclared.keys()].some((token) => value.includes(`var(${token})`));
+    expect([...themes().dark].filter(changes).map(([name]) => name)).toEqual([]);
   });
 });
 
@@ -171,7 +273,7 @@ describe('the console can be read', () => {
           pair: `${text} on ${behind}`,
           ratio: contrast(tokens, text, behind, under),
         })),
-        ...tinted('--destructive', '--red', 15),
+        ...tinted('--destructive', '--red', 10),
         ...tinted('--warning', '--amber', 10),
       ];
       expect(

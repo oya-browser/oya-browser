@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: var(--space-grid);
-  border-block: 1px solid var(--line-strong);
+  border-block: 1px solid var(--line);
 }
 .place {
   display: flex;
@@ -24,13 +24,12 @@
   padding: var(--space-panel);
 }
 .place + .place {
-  border-left: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line);
 }
 .place h2 {
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.4;
+  font: 600 19px/1.4 var(--font-text);
   letter-spacing: -0.02em;
+  text-transform: none;
 }
 .place p {
   color: var(--muted);
@@ -43,7 +42,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .place + .place {
-    border-top: 1px solid var(--line-strong);
+    border-top: 1px solid var(--line);
     border-left: 0;
   }
 }

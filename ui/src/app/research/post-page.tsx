@@ -99,7 +99,7 @@ export function PostPage({ post }: { /** What the page shows. */ post: ResearchP
       <div className={styles.container}>
         <main id="top" tabIndex={-1} className={notes.main}>
           <Reveal preset="public">
-            <h1>{post.title}</h1>
+            <h1 className={research.title}>{post.title}</h1>
             <p className={notes.lead}>
               Run {post.date} · {post.setup}
             </p>

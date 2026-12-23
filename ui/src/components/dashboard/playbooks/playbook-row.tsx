@@ -90,7 +90,7 @@ function DraftCell({ p, now, on }: RowProps) {
         <button className="btn-ghost h-7 px-2 text-[12px]" onClick={() => on.onCode(draft)}>
           Review
         </button>
-        <button className="btn-primary h-7 px-2 text-[12px]" onClick={() => on.onPromote(p.name)}>
+        <button className="btn-ghost h-7 px-2 text-[12px]" onClick={() => on.onPromote(p.name)}>
           Promote
         </button>
         <button className="btn-ghost h-7 px-2 text-[12px]" onClick={() => on.onRemove(`${p.name}${DRAFT_SUFFIX}`)}>

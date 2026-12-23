@@ -33,7 +33,7 @@ export default function MfaPage() {
   if (s.signedOut)
     return (
       <AuthShell glow="accent" footer={footer}>
-        <h1 className="mb-6 text-xl font-semibold text-text">Two-factor authentication</h1>
+        <h1 className="mb-6 font-display text-2xl font-bold text-text">Two-factor authentication</h1>
         <Link className="text-accent underline" href="/login">
           Sign in
         </Link>{' '}
@@ -51,7 +51,7 @@ export default function MfaPage() {
   const view = VIEWS[s.mode];
   return (
     <AuthShell glow="accent" footer={footer}>
-      <h1 className="mb-6 text-xl font-semibold text-text">{view.title}</h1>
+      <h1 className="mb-6 font-display text-2xl font-bold text-text">{view.title}</h1>
       {view.body(s)}
     </AuthShell>
   );

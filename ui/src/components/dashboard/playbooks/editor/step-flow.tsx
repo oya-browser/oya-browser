@@ -28,7 +28,7 @@ function Pill({ label, id }: { /** Its words. */ label: string; /** Its id. */ i
       <span
         id={id}
         tabIndex={-1}
-        className="rounded-full border border-border bg-bg-card px-3 py-1 text-[11px] uppercase tracking-[0.1em] text-text-muted outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        className="border border-border bg-bg-card px-3 py-1 text-[11px] uppercase tracking-[0.1em] text-text-muted outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         {label}
       </span>
@@ -58,7 +58,7 @@ function StepCard({
         aria-expanded={open}
         onClick={onOpen}
         title={summary}
-        className={`flex w-full items-baseline gap-3 rounded border bg-bg-card px-3 py-2 text-left text-[13px] hover:border-accent/60 ${open ? 'border-accent' : 'border-border'}`}
+        className={`flex w-full items-baseline gap-3 rounded border bg-bg-card px-3 py-2 text-left text-[13px] hover:border-accent ${open ? 'border-accent' : 'border-border'}`}
       >
         <span className="shrink-0 font-mono text-text">{`${i + 1} · ${String(step.action ?? '')}`}</span>
         <span className="min-w-0 truncate text-text-muted">{summary}</span>

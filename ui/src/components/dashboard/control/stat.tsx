@@ -43,7 +43,7 @@ export function Bar({
 }) {
   const pct = usedPct(used, capacity);
   return (
-    <div className="h-1.5 bg-border rounded-full overflow-hidden w-full" title={`${used} of ${capacity}`}>
+    <div className="h-1.5 bg-border overflow-hidden w-full" title={`${used} of ${capacity}`}>
       <div className={`h-full ${barTone(pct)} transition-all`} style={{ width: `${pct}%` }} />
     </div>
   );

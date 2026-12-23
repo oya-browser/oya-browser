@@ -68,7 +68,7 @@ export default function ProfileDialog({ open, onClose }: Props) {
             }}
             maxLength={DISPLAY_NAME_MAX_LENGTH}
             placeholder="Your name"
-            className="h-9 rounded-md border border-border bg-bg px-3 text-sm text-text outline-none focus:border-accent"
+            className="field h-9 px-3 text-sm"
           />
         </label>
         <Details s={s} />
@@ -89,7 +89,7 @@ export default function ProfileDialog({ open, onClose }: Props) {
           <button
             onClick={() => void s.save()}
             disabled={!s.dirty || s.saving || !s.name.trim()}
-            className="flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition-colors disabled:cursor-default disabled:opacity-40"
+            className="btn-primary"
           >
             {s.saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Save

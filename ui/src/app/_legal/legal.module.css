@@ -9,7 +9,7 @@
   margin-top: 32px;
   padding: 18px 22px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--corner);
   background: var(--card);
 }
 .contents ol {

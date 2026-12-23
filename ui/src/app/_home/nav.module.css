@@ -6,8 +6,7 @@
   --primary: var(--lime);
   --foreground: var(--ivory);
   --focus: var(--lime);
-  --button-fill: var(--lime);
-  --button-ink: var(--night);
+  --button-depth: 0px;
   position: sticky;
   top: 0;
   z-index: 40;
@@ -22,9 +21,8 @@
   min-height: 64px;
   padding: 8px 12px 8px 24px;
   border: 1px solid var(--dark-line);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--forest);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ivory) 3%, transparent);
   position: relative;
 }
 .demo {
@@ -89,9 +87,9 @@
   gap: 32px;
   padding: 32px;
   background: var(--forest);
-  border: 1px solid var(--dark-line-strong);
-  border-radius: var(--radius-window);
-  box-shadow: 0 24px 64px -28px color-mix(in srgb, var(--shadow-ink) 75%, transparent);
+  border: 1px solid var(--dark-line);
+  border-radius: var(--corner);
+  box-shadow: 0 24px 64px -28px color-mix(in srgb, var(--night) 75%, transparent);
 }
 .column {
   display: grid;
@@ -123,7 +121,7 @@
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--corner);
 }
 .menuCard span:last-child {
   color: var(--muted);
@@ -135,7 +133,7 @@
   height: 44px;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--corner);
   background: transparent;
   color: var(--ivory);
 }
@@ -148,7 +146,7 @@
   background: var(--ivory);
   color: var(--night);
   border: 1px solid var(--night);
-  border-radius: var(--radius-control);
+  border-radius: var(--corner);
 }
 .skip:focus {
   transform: none;
@@ -161,7 +159,7 @@
   .bar {
     min-height: 64px;
     gap: 12px;
-    border-radius: 20px;
+    border-radius: var(--corner);
   }
   .demo {
     margin-left: auto;
@@ -180,8 +178,8 @@
     max-height: calc(100dvh - 104px);
     overflow-y: auto;
     background: var(--forest);
-    border: 1px solid var(--dark-line-strong);
-    border-radius: var(--radius-window);
+    border: 1px solid var(--dark-line);
+    border-radius: var(--corner);
   }
   .links[data-open='true'] {
     display: flex;

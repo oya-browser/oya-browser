@@ -72,7 +72,7 @@ function PagerLink({ page, label, className = '' }: PagerLinkProps) {
   return (
     <Link
       href={`/docs/${page.slug}`}
-      className={`group rounded-xl border border-border bg-bg-card/40 p-4 hover:border-accent/40 ${className}`}
+      className={`group rounded-xl border border-border bg-bg-card/40 p-4 hover:border-accent ${className}`}
     >
       <span className="block text-[12px] text-text-dim">{label}</span>
       <span className="mt-1 block text-[14.5px] font-medium text-text">{page.title}</span>

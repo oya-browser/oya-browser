@@ -100,7 +100,7 @@
 .destinations button:hover,
 .utilities :is(a, button):hover,
 .menu:hover {
-  background: var(--elevated);
+  background: var(--hover);
   color: var(--foreground);
 }
 .destinations button[aria-current] {
@@ -132,7 +132,7 @@
   padding: clamp(1.25rem, 2.2vw, 2rem);
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner);
 }
 .card h2 {
   margin-top: 1.25rem;
@@ -153,7 +153,7 @@
   padding: 0.5rem;
   border: 1px solid var(--border);
   background: var(--background);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner);
 }
 .prompt {
   padding: 1.25rem;

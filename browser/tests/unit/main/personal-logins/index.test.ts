@@ -1,11 +1,10 @@
 /** Cross-module desktop consent tests exercise the real repository and shell/isolated IPC boundaries. */
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { loginOwner } from '../../../../src/main/personal-logins/access.ts';
-import { LoginStore, PersonalLogins } from '../../../../src/main/personal-logins/index.ts';
-import { DesktopControl } from '../../../../src/main/control/control-state.ts';
+import { LoginStore } from '../../../../src/main/personal-logins/index.ts';
 import { RecordingStart } from '../../../../src/main/recording/start.ts';
 import { CommandRunner } from '../../../../src/main/connection/commands.ts';
 import { ShellIpc, registerIpc } from '../../../../src/main/ipc/index.ts';
@@ -13,68 +12,7 @@ import { buildBridge } from '../../../../src/preload/bridge.ts';
 import { PasswordViewModel } from '../../../../src/renderer/features/passwords/view-model.ts';
 import { LOGIN_FILL, type LoginList } from '../../../../src/shared/personal-logins.ts';
 import { OFFER_TIMEOUT_MS, EDIT_TIMEOUT_MS, FILL_TIMEOUT_MS } from '../../../../src/main/personal-logins/constants.ts';
-import { fixture } from '../../support/passkey-fixture.ts';
-import { vaultFixture } from '../../support/login-vault.ts';
-
-const origin = 'https://login.invalid';
-const entry = { origin, username: 'Example account', password: randomUUID() };
-
-/** Real window, profile and consent checks over deterministic native events and encrypted scratch storage. */
-function signedIn(t: TestContext) {
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'] });
-  const { owner: scope, deps, contents, details, tab, window } = fixture();
-  const { store, safe, root } = vaultFixture(t);
-  const ipc = new EventEmitter() as any;
-  ipc.handle = ipc.on.bind(ipc);
-  const shell = new EventEmitter();
-  const events = new EventEmitter();
-  const page = Object.assign(contents, {
-    mainFrame: details.frame,
-    url: origin + '/login',
-    getURL: () => page.url,
-    isLoadingMainFrame: () => false,
-  });
-  page.mainFrame.origin = origin;
-  page.mainFrame.send = (...args) => events.emit(...args);
-  tab.protection = 'protected';
-  Object.assign(scope, deps, {
-    recorder: { recording: false },
-    config: { values: { apiKey: randomUUID() } },
-    overlays: { names: new Set() },
-  });
-  Object.assign(scope.shell, { browsingMode: true, alive: () => true, send: shell.emit.bind(shell) });
-  Object.assign(scope.persona, { session: () => page.session, active: { id: 'example' } });
-  scope.electron.ipcMain = ipc;
-  scope.agentTab.claimed = () => [];
-  const control = new DesktopControl({
-    changed: () => {},
-    send: () => false,
-    automationPaused: () => !!scope.personalLogins?.protected,
-  });
-  scope.control = control;
-  const service = new PersonalLogins(scope, store);
-  Object.assign(scope, { personalLogins: service, control, dialogs: { takeNotes: () => null } });
-  t.after(() => {
-    service.reset();
-    control.dispose();
-  });
-  service.watch(tab);
-  page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
-  page.emit('did-navigate');
-  const run = (cmd: any) => service.run(scope, cmd) as Promise<any>;
-  const start = async () => {
-    const { ticket } = await run({ op: 'manage' });
-    const saved = await run({ op: 'save', ticket, entry });
-    const pick = await run({ op: 'pick' });
-    const id = saved.rows[0].id;
-    const fill = () => run({ op: 'fill', ticket: pick.ticket, id });
-    return { pick, saved, id, fill };
-  };
-  const sender = { sender: page, senderFrame: page.mainFrame };
-  const claim = (token: string, event = sender) => ipc.listeners(LOGIN_FILL.claim)[0](event, token);
-  const reply = (token: string, ok = true) => ipc.emit(LOGIN_FILL.finished, sender, token, ok);
-  return { root, scope, window, events, control, page, tab, safe, shell, service, run, start, claim, reply, sender };
-}
+import { entry, origin, signedIn } from '../../support/signed-in.ts';
 
 test('management and site picker replies contain only account labels and a selection', async (t) => {
   const { start, run } = signedIn(t);

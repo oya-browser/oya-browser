@@ -42,7 +42,8 @@ type Deps = Pick<
   | 'windows'
   | 'windowBounds'
   | 'incognito'
->;
+> &
+  Partial<Pick<AppServices, 'personalLogins'>>;
 
 /** The shell page's preload bridge (built to out/preload/), isolated from the page's own scripts. */
 function shellWebPreferences(appDir: string): WebPreferences {
@@ -270,6 +271,7 @@ export class ShellWindow {
     this.deps.layout.layoutActiveTab();
     // A fast connection opens tabs while the page is still loading its scripts, and a late one misses that list.
     this.deps.tabs.sendTabList();
+    this.deps.personalLogins?.shellLoaded(this.deps as AppServices);
     sendZoom({ tabs: this.deps.tabs, shell: this }, false); // a reloaded toolbar has no zoom of its own to show
   }
 

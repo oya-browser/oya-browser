@@ -7,18 +7,30 @@ import { privateSession } from '../native-contexts/index.ts';
 import { LoginError, site } from './entries.ts';
 import type { LoginOwner } from './store.ts';
 
-/** Neither an agent's browser nor a recording may operate on personal passwords. */
-export function human(scope: AppServices): boolean {
+/** Neither an agent's browser nor a recording may operate on personal passwords. Focus is asked separately. */
+export function personal(scope: AppServices): boolean {
   const { shell, tabs, config, control, recorder, governance } = scope;
   if (!desktopRuntime(config) || governance.configuration || tabs.privateSession || recorder.recording) return false;
   if (!config.values.apiKey || !scope.persona.active || !shell.browsingMode || !shell.alive()) return false;
   const state = control.snapshot();
-  return shell.window.isFocused() && state.interactive && !state.busy && !state.localClients && state.mode !== 'agent';
+  return state.interactive && !state.busy && !state.localClients && state.mode !== 'agent';
 }
 
-/** Bind both keys so an identical persona name on another project cannot open this file. */
+/** Consent also needs the person at this window. */
+export const human = (scope: AppServices): boolean => personal(scope) && scope.shell.window!.isFocused();
+
+/** Listing and filling start from the focused window. */
 export function loginOwner(scope: AppServices): LoginOwner {
   if (!human(scope)) throw new LoginError('unavailable');
+  return vaultOwner(scope);
+}
+
+/**
+ * Bind both keys so an identical persona name on another project cannot open this file. Focus is not
+ * required here: a native file dialog holds it, and a sign-in offer stays up behind another app.
+ */
+export function vaultOwner(scope: AppServices): LoginOwner {
+  if (!personal(scope)) throw new LoginError('unavailable');
   return { account: accountOf(scope.config.values), partition: scope.persona.partitionName() };
 }
 

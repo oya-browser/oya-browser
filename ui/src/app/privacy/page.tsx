@@ -72,7 +72,8 @@ const SECTIONS: readonly LegalSection[] = [
         <li>
           <strong>Browser sessions you choose to sync.</strong> When you connect the desktop app, the cookies and site
           storage of the profile you use are sent to your project, so agents and cloud browsers arrive signed in.
-          Passwords you import from a password manager go to the same sealed sign-in store.
+          Passwords you import from a password manager are saved encrypted on your device and, when you are connected,
+          also go to the same sealed sign-in store.
         </li>
         <li>
           <strong>What agents and cloud browsers do.</strong> The pages they visit, the tasks you give them, and, when

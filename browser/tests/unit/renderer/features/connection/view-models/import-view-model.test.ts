@@ -85,24 +85,6 @@ describe('Import logins', () => {
     );
   });
 
-  it('imports a passwords export and says how many, reminding that the file is unencrypted', async () => {
-    const app = build({ importPasswords: { imported: 12, skipped: 3 } });
-    await settle();
-    await app.imports.importPasswords();
-    assert.equal(
-      importStatus(app.imports.state).text,
-      'Imported 12 passwords, skipped 3. Delete the exported file: it holds them unencrypted.',
-    );
-    assert.equal(app.imports.state.running, false);
-  });
-
-  it('says nothing when the person cancels choosing a passwords file', async () => {
-    const app = build({ importPasswords: null });
-    await settle();
-    await app.imports.importPasswords();
-    assert.deepEqual([app.imports.state.note.text, app.imports.state.running], ['', false]);
-  });
-
   it('closes the first-run offer on Not now, and offers making Oya the default browser', async () => {
     const app = build({ makeDefaultBrowser: undefined });
     await settle();

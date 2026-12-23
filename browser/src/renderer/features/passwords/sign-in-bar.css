@@ -1,0 +1,46 @@
+/** The sign-in offer: one row in the bookmarks bar's place and at its height, as the agent banner is. */
+.sign-in-bar {
+  position: absolute;
+  top: 88px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px 0 14px;
+  border-bottom: 0.5px solid var(--hairline);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+body.mode-browsing .sign-in-bar {
+  display: flex;
+}
+.sign-in-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sign-in-saved-for {
+  color: var(--secondary);
+}
+.sign-in-bar .button-compact {
+  flex-shrink: 0;
+  min-height: 24px;
+}
+.sign-in-bar .icon-button {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+}
+/* Narrower, the kept bookmarks buttons go first; the button's title still says where the login was saved. */
+@media (max-width: 720px) {
+  .sign-in-bar .library-buttons,
+  .sign-in-saved-for {
+    display: none;
+  }
+}

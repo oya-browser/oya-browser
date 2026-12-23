@@ -16,7 +16,7 @@ import './bookmarks-bar.css';
 export interface BookmarksBarProps {
   /** The bar's ViewModel. */
   vm: BookmarksBarViewModel;
-  /** Something else is in its row (the agent banner), so it and its buttons are out of reach. */
+  /** Something else is in its row (the agent banner, a sign-in offer), so it and its buttons are out of reach. */
   covered?: boolean;
   /** Takes the id of the row's button that had focus when the row changed hands. */
   left: RefObject<string>;
@@ -27,7 +27,7 @@ function useLeaving(left: RefObject<string>): void {
   useLayoutEffect(
     () => () => {
       const at = document.activeElement;
-      if (at?.closest('#bookmarks-bar, #agent-banner')) left.current = at.id || 'none';
+      if (at?.closest('#bookmarks-bar, #agent-banner, #sign-in-bar')) left.current = at.id || 'none';
     },
     [left],
   );

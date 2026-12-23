@@ -8,7 +8,7 @@
 import { ViewModel } from '../../../core/view-model.ts';
 import { RendererConstants as C } from '../../../core/constants.ts';
 import type { OyaBrowser } from '../../../core/bridge.ts';
-import type { ConnectionStatus, PasswordImportResult } from '../../../../shared/ipc.ts';
+import type { ConnectionStatus } from '../../../../shared/ipc.ts';
 import { DEFAULT_IMPORT_BROWSERS, TEXT } from '../model/constants.ts';
 import { messageOf, shape, type ImportRecord, type ImportSource, type MirrorStatus } from '../model/models.ts';
 import { LibraryImportViewModel, type LibraryImportBridge } from './library-import-view-model.ts';
@@ -49,7 +49,6 @@ export type ImportBridge = LibraryImportBridge &
     | 'reimportBrowser'
     | 'makeDefaultBrowser'
     | 'onboardingStatus'
-    | 'importPasswords'
     | 'onMirrorStatus'
     | 'onWsStatus'
     | 'getUiPreferences'
@@ -83,11 +82,7 @@ export function importBlocked(state: ImportState): string {
   return state.connected ? '' : TEXT.importOffline;
 }
 
-/**
- * The status line: being offline first, then the last note, then what stands in the way.
- * A Mac with only Safari has no browser to import from, but its passwords import still
- * has to say how it went.
- */
+/** The status line: being offline first, then the last note, then what stands in the way. */
 export function importStatus(state: ImportState): ImportNote {
   const blocked = importBlocked(state);
   const shown = blocked === TEXT.importOffline || (blocked && !state.note.text);
@@ -110,12 +105,6 @@ function importResult(status: MirrorStatus): string {
   if (status.warnings?.length) return `Imported with warnings: ${status.warnings.join(' ')}`;
   if (status.kept && status.cookies) return `Imported. Still browsing as ${status.kept}; switch from the profile menu.`;
   return status.cookies ? TEXT.importDone : 'No logins were found. You may need to sign in to your sites in Oya.';
-}
-
-/** What a passwords import says: how many it kept, and a reminder that the export file is plain text. */
-export function passwordsResult({ imported, skipped }: PasswordImportResult): string {
-  const kept = `Imported ${imported} password${imported === 1 ? '' : 's'}`;
-  return `${kept}${skipped ? `, skipped ${skipped}` : ''}. Delete the exported file: it holds them unencrypted.`;
 }
 
 /** Importing logins from another browser. */
@@ -203,15 +192,6 @@ export class ImportViewModel extends ViewModel<ImportState> {
     const refresh = () => void this.refreshDefault();
     globalThis.addEventListener?.('focus', refresh);
     this.own(() => globalThis.removeEventListener?.('focus', refresh));
-  }
-
-  /** Imports a passwords export the person chooses, and says how it went. */
-  async importPasswords(): Promise<void> {
-    if (this.state.running) return;
-    this.set({ running: true });
-    const done = await this.bridge.importPasswords().catch((e: unknown) => this.finish(messageOf(e), 'error'));
-    if (done) this.finish(passwordsResult(done));
-    else this.set({ running: false });
   }
 
   /** Progress from the main process: started, or done with a result, an error, or nothing to bring. */

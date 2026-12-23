@@ -891,9 +891,14 @@ never waits for paint.
 
 ### Personal passwords
 
-Settings → Logins & sync separates device-only personal passwords from the
-CSV import for agents. An import still sends the chosen CSV to the connected
-server. There is no automatic migration. A personal vault belongs to the
+Settings → Logins & sync → Personal passwords keeps a person's saved logins on
+this device. **Import passwords…** takes a password manager's CSV once for both
+places a login is needed: it merges into this vault first (all or nothing, up to
+5,000 logins), then sends the same logins to the connected server's sealed store
+so agents can sign in (`personal-logins/import.ts`). The server keeps one login
+per website. Being offline or a failed upload never undoes the local save;
+importing the file again is the retry. Nothing else in the vault is ever sent,
+and logins typed in by hand stay here. A personal vault belongs to the
 current saved account and persona partition. An account key change selects
 a different vault.
 
@@ -907,8 +912,19 @@ Deleting the system keychain entry can make these local logins unrecoverable.
 The trusted shell receives labels and expiring window-specific tickets.
 A recent click or Enter on a sign-in route followed by a same-origin navigation
 can offer manual entry. No form submission or password value is captured.
-Selection in the key menu allows an isolated top-frame preload to fill one
-visible, unambiguous HTTPS login form with a same-origin POST action.
+Selection in the key menu, or **Fill** on the sign-in offer, allows an isolated
+top-frame preload to fill one visible, unambiguous HTTPS login form: a same-origin
+POST, a form that declares no method (its submit is stopped if the site's script
+does not take it, so a password never lands in an address), fields in no form, or
+the account box of a sign-in that asks for the password next. That last one is
+given the account name only.
+
+The offer (`sign-in-offers.ts`) takes the bookmarks bar's row when the page in view
+has a sign-in form and a login saved for its address, with or without `www.`. Other
+subdomains never match: there is no public-suffix list to tell a company's
+`login.` host from a stranger's page on a shared one. Main keeps labels only for
+the check, and asks a page's preload to look for a form only once a login matches.
+The preload reports `username`, `password` or nothing, never a field's contents.
 The site can read a value once filled. Oya does not submit it. A full navigation,
 reload or closing the tab releases the automation and recording pause.
 After automation has had access, only a new document loaded under human

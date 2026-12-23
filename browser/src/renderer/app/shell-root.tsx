@@ -5,7 +5,7 @@
  * feature's, after the page-wide ones app/main.tsx loads first.
  */
 import { useEffect, useRef, type RefObject } from 'react';
-import { PasswordButton } from '../features/passwords/index.ts';
+import { PasswordButton, SignInBar } from '../features/passwords/index.ts';
 import { NotificationsButton, NotificationsCenter } from '../features/notifications/index.ts';
 import { ProfilesCard } from '../features/profiles/index.ts';
 import { BrowserFooter } from './browser-footer.tsx';
@@ -83,16 +83,24 @@ function useRowFocus(banner: boolean): RefObject<string> {
   return left;
 }
 
-/** The row under the toolbar: the bookmarks bar, or the agent banner in its place while an agent holds the shown tab. */
+/**
+ * The row under the toolbar: the bookmarks bar, or in its place the agent banner while an agent holds the shown
+ * tab, or a saved login for the sign-in form in view.
+ */
 function UnderToolbar({ vms }: ShellRootProps) {
   const { shown } = agentBanner(useViewModel(vms.control));
-  const left = useRowFocus(shown);
+  const { offer } = useViewModel(vms.connection.passwords.signIn);
+  const signIn = !!offer && !shown;
+  const left = useRowFocus(shown || signIn);
   return (
     <>
-      <BookmarksBar vm={vms.toolbar.bookmarks} covered={shown} left={left} />
+      <BookmarksBar vm={vms.toolbar.bookmarks} covered={shown || signIn} left={left} />
       <AgentBanner vm={vms.control}>
         <BarLibrary vm={vms.toolbar.bookmarks} left={left} />
       </AgentBanner>
+      <SignInBar passwords={vms.connection.passwords} covered={shown}>
+        <BarLibrary vm={vms.toolbar.bookmarks} left={left} />
+      </SignInBar>
     </>
   );
 }

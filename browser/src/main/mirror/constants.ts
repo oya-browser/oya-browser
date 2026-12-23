@@ -39,8 +39,6 @@ export const CLEANUP_RETRIES = 5;
 export const CLEANUP_RETRY_MS = 200;
 /** Time allowed for a capture process to exit before leaving its files intact. */
 export const EXIT_TIMEOUT_MS = 5000;
-/** Largest password export read: tens of thousands of logins, never an unrelated big file. */
-export const MAX_PASSWORD_CSV_BYTES = 20_971_520; // 20 MiB
 /** Milliseconds between 1601-01-01, where Chromium counts its times from, and the Unix epoch. */
 export const WEBKIT_EPOCH_OFFSET_MS = 11_644_473_600_000;
 /** Microseconds per millisecond: Chromium and Firefox keep visit and bookmark times in microseconds. */

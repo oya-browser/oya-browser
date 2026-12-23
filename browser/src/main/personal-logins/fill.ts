@@ -1,7 +1,8 @@
 /** Hand off a single selected account to the active top-frame preload, once and only on demand. */
 import { randomUUID } from 'node:crypto';
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron';
-import { LOGIN_FILL } from '../../shared/personal-logins.ts';
+import { LOGIN_FILL, type LoginStep } from '../../shared/personal-logins.ts';
+import { relatedOrigins } from './match.ts';
 import { FILL_TIMEOUT_MS } from './constants.ts';
 import type { LoginStore } from './store.ts';
 import type { Selection } from './selection.ts';
@@ -16,10 +17,10 @@ interface Pending {
   selection: Selection;
   /** A metadata id only, never a password. */
   id: string;
-  /** Each request can return a password only once. */
-  claimed: boolean;
+  /** Each request can return a login only once: which part it returned, or null until then. */
+  claimed: LoginStep | null;
   /** Cancel all observers and settle the shell call. */
-  finish: (success: boolean) => void;
+  finish: (filled: LoginStep | null) => void;
 }
 
 /** Prevent automation or recording from reading the document while it contains a filled password. */
@@ -64,18 +65,20 @@ export class LoginFill {
   /** Register shared app-wide listeners once, never once per tab. */
   constructor(ipc: IpcMain, store: LoginStore) {
     this.store = store;
-    ipc.handle(LOGIN_FILL.claim, (event, token) => this.claim(event, token));
+    ipc.handle(LOGIN_FILL.claim, (event, token, step) => this.claim(event, token, step));
     ipc.on(LOGIN_FILL.finished, (event, token, ok) => this.complete(event, token, ok));
   }
 
-  /** Only a validated picker can start a native request. */
-  async send(selection: Selection, id: string): Promise<void> {
+  /** Only a validated picker can start a native request. Answers which part of the login the page took. */
+  async send(selection: Selection, id: string): Promise<LoginStep> {
     const frame = selection.request?.source.frame;
     if (!frame || !selection.origin) throw new LoginError('target');
     const token = randomUUID();
     const result = this.wait(selection, id, token);
     this.prepare(selection, token);
-    if (!(await result)) throw new LoginError('target');
+    const step = await result;
+    if (!step) throw new LoginError('target');
+    return step;
   }
 
   /** Destroyed frames must fail the waiting operation without an unhandled send exception. */
@@ -83,16 +86,16 @@ export class LoginFill {
     try {
       selection.request!.source.frame.send(LOGIN_FILL.request, token, selection.origin);
     } catch {
-      this.waiting.get(token)?.finish(false);
+      this.waiting.get(token)?.finish(null);
     }
   }
 
   /** A renderer that leaves, hangs or never finds a usable input cannot retain a grant. */
-  private wait(selection: Selection, id: string, token: string): Promise<boolean> {
-    const result = Promise.withResolvers<boolean>();
+  private wait(selection: Selection, id: string, token: string): Promise<LoginStep | null> {
+    const result = Promise.withResolvers<LoginStep | null>();
     const stop = this.cancelOnTimeout(selection, token);
-    const finish = (ok: boolean) => this.settle(token, stop, () => result.resolve(ok));
-    this.waiting.set(token, { selection, id, claimed: false, finish });
+    const finish = (filled: LoginStep | null) => this.settle(token, stop, () => result.resolve(filled));
+    this.waiting.set(token, { selection, id, claimed: null, finish });
     return result.promise;
   }
 
@@ -105,7 +108,7 @@ export class LoginFill {
 
   /** Release the timer and native cancellation listener on all paths. */
   private cancelOnTimeout(selection: Selection, token: string): () => void {
-    const cancel = () => this.waiting.get(token)?.finish(false);
+    const cancel = () => this.waiting.get(token)?.finish(null);
     const timer = setTimeout(cancel, FILL_TIMEOUT_MS);
     selection.signal.signal.addEventListener('abort', cancel);
     return () => {
@@ -123,37 +126,47 @@ export class LoginFill {
   }
 
   /** Never pass a native error or encrypted record to the page, even for forged calls. */
-  private claim(event: Sender, token: string) {
+  private claim(event: Sender, token: string, step?: LoginStep) {
     const grant = this.match(event, token);
     if (!grant || grant.claimed) return null;
     try {
-      return this.once(grant, event.sender);
+      return this.once(grant, event.sender, step);
     } catch {
-      grant.finish(false);
+      grant.finish(null);
       return null;
     }
   }
 
   /** Consume consent before any keychain call could reenter the event loop. */
-  private once(grant: Pending, page: WebContents) {
-    grant.claimed = true;
-    return this.release(grant, page);
+  private once(grant: Pending, page: WebContents, step?: LoginStep) {
+    grant.claimed = step === 'username' ? 'username' : 'password';
+    return this.release(grant, page, step);
   }
 
   /** Check again after opening the keychain: a system dialog may have changed window focus. */
-  private release({ selection, id }: Pending, page: WebContents) {
+  private release({ selection, id }: Pending, page: WebContents, step?: LoginStep) {
     selection.require(selection.ticket);
-    const snapshot = this.store.read(selection.owner);
-    const row = snapshot.rows.find((item) => item.id === id && item.origin === selection.origin);
+    const row = this.chosen(selection, id);
     selection.require(selection.ticket);
-    if (!row || snapshot.revision !== selection.revision || selection.scope.overlays.names.size) return null;
+    if (!row || selection.scope.overlays.names.size) return null;
+    // The page checks its own origin, which can differ from where a related login was saved.
+    const { origin } = selection;
+    // An account name alone exposes no secret, so a username step neither carries one nor pauses automation.
+    if (step === 'username') return { origin, username: row.username };
     this.exposed.hold(page);
-    return { origin: row.origin, username: row.username, password: row.password };
+    return { origin, username: row.username, password: row.password };
+  }
+
+  /** The row as it is now, if this page may have it and no other window edited the vault since. */
+  private chosen({ owner, origin, revision }: Selection, id: string) {
+    const snapshot = this.store.read(owner);
+    if (snapshot.revision !== revision) return;
+    return snapshot.rows.find((item) => item.id === id && relatedOrigins(origin!).includes(item.origin));
   }
 
   /** A negative acknowledgement may arrive before claim, for example on a registration form. */
   private complete(event: Sender, token: string, ok: unknown): void {
     const pending = this.match(event, token);
-    pending?.finish(ok === true && pending.claimed);
+    pending?.finish(ok === true ? pending.claimed : null);
   }
 }

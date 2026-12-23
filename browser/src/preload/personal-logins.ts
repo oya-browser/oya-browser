@@ -1,23 +1,27 @@
 /** The sandboxed top frame accepts one explicit fill. No website API, credential reader or form submission. */
 import type { IpcRenderer } from 'electron';
-import { LOGIN_FILL } from '../shared/personal-logins.ts';
+import { LOGIN_FILL, SIGNIN_HOSTS, SIGNIN_ROUTE, type LoginStep } from '../shared/personal-logins.ts';
 
 /** The form must still have the same elements after the round trip to main. */
 interface LoginTarget {
-  /** A replacement form cannot reuse the same controls and inherit consent. */
-  form: HTMLFormElement;
+  /** A sign-in may ask for the account name first and the password on the next step. */
+  step: LoginStep;
+  /** A replacement form cannot reuse the same controls and inherit consent. Null for fields in no form. */
+  form: HTMLFormElement | null;
   /** Even an in-place history update counts as a new destination. */
   route: string;
   /** Also detect history changes that keep the visible URL unchanged. */
   history: NavigationHistoryEntry | null | undefined;
-  /** Only one visible, current password input in the document. */
-  password: HTMLInputElement;
+  /** Only one visible, current password input in the document; none on a username step. */
+  password?: HTMLInputElement;
   /** A single visible account field in that same form, when one exists. */
   username?: HTMLInputElement;
 }
 
 /** Require the centre of the field to be on screen and unobstructed. */
 const HALF = 0.5;
+/** A page that keeps redrawing is looked at this often, at most. */
+const LOOK_MS = 300;
 
 /** Reject inert, hidden, covered and offscreen controls, including those under a hidden parent. */
 function usable(field: HTMLInputElement): boolean {
@@ -29,45 +33,82 @@ function usable(field: HTMLInputElement): boolean {
 
 /** Submitters can be outside their owner form, including image inputs omitted by form.elements. */
 function hasOverrides(form: HTMLFormElement): boolean {
-  const controls = document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[formaction],[formmethod]');
+  const controls = document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+    '[formaction],[formmethod],[formtarget]',
+  );
   return Array.from(controls).some((control) => control.form === form);
 }
 
-/** Never fill signup/reset forms, cross-origin actions or GET forms that could put passwords in URLs. */
-function safeForm(field: HTMLInputElement, origin: string): HTMLFormElement | undefined {
-  const form = field.form;
-  if (!form || form.method !== 'post' || URL.parse(form.action)?.origin !== origin) return;
-  if (field.autocomplete.includes('new-password') || field.autocomplete.includes('one-time-code')) return;
-  if (hasOverrides(form)) return;
-  return form;
+/**
+ * Whether keepOutOfAddress would see this form's GET and know the password in it: one sent to another tab raises
+ * no event here, and one not written as UTF-8 spells an accented password differently.
+ */
+function watchable(form: HTMLFormElement): boolean {
+  const target = form.target || document.querySelector<HTMLBaseElement>('base[target]')?.target || '_self';
+  const charset = form.acceptCharset || document.characterSet;
+  return target.toLowerCase() === '_self' && charset.toLowerCase() === 'utf-8';
 }
 
-/** Resolve a unique ordinary sign-in form only after a person selected a login in browser chrome. */
-function loginTarget(origin: string): LoginTarget | undefined {
-  if (!window.isSecureContext || location.origin !== origin || location.protocol !== 'https:' || document.hidden)
-    return;
-  const inputs = Array.from(document.querySelectorAll('input'));
-  const fields = inputs.filter((input) => input.type === 'password');
-  if (fields.length !== 1 || !usable(fields[0])) return;
-  const form = safeForm(fields[0], origin);
-  if (!form) return;
-  return accountField(inputs, fields[0], form);
-}
+/** A script-driven form often declares no method. An explicit GET would put the password in the address. */
+const mayCarry = (form: HTMLFormElement): boolean =>
+  form.method === 'post' || (form.method === 'get' && !form.hasAttribute('method') && watchable(form));
+
+/** Never fill cross-origin actions, declared GET forms, or ones a submit button can redirect. */
+const safeForm = (form: HTMLFormElement, origin: string): boolean =>
+  mayCarry(form) && URL.parse(form.action)?.origin === origin && !hasOverrides(form);
 
 /** Only a visible editable account box can receive a username. */
 function accountInput(input: HTMLInputElement): boolean {
   return ['text', 'email', 'tel'].includes(input.type) && usable(input);
 }
 
-/** Never guess between multiple visible account inputs. */
-function accountField(
-  inputs: HTMLInputElement[],
-  password: HTMLInputElement,
-  form: HTMLFormElement,
-): LoginTarget | undefined {
-  const users = inputs.filter((input) => input.form === form && accountInput(input));
-  if (users.length > 1 || users[0]?.autocomplete.includes('one-time-code')) return;
-  return { password, username: users[0], form, route: location.href, history: window.navigation?.currentEntry };
+/** The account field, only when there is no doubt which it is: the only one, or the only one that says so. */
+function accountField(fields: HTMLInputElement[]): HTMLInputElement | undefined {
+  const [only, ...others] = fields;
+  if (!others.length) return only;
+  const [named, ...rivals] = fields.filter((field) => field.autocomplete.includes('username'));
+  return rivals.length ? undefined : named;
+}
+
+/** A page a person came to in order to sign in: elsewhere, a lone email box is a newsletter or a search. */
+const signInPage = (): boolean =>
+  SIGNIN_ROUTE.test(location.pathname) || SIGNIN_HOSTS.includes(location.hostname.split('.')[0]);
+
+/** What the page was when its fields were found. */
+const here = () => ({ route: location.href, history: window.navigation?.currentEntry });
+
+/** One password field and its account field. Signup, reset and code forms are refused, and so is any doubt. */
+function passwordStep(inputs: HTMLInputElement[], password: HTMLInputElement): LoginTarget | undefined {
+  const { form, autocomplete } = password;
+  if (/new-password|one-time-code/.test(autocomplete)) return;
+  const group = inputs.filter((input) => input.form === form);
+  if (group.filter((input) => input.type === 'password').length > 1) return;
+  const accounts = group.filter(accountInput);
+  const username = accountField(accounts);
+  if ((accounts.length && !username) || username?.autocomplete.includes('one-time-code')) return;
+  return { step: 'password', form, password, username, ...here() };
+}
+
+/** The account box of a sign-in that asks for the password next. */
+function usernameStep(inputs: HTMLInputElement[]): LoginTarget | undefined {
+  const username = accountField(inputs.filter(accountInput));
+  if (!username || username.autocomplete.includes('one-time-code')) return;
+  if (!username.autocomplete.includes('username') && !signInPage()) return;
+  return { step: 'username', form: username.form, username, ...here() };
+}
+
+/** The top document, on screen, at the address main approved. */
+const eligiblePage = (origin: string): boolean =>
+  window.isSecureContext && location.origin === origin && location.protocol === 'https:' && !document.hidden;
+
+/** Resolve a unique ordinary sign-in form. A password field in view is never treated as a username step. */
+function loginTarget(origin: string): LoginTarget | undefined {
+  if (!eligiblePage(origin)) return;
+  const inputs = Array.from(document.querySelectorAll('input'));
+  const passwords = inputs.filter((input) => input.type === 'password' && usable(input));
+  if (passwords.length > 1) return;
+  const target = passwords.length ? passwordStep(inputs, passwords[0]) : usernameStep(inputs);
+  return target && (!target.form || safeForm(target.form, origin)) ? target : undefined;
 }
 
 /** Use the isolated world's native DOM setter. Discard an old value on pagehide, including BFCache. */
@@ -80,7 +121,8 @@ function enter(field: HTMLInputElement, value: string): void {
 /** A visible field replacement requires a fresh user selection. */
 function sameTarget(target: LoginTarget, origin: string): boolean {
   const current = loginTarget(origin);
-  if (!current || current.form !== target.form || current.route !== target.route) return false;
+  if (!current || current.step !== target.step) return false;
+  if (current.form !== target.form || current.route !== target.route) return false;
   if (current.history !== target.history) return false;
   return current.password === target.password && current.username === target.username;
 }
@@ -89,18 +131,38 @@ function sameTarget(target: LoginTarget, origin: string): boolean {
 async function fillSelected(ipc: IpcRenderer, token: string, origin: string): Promise<boolean> {
   const target = loginTarget(origin);
   if (!target) return false;
-  const login = await ipc.invoke(LOGIN_FILL.claim, token);
+  const login = await ipc.invoke(LOGIN_FILL.claim, token, target.step);
   if (login?.origin !== origin || !sameTarget(target, origin)) return false;
   if (target.username) enter(target.username, login.username);
+  if (!target.password) return focused(target.username);
   if (!sameTarget(target, origin)) return false;
   return enterPassword(target.password, login.password);
+}
+
+/** Leaves the keyboard where Enter signs in. */
+function focused(field: HTMLInputElement | undefined): boolean {
+  field?.focus();
+  return true;
 }
 
 /** Clear an authorized field on departure even if an input listener starts navigation. */
 function enterPassword(field: HTMLInputElement, value: string): boolean {
   clearOnLeave(field);
+  keepOutOfAddress(value);
   enter(field, value);
-  return true;
+  return focused(field);
+}
+
+/**
+ * A form with no declared method is GET unless the site's script takes the submit. When it did not (it failed to
+ * load, say), sending it would write the password into the address, history and server logs: stop that navigation.
+ * Not a submit listener: form.submit() raises no submit event, and a page can stop one from arriving.
+ */
+function keepOutOfAddress(value: string): void {
+  window.navigation.addEventListener('navigate', (event) => {
+    const query = URL.parse(event.destination.url)?.searchParams;
+    if (query && [...query.values()].includes(value)) event.preventDefault();
+  });
 }
 
 /** Retire the filled secret even when the browser retains the old document. */
@@ -114,15 +176,57 @@ function clearOnLeave(field: HTMLInputElement): void {
   );
 }
 
-/** Only main can send this channel. Subframes and non-web documents have no listener. */
+/** Tells main which step the page shows, and nothing else, each time that changes. */
+function reporter(ipc: IpcRenderer): () => void {
+  let last: LoginStep | null = null;
+  return () => {
+    if (document.hidden) return;
+    const step = loginTarget(location.origin)?.step ?? null;
+    if (step !== last) ipc.send(LOGIN_FILL.form, step);
+    last = step;
+  };
+}
+
+/** Runs `look` soon, once, however many times it is asked for meanwhile. */
+function throttled(look: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return () => {
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      look();
+    }, LOOK_MS);
+  };
+}
+
+/**
+ * Follows the page's sign-in form from the isolated world, writing nothing the page could see. "Show password"
+ * changes a field's type and nothing else. Focus is watched too: a step revealed by styling alone adds no elements, but sites put the cursor in it.
+ */
+function watchForms(ipc: IpcRenderer): void {
+  const look = throttled(reporter(ipc));
+  const observer = new MutationObserver(look);
+  observer.observe(document, { childList: true, subtree: true, attributeFilter: ['type'] });
+  document.addEventListener('focusin', look, true);
+  document.addEventListener('visibilitychange', look);
+  window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+  look();
+}
+
+/** Only main can send these channels. Subframes and non-web documents have no listener. */
 export function installPersonalLogins(ipc: IpcRenderer): void {
   if (!process.isMainFrame || location.protocol !== 'https:') return;
   // A prior document restored from back/forward cache may still have automation listeners.
   let departed = false;
   window.addEventListener('pagehide', () => void (departed = true), { once: true, capture: true });
+  ipc.once(LOGIN_FILL.watch, () => departed || watchForms(ipc));
   ipc.on(LOGIN_FILL.request, (_event, token: string, origin: string) => {
     if (departed) return ipc.send(LOGIN_FILL.finished, token, false);
-    const done = (ok: boolean) => ipc.send(LOGIN_FILL.finished, token, ok);
-    void fillSelected(ipc, token, origin).then(done, () => done(false));
+    void answer(ipc, token, origin);
   });
+}
+
+/** Fills if it still can, and always says whether it did. */
+async function answer(ipc: IpcRenderer, token: string, origin: string): Promise<void> {
+  const filled = await fillSelected(ipc, token, origin).catch(() => false);
+  ipc.send(LOGIN_FILL.finished, token, filled);
 }

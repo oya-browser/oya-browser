@@ -20,6 +20,12 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 - Desktop: Import passwords… now saves the passwords on your device so you can fill them, as well as sending them to your server for your agents. Before, they went to agents only. The result shows beside the button.
 
+### Security
+
+- Server: the web framework behind the MCP server (hono) and the WhatsApp library (Baileys) are updated to releases with security fixes.
+
+- Server: an error from a billing webhook can no longer write a false line into the server's log.
+
 ## [1.0.407](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.407) · 2026-12-23
 
 ### Added

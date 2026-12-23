@@ -176,10 +176,13 @@ class Person {
     }, events);
   }
 
-  /** The address bar. */
+  /**
+   * The address bar, until the page is on screen. Loaded is not enough: Chromium drops clicks and keys on a page it has
+   * not drawn yet, and a cold CI runner can take seconds to draw its first one.
+   */
   async go(url) {
     await this.shell.evaluate((url) => window.oyaBrowser.navigate(url), url).catch(() => {});
-    await this.until(`document.readyState !== 'loading' && location.href !== 'about:blank'`);
+    await this.until(`location.href !== 'about:blank' && performance.getEntriesByName('first-paint').length`);
     await sleep(BEAT_MS * 3);
   }
 

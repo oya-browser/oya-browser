@@ -12,6 +12,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 - Stop ends a Playground run and closes its browser.
 
+- Playground runs use their own "SDK Playground" profile, so a script never has the logins saved in your project's other profiles.
+
 ### Changed
 
 - The website, docs, sign-in pages and console all show the app's own logo, with the same lettering.

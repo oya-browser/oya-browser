@@ -2,6 +2,7 @@
 import { EditorView } from '@codemirror/view';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, it, expect, vi } from 'vitest';
+import { stubFetch } from './playground/profile-fetch';
 import PlaygroundTab from '@/components/dashboard/playground-tab';
 vi.mock('@/lib/live-stream', () => ({ subscribeFrames: () => () => {} }));
 import type { BrowserRow } from '@/components/dashboard/types';
@@ -32,7 +33,7 @@ it('runs the actual edited document against the selected SDK browser and prints 
         data: { tabs: [{ id: 't1', url: 'https://example.test/', title: 'Example' }] },
       });
     });
-    vi.stubGlobal('fetch', fetcher);
+    stubFetch(fetcher);
     const browser = { id: 'b1', name: 'Connected', health: 'ok' } as BrowserRow;
     const props = {
       browsers: [browser],

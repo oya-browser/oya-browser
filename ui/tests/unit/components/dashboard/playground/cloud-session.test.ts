@@ -1,6 +1,7 @@
 /** Verify one Play owns one allocation, one snapshot and confirmed cleanup. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { CloudSession, cloudSlot } from '@/components/dashboard/playground/cloud-session';
+import { stubFetch } from './profile-fetch';
 import { executeScript } from '@/components/dashboard/playground/execute-script';
 vi.mock('@/components/dashboard/playground/execute-script', () => ({ executeScript: vi.fn() }));
 
@@ -11,7 +12,7 @@ const stopOk = () => Response.json({ ok: true, sandboxRemoved: true });
 function transport(stop = stopOk) {
   const nonces: string[] = [],
     stopped: string[] = [];
-  vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
+  stubFetch(async (url: string, init?: RequestInit) => {
     const path = new URL(String(url)).pathname;
     if (path.endsWith('/start')) {
       nonces.push(new Headers(init?.headers).get('idempotency-key')!);
@@ -70,7 +71,7 @@ it('retains partial output and execution errors while cleaning up', async () => 
 it('cancels execution and stops the late accepted browser after the view leaves', async () => {
   const accepted = Promise.withResolvers<Response>();
   const fetcher = vi.fn(async (url) => (String(url).endsWith('/start') ? accepted.promise : stopOk()));
-  vi.stubGlobal('fetch', fetcher);
+  stubFetch(fetcher);
   const owner = new CloudSession('slot', 'key');
   const playing = owner.play(source);
   await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
@@ -86,7 +87,7 @@ it('recovers a lost launch response by nonce without starting another browser or
   const slot = await cloudSlot('project', 'test-key');
   sessionStorage.setItem(slot, JSON.stringify({ id: '', nonce: 'previous' }));
   const paths: string[] = [];
-  vi.stubGlobal('fetch', async (url: RequestInfo | URL) => {
+  stubFetch(async (url: string) => {
     const path = new URL(String(url)).pathname;
     paths.push(path);
     return path.endsWith('/sessions')
@@ -129,7 +130,7 @@ it('keeps an ambiguous launch receipt until its late admission can be stopped', 
   sessionStorage.setItem('slot', JSON.stringify({ nonce: 'late', id: '' }));
   let admitted = false;
   const paths: string[] = [];
-  vi.stubGlobal('fetch', async (url: string) => {
+  stubFetch(async (url: string) => {
     paths.push(new URL(url).pathname);
     return url.endsWith('/stop')
       ? stopOk()
@@ -154,7 +155,7 @@ it('permits another Play after a definitive quota refusal', async () => {
     .mockResolvedValueOnce(Response.json({ error: 'Quota exceeded' }, { status: 429 }))
     .mockResolvedValueOnce(Response.json({ id: 'fresh', provider: 'oya-cloud', status: 'ready' }))
     .mockResolvedValueOnce(stopOk());
-  vi.stubGlobal('fetch', fetcher);
+  stubFetch(fetcher);
   const owner = new CloudSession('slot', 'key');
   await owner.play(source);
   expect(sessionStorage.getItem('slot')).toBeNull();
@@ -165,7 +166,7 @@ it('permits another Play after a definitive quota refusal', async () => {
 it('reconciles an undelivered launch with its original nonce on the next explicit Play', async () => {
   sessionStorage.setItem('slot', JSON.stringify({ nonce: 'previous', id: '' }));
   const seen: string[] = [];
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+  stubFetch(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/sessions')) return Response.json([]);
     if (url.endsWith('/stop')) return stopOk();
     seen.push(new Headers(init?.headers).get('idempotency-key')!);
@@ -185,4 +186,21 @@ it('keeps a finished run’s result when the page is left while its browser clos
   vi.mocked(executeScript).mockImplementation(async (_input, _signal, print) => print('one'));
   await owner.play(source);
   expect(owner.state).toMatchObject({ phase: 'finished', output: 'one', stopped: false });
+});
+
+it.each([
+  ['its own profile', [{ id: 'own', name: 'SDK Playground', isDefault: false }], 'own', 0],
+  ['a new one, never a renamed default', [{ id: 'default', name: 'SDK Playground', isDefault: true }], 'made', 1],
+])('runs on %s, so a script cannot use the project’s saved logins', async (_name, personas, used, made) => {
+  const sent: Array<[string, { profile?: string }]> = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const path = `${init?.method} ${new URL(url).pathname}`;
+    sent.push([path, JSON.parse(String(init?.body ?? '{}'))]);
+    if (path === 'GET /api/personas') return Response.json({ personas });
+    if (path === 'POST /api/personas') return Response.json({ id: 'made' });
+    return path.endsWith('/stop') ? stopOk() : Response.json({ id: 'cloud', provider: 'oya-cloud', status: 'ready' });
+  });
+  await new CloudSession('slot', 'key').play(source);
+  expect(sent.find(([path]) => path.endsWith('/start'))?.[1].profile).toBe(used);
+  expect(sent.filter(([path]) => path === 'POST /api/personas')).toHaveLength(made);
 });

@@ -17,6 +17,8 @@ globalThis.WebSocket = class {
 globalThis.fetch = async (url, init) => {
   const path = new URL(url).pathname;
   const body = JSON.parse(init?.body || '{}');
+  if (path === '/api/personas') return Response.json({personas:[{id:'default',name:'SDK Playground',isDefault:true},{id:'own',name:'SDK Playground',isDefault:false}]});
+  if (path === '/api/browsers/start' && body.profile !== 'own') throw Error('Started on a profile with saved logins');
   if (path === '/api/browsers/start' && process.env.STARTING === 'dropped') {
     const nonce = new Headers(init.headers).get('idempotency-key');
     if (!previous) { previous = nonce; throw Error('Lost response'); }

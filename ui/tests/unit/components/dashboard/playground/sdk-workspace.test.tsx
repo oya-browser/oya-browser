@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, it, expect, vi } from 'vitest';
 import { useState, useSyncExternalStore } from 'react';
 import Workspace from '@/components/dashboard/playground/sdk-workspace';
+import { stubFetch } from './profile-fetch';
 import { executeScript } from '@/components/dashboard/playground/execute-script';
 import { EXAMPLES, useExamples } from '@/components/dashboard/playground/examples';
 import { CloudSession } from '@/components/dashboard/playground/cloud-session';
@@ -26,7 +27,7 @@ function SdkWorkspace() {
 
 /** A fresh project browser is available immediately and its stop is confirmed. */
 function serve() {
-  vi.stubGlobal('fetch', async (url: RequestInfo | URL) =>
+  stubFetch(async (url: string) =>
     String(url).endsWith('/stop')
       ? Response.json({ ok: true, sandboxRemoved: true })
       : Response.json({ id: 'cloud', provider: 'oya-cloud', status: 'ready' }),

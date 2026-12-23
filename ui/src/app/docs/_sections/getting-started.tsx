@@ -149,7 +149,8 @@ function PlaygroundGuide() {
         Change the lines marked <strong>Editable code</strong> and press <strong>Play</strong>. Oya starts a fresh cloud
         browser, runs your edits and closes it. Follow the browser in <strong>Live view</strong> and read the result in{' '}
         <strong>Output</strong>. Each example keeps its own edits while you switch. <strong>Stop</strong>, or leaving
-        the page, ends the run and closes its browser.
+        the page, ends the run and closes its browser. Runs use their own <strong>SDK Playground</strong> profile, not
+        the logins saved in your other profiles.
       </p>
       <p className="mb-4 text-[15px] leading-relaxed">
         <strong>Copy example</strong> copies the complete file shown in the editor, including your edits, SDK setup and

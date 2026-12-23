@@ -2,6 +2,7 @@
 import { Oya, OyaError } from '@oya-ai/browser';
 import { apiOrigin } from '@/lib/api';
 import { Status } from '@/lib/http-status';
+import { PLAYGROUND_PROFILE, PLAYGROUND_PROFILE_CAP } from './constants';
 
 /** A project-owned browser or the nonce that the server used to allocate it. */
 interface Receipt {
@@ -19,6 +20,9 @@ const REFUSED = new Set<number>([
 ]);
 /** A cleared receipt permits a fresh nonce on the next Play. */
 const EMPTY: Receipt = { id: '', nonce: '' };
+
+/** What every Playground browser starts with. */
+const LAUNCH = { provider: 'oya-cloud', name: PLAYGROUND_PROFILE } as const;
 
 /** Restore existing project-keyed records without persisting authorization. */
 function read(slot: string, fallback: Receipt): Receipt {
@@ -39,6 +43,15 @@ async function terminal(sdk: Oya, id: string) {
     if (error instanceof OyaError && error.status === Status.NOT_FOUND) return true;
     throw error;
   }
+}
+
+/**
+ * The Playground's own profile, made the first time. On the project's default one, a pasted script could ask the
+ * agent to sign in with the logins saved there.
+ */
+async function playgroundProfile(sdk: Oya) {
+  const own = (await sdk.personas.list()).find((p) => p.name === PLAYGROUND_PROFILE && !p.isDefault);
+  return (own ?? (await sdk.personas.create({ name: PLAYGROUND_PROFILE, maxConcurrent: PLAYGROUND_PROFILE_CAP }))).id;
 }
 
 /** The SDK owns launch and teardown; a receipt survives timeouts and page reload. */
@@ -94,10 +107,11 @@ export class CloudAllocation {
 
   /** Every normal Play submits a new nonce after prior cleanup is confirmed. */
   async start(key: string, signal: AbortSignal) {
+    const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: this.transport(signal) });
+    const profile = await playgroundProfile(sdk);
     const nonce = this.record.nonce || crypto.randomUUID();
     this.save({ nonce, id: '' });
-    const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: this.transport(signal) });
-    const browser = await sdk.browser.start({ provider: 'oya-cloud', name: 'SDK Playground', idempotencyKey: nonce });
+    const browser = await sdk.browser.start({ ...LAUNCH, profile, idempotencyKey: nonce });
     if (browser.provider !== 'oya-cloud' || browser.reused) throw Error('Unable to verify a fresh cloud browser.');
     this.save({ nonce, id: browser.id });
     return browser.id;

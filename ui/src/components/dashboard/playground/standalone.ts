@@ -1,7 +1,13 @@
 /** Generate the complete Node example from the same editor snapshot Run consumes. */
 import { compileScript, deadlineOf } from './script';
 import { SDK_TIMEOUT_MS } from './constants';
-import { PLAYBOOK_PREFIX, TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
+import {
+  PLAYBOOK_PREFIX,
+  PLAYGROUND_PROFILE,
+  PLAYGROUND_PROFILE_CAP,
+  TITLE_ATTEMPTS,
+  TITLE_INTERVAL_MS,
+} from './constants';
 
 /** Match the tab operations available in the hosted editor, including native tab IDs. */
 const operations = `const opened = new Set();
@@ -78,6 +84,9 @@ const cleanup = `} finally {
 const start = `const launchKey = process.env.OYA_LAUNCH_KEY || crypto.randomUUID();
 const options = { provider: 'oya-cloud', idempotencyKey: launchKey };
 async function startSession() {
+  // A profile of its own, so the task never has your project's saved logins.
+  const own = (await oya.personas.list()).find(p => p.name === '${PLAYGROUND_PROFILE}' && !p.isDefault);
+  options.profile = (own ?? await oya.personas.create({ name: '${PLAYGROUND_PROFILE}', maxConcurrent: ${PLAYGROUND_PROFILE_CAP} })).id;
   try { return await oya.browser.start(options); }
   catch (error) {
     if (sessionId || (error.status >= 400 && error.status < 500)) throw error;

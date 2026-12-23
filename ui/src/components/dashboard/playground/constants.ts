@@ -24,6 +24,11 @@ const tab = await waitForTab(id);
 
 console.log(tab.title);`;
 
+/** The profile every run uses, so it never has the project's saved logins, and the name of its browsers. */
+export const PLAYGROUND_PROFILE = 'SDK Playground';
+/** The most browsers a profile may be given. A new one gets 2, and the plan already limits how many run. */
+export const PLAYGROUND_PROFILE_CAP = 1000;
+
 /** Two readable panes fit once the workbench itself has this many CSS pixels. */
 export const SDK_SPLIT_WIDTH = 720;
 

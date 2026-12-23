@@ -5,10 +5,8 @@
  */
 import { nativePointer, nativeDrag } from '../input/index.ts';
 import type { TabView } from '../tabs/types.ts';
-import type { Mouse } from '../input/mouse.ts';
 import { sleep, jitter } from '../input/timing.ts';
 import { VIEWPORT_JS, scrollResultJs } from './scripts.ts';
-import { evaluatePage } from '../native/index.ts';
 import { renderedAnalysis } from './page-format.ts';
 import * as c from './constants.ts';
 import type { PageDriver } from './driver.ts';
@@ -52,10 +50,10 @@ const releaseLeft = (view: PageView, x: number, y: number, clickCount: number): 
 const isLiveScroll = (params: CommandParams | undefined): params is LiveScroll =>
   params?.smooth === false && Number.isFinite(params?.x) && Number.isFinite(params?.y);
 
-/** Loads the analyzer and reads the viewport's size. */
+/** Reads the viewport's size. */
 async function viewportOf(driver: PageDriver, view: PageView): Promise<Viewport | null> {
   await driver.deps.injectScripts(view);
-  return evaluatePage(view, VIEWPORT_JS);
+  return driver.deps.worldEval<Viewport | null>(view, VIEWPORT_JS);
 }
 
 /** Two native clicks at (x, y), the second counted as a double click. */
@@ -90,13 +88,13 @@ function smoothAmount(params: CommandParams | undefined): number {
 }
 
 /** Smooth scroll: `delta` from the viewport's centre, broken into wheel-notch increments. */
-async function smoothScroll(mouse: Mouse, view: PageView, vp: Viewport | null, delta: number): Promise<void> {
+async function smoothScroll(driver: PageDriver, view: PageView, vp: Viewport | null, delta: number): Promise<void> {
   const cx = Math.round((vp?.w || c.FALLBACK_VIEWPORT.w) / c.HALF);
   const cy = Math.round((vp?.h || c.FALLBACK_VIEWPORT.h) / c.HALF);
   const steps = Math.max(c.MIN_SCROLL_STEPS, Math.round(Math.abs(delta) / c.SCROLL_STEP_PX));
-  const stepDelta = delta / steps;
   for (let i = 0; i < steps; i++) {
-    await mouse.scroll(view, cx, cy, 0, stepDelta);
+    driver.deps.guard?.();
+    await driver.mouse.scroll(view, cx, cy, 0, delta / steps);
     await sleep(jitter(c.SCROLL_PAUSE));
   }
 }
@@ -167,7 +165,7 @@ export const POINTER_COMMANDS: Readonly<Record<string, PageHandler>> = {
     if (isLiveScroll(params)) return scrollOnce(driver, id, view, params);
     const vp = await viewportOf(driver, view);
     const amount = smoothAmount(params);
-    await smoothScroll(driver.mouse, view, vp, params?.direction === 'up' ? -amount : amount);
+    await smoothScroll(driver, view, vp, params?.direction === 'up' ? -amount : amount);
     await sleep(c.SCROLL_SETTLE_MS);
     await sendAnalysis(driver, id, view, params, amount);
   },

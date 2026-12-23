@@ -134,12 +134,13 @@ export class Boot {
   }
 
   /** Fresh validation tabs retain the normal protection path and remain visible after completion. */
-  private validationHooks(): Pick<NativeValidationDeps, 'tabs' | 'createTab' | 'closeTab' | 'leftOpen'> {
+  private validationHooks(): Pick<NativeValidationDeps, 'tabs' | 'createTab' | 'closeTab' | 'showTab' | 'leftOpen'> {
     const deps = this.deps;
     return {
       tabs: () => deps.tabs.list,
       createTab: (url) => deps.tabs.openForAutomation(url)!,
       closeTab: (id) => deps.tabs.closeTab(id),
+      showTab: (id) => deps.tabs.activateTab(id),
       leftOpen: (deps.validationTabs ??= new Set()),
     };
   }

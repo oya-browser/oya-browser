@@ -103,6 +103,16 @@ describe('native keyboard', () => {
     });
   }
 
+  it('clearing deletes nothing once its guard refuses', async () => {
+    instantTimers();
+    const view = pageView();
+    const stopped = () => {
+      throw new Error('Run stopped');
+    };
+    await assert.rejects(keyboard().clear(view, stopped), /Run stopped/);
+    assert.deepEqual(keyEvents(view), []);
+  });
+
   it('a destroyed view rejects', async () => {
     const view = pageView();
     view.webContents.destroyed = true;

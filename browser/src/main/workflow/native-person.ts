@@ -7,8 +7,8 @@ import { NATIVE_VALIDATION } from './constants.ts';
 /** The first of these tabs showing a bot check, or undefined. */
 export const checkIn = (tabs: DriverTab[]): DriverTab | undefined =>
   tabs.find(({ view }) => botCheck(view.webContents));
-/** Says what the run waits for, and settles on Continue. */
-type Ask = (said: Asking) => Promise<void>;
+/** Says what the run waits for and in which tab, and settles on Continue. */
+type Ask = (said: Asking, tab: DriverTab) => Promise<void>;
 /**
  * Pauses for as long as one of `tabs` shows a bot check, one Continue at a time; answers whether it had to.
  * `ask` says so and settles when the person presses Continue, or rejects when they stop the run.
@@ -17,7 +17,7 @@ export async function awaitPerson(tabs: DriverTab[], signal: AbortSignal, ask: A
   let asked = false;
   for (let tab = await lingering(tabs, signal); tab; tab = await lingering(tabs, signal)) {
     const host = String(botCheck(tab.view.webContents));
-    await ask(asked ? stillThere(host) : asksForPerson(host));
+    await ask(asked ? stillThere(host) : asksForPerson(host), tab);
     answerable(tab);
     asked = true;
   }

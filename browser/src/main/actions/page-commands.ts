@@ -104,8 +104,9 @@ async function attemptLoad(tab: TabView, url: string): Promise<Error | null> {
 }
 
 /** Loads `url`, retrying real failures; resolves to the last error, or null once loaded or aborted. */
-async function loadWithRetries(tab: TabView, url: string): Promise<Error | null> {
+async function loadWithRetries(driver: PageDriver, tab: TabView, url: string): Promise<Error | null> {
   for (let attempt = 0; ; attempt++) {
+    driver.deps.guard?.();
     const navErr = await attemptLoad(tab, url);
     if (!navErr || navErr.message?.includes('ERR_ABORTED')) return null;
     if (attempt === c.NAVIGATE_RETRIES) return navErr;
@@ -245,7 +246,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, PageHandler>> = {
     if (!isWebAddress(params.url)) return driver.deps.sendResult(id, false, null, NOT_A_WEB_ADDRESS);
     const tab = await readyTab(driver, view);
     await driver.deps.pullCookiesFor(params.url);
-    const lastErr = await loadWithRetries(tab, params.url);
+    const lastErr = await loadWithRetries(driver, tab, params.url);
     if (lastErr) return driver.deps.sendResult(id, false, null, lastErr.message);
     await driver.deps.injectScripts(view);
     driver.deps.sendResult(id, true, { url: view.webContents.getURL(), title: view.webContents.getTitle() });

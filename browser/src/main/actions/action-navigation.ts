@@ -4,12 +4,14 @@ import { LOAD_TIMEOUT_MS, NAVIGATION_START_MS } from './constants.ts';
 import { sleep } from '../input/timing.ts';
 /** Exact native input surface; no active-tab lookup or debugging transport. */
 type Page = { /** Command-owned native contents. */ webContents: WebContents };
+/** Wraps the wait for the page an action led to, for a caller that bounds it or gives something up meanwhile. */
+export type Waiting = <T>(wait: Promise<T>) => Promise<T>;
 /** Install before dispatch so a fast native navigation cannot be missed. */
-export async function actionNavigation(page: Page, action: () => Promise<void>): Promise<boolean> {
+export async function actionNavigation(page: Page, action: () => Promise<void>, waiting?: Waiting): Promise<boolean> {
   const watch = new ActionNavigation(page.webContents);
   try {
     await action();
-    return await watch.settled();
+    return await (waiting ? waiting(watch.settled()) : watch.settled());
   } finally {
     watch.dispose();
   }

@@ -430,6 +430,7 @@ describe('ControlSocket', () => {
           tabs: () => [tab as any],
           createTab: () => 1,
           closeTab() {},
+          showTab() {},
         }),
     });
     ctx.recorder = { recording: false, adopt() {} };

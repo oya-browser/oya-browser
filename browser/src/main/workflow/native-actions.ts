@@ -4,6 +4,7 @@ import type { CommandParams } from '../actions/types.ts';
 import type { Step } from '../../workflow/index.ts';
 import { nativeValue } from './native-preflight.ts';
 import type { TargetRead } from './native-target.ts';
+import { pageBound } from './native-read.ts';
 import { StepError } from './step-error.ts';
 /** Exact native input surface. */
 interface Surface {
@@ -17,26 +18,31 @@ export interface NativeField {
   /** Inspection. */ target: TargetRead;
   /** Recheck run identity and cancellation. */ guard(): void;
 }
+/** Reads load the analyzer by themselves; loading it first as well would be a wait a stuck page never ends. */
+const boundedReads = ({ worldEval }: PageDriver['deps']): Pick<PageDriver['deps'], 'injectScripts' | 'worldEval'> => ({
+  injectScripts: async () => {},
+  worldEval: (view, code, frame) => pageBound(worldEval(view, code, frame)),
+});
 /** Clone the facade without changing application-global active-tab or response routing. */
-function pinnedDriver(source: PageDriver, tab: DriverTab, respond: PageDriver['deps']['sendResult']): PageDriver {
+function pinnedDriver(source: PageDriver, tab: DriverTab, own: Pick<PageDriver['deps'], 'sendResult' | 'guard'>) {
   return new PageDriver({
     ...source.deps,
     ...{ keyboard: source.keyboard, mouse: source.mouse },
-    getActiveView: () => tab.view,
-    tabs: () => [tab],
-    activeTabId: () => tab.id,
-    sendResult: respond,
+    ...{ getActiveView: () => tab.view, tabs: () => [tab], activeTabId: () => tab.id },
+    ...boundedReads(source.deps),
+    ...own,
   });
 }
 /** A validated native workflow action. */
 interface NativeCommand {
   /** Production action name. */ action: string;
   /** Resolved parameters. */ params: CommandParams;
+  /** Asked before anything that changes the page; throws once the run may not. */ guard(): void;
 }
 /** Existing production commands check protection, egress and covered targets. */
 export async function nativeCommand(source: PageDriver, tab: DriverTab, command: NativeCommand): Promise<void> {
   const response = new NativeResponse();
-  const driver = pinnedDriver(source, tab, response.receive);
+  const driver = pinnedDriver(source, tab, { sendResult: response.receive, guard: command.guard });
   await driver.runPageAction('native-workflow', command.action, command.params, tab.view);
   response.check();
 }

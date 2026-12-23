@@ -33,12 +33,18 @@ export interface DriverTab extends TabView {
   title: string;
   /** Its page address. */
   url: string;
+  /** The tab whose page opened it. */
+  openerId?: number;
+  /** Whether the person pinned it. */
+  pinned?: boolean;
 }
 
 /** the composition root's (src/main/main.ts) tab state (read through getters) and the helpers that act on it, as the composition root hands them over. */
 export interface PageDriverDeps extends FormatSettings {
   /** Recheck native lane/control ownership before diagnostic input. */
   diagnosticGuard?(view: PageView): void;
+  /** Asked before each load, history move or wheel turn of a command; throws when its run was stopped. */
+  guard?(): void;
   /** Goes to an address the way the address bar does: search, cookies and recording included. */
   navigate(url: string): Promise<unknown>;
   /** The view of the active tab, or null when there is none. */

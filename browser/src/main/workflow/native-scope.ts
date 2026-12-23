@@ -2,6 +2,9 @@
 import type { WebFrameMain } from 'electron';
 import type { DriverTab, PageDriver } from '../actions/driver.ts';
 import { evaluateFrame } from '../native/index.ts';
+import { withinTime } from '../../shared/within-time.ts';
+import { NATIVE_VALIDATION } from './constants.ts';
+import { readPage } from './native-read.ts';
 import { StepError } from './step-error.ts';
 /** Browser-owned child token; never derive frame identity from names, indices or URLs. */
 interface OwnerFrame extends WebFrameMain {
@@ -48,19 +51,17 @@ export class NativeScope {
   /** Every isolated native evaluation is checked before and after its asynchronous boundary. */
   async evaluate<T>(code: string): Promise<T> {
     this.check();
-    const result = this.hops.length
-      ? await evaluateFrame(this.frame, code)
-      : await this.driver.deps.worldEval(this.tab.view, code);
+    const result = await (this.hops.length
+      ? readFrame(this.frame, code)
+      : readPage((bounded) => this.driver.deps.worldEval(this.tab.view, bounded), code));
     this.check();
     return result as T;
   }
-  /** Cleanup never reinstalls the analyzer or reads website data after run ownership ends. */
+  /** Cleanup never reinstalls the analyzer or reads website data after run ownership ends, nor waits on a stuck page. */
   async release(key: string): Promise<void> {
     if (!this.frame || this.frame.detached) return;
-    await evaluateFrame(
-      this.frame,
-      `(()=>{const key=${JSON.stringify(key)};globalThis[key]?.pointerCleanup?.();delete globalThis[key];})()`,
-    );
+    const code = `(()=>{const key=${JSON.stringify(key)};globalThis[key]?.pointerCleanup?.();delete globalThis[key];})()`;
+    await withinTime(evaluateFrame(this.frame, code), NATIVE_VALIDATION.UNWIND_MS);
   }
   /** Translate a child hit through every exact owner and refuse parent overlays. */
   async point(point: NativePoint, scroll = false): Promise<NativePoint> {
@@ -71,10 +72,13 @@ export class NativeScope {
     return { x: point.x * zoom, y: point.y * zoom };
   }
 }
+/** One bounded read in an exact native frame. */
+const readFrame = (frame: WebFrameMain, code: string): Promise<unknown> =>
+  readPage((bounded) => evaluateFrame(frame, bounded), code);
 /** Match one unique DOM owner to its exact native child; duplicate URLs never matter. */
 async function child(parent: WebFrameMain, selector: string): Promise<Hop> {
   const code = `(() => { const s=${JSON.stringify(selector)}, nodes=document.querySelectorAll(s); if(nodes.length!==1 || !nodes[0].matches('iframe,frame'))throw Error('Workflow frame owner is missing or ambiguous'); return globalThis.__oyaNativeRecording?.ownerToken(s); })()`;
-  const token = await evaluateFrame(parent, code);
+  const token = await readFrame(parent, code);
   if (typeof token !== 'string' || !token)
     throw new StepError('Native workflow frame owner capability unavailable', true);
   const found = (parent.frames as OwnerFrame[]).filter((f) => f._oyaOwnerFrameToken?.() === token);
@@ -95,7 +99,7 @@ export async function workflowScope(driver: PageDriver, tab: DriverTab, selector
 /** Parent-coordinate projection checks the owner still maps to the same native document. */
 async function parentPoint(hop: Hop, point: NativePoint, scroll: boolean): Promise<NativePoint> {
   const params = JSON.stringify({ selector: hop.selector, token: hop.token, point, scroll });
-  return evaluateFrame(hop.parent, `(${PROJECT})(${params})`) as Promise<NativePoint>;
+  return readFrame(hop.parent, `(${PROJECT})(${params})`) as Promise<NativePoint>;
 }
 /** Axis-aligned CSS scaling is accounted for; non-invertible or rotated surfaces are explicitly refused. */
 const PROJECT = `({selector,token,point,scroll})=>{

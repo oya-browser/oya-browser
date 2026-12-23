@@ -117,8 +117,8 @@ describe('pointer commands', () => {
   });
 
   it('a smooth scroll splits the distance across notches from the viewport centre', async () => {
-    const view = pageView({ evalValue: { w: 1000, h: 700 } });
-    const ctx = await run(view, 'scroll', { amount: 600 }, { world: { ok: true, data: { d: 1 } } });
+    const view = pageView();
+    const ctx = await run(view, 'scroll', { amount: 600 }, { world: { w: 1000, h: 700, ok: true, data: { d: 1 } } });
     const wheels = mouseEvents(view);
     assert.equal(wheels.length, 600 / c.SCROLL_STEP_PX);
     assert.ok(wheels.every((e) => e.x === 500 && e.y === 350 && e.deltaY === -c.SCROLL_STEP_PX));
@@ -139,6 +139,17 @@ describe('pointer commands', () => {
       await run(view, 'scroll', { amount }, { world: { ok: true } });
       assert.equal(mouseEvents(view).length, Math.round(c.MAX_SCROLL_AMOUNT / c.SCROLL_STEP_PX));
     }
+  });
+
+  it('a stopped run turns the wheel no further', async () => {
+    const view = pageView();
+    const ctx = pageCtx(view, { world: { ok: true } });
+    let turns = 0;
+    ctx.guard = () => {
+      if (++turns > 2) throw new Error('Run stopped');
+    };
+    await assert.rejects(driverFor(ctx).runPageAction('c1', 'scroll', { amount: 6000 }, view), /Run stopped/);
+    assert.equal(mouseEvents(view).length, 2);
   });
 
   it('a short smooth scroll still takes the minimum steps, with fallback viewport', async () => {

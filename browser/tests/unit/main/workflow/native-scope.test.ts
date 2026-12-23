@@ -41,6 +41,20 @@ it('rejects top-document replacement before executing in an old native child', a
   g.tab.view.webContents.mainFrame = {};
   await assert.rejects(scope.evaluate('read'), /document changed/);
 });
+it('gives up on a page that never answers, and its late read refuses to run', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  const g = graph();
+  let sent = '';
+  g.driver.deps = { worldEval: (_view, code) => ((sent = code), new Promise(() => {})) };
+  const read = (await workflowScope(g.driver, g.tab, [])).evaluate('globalThis.__late = 1;');
+  t.mock.timers.tick(5000);
+  await assert.rejects(read, /not ready in time/);
+  const run = new Function('Date', `return ${sent}`);
+  assert.equal(run({ now: () => 6000 }), 1);
+  delete (globalThis as any).__late;
+  assert.throws(() => run({ now: () => 6001 }), /Too late/);
+  assert.equal('__late' in globalThis, false);
+});
 it('refuses missing native owner lookup rather than guessing a frame index', async () => {
   const g = graph();
   g.parent._executeJavaScriptInOyaWorld = async () => undefined;

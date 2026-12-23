@@ -122,6 +122,7 @@ async function start(steps, event = () => {}) {
     tabs: () => tabs,
     createTab,
     closeTab,
+    showTab() {},
     leftOpen,
     event: (message) => {
       messages.push(message);

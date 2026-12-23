@@ -37,6 +37,7 @@ const loaded = (contents: WebContents): Promise<void> => new Promise((resolve) =
 /** Runs `move` on the tab, waits for the page it leads to, and answers with that page. */
 async function moveTab(driver: PageDriver, id: CommandId, view: PageView, move: Move): Promise<void> {
   const contents = view.webContents;
+  driver.deps.guard?.();
   const arrived = loaded(contents);
   move(contents);
   await arrived;

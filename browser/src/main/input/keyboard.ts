@@ -57,11 +57,12 @@ export class Keyboard {
     }
   }
 
-  /** Empties the focused field: use native select-all, then Backspace. */
-  async clear(view: PageView): Promise<void> {
+  /** Empties the focused field: use native select-all, then Backspace; `guard` throws when it must not go on. */
+  async clear(view: PageView, guard?: () => void): Promise<void> {
     if (view.webContents.isDestroyed()) throw new Error('View is destroyed');
     view.webContents.selectAll();
     await sleep(jitter(CLEAR_PAUSE));
+    guard?.();
     await this.press(view, 'Backspace');
     await sleep(jitter(CLEAR_PAUSE));
   }

@@ -1,18 +1,20 @@
 /** Native pointer and keyboard actions consume exact isolated node capabilities. */
 import type { PageDriver } from '../actions/driver.ts';
-import { actionNavigation } from '../actions/action-navigation.ts';
+import { actionNavigation, type Waiting } from '../actions/action-navigation.ts';
 import { nativePointer } from '../input/index.ts';
 import type { NativeSelection } from './native-target-operations.ts';
 import type { NativePoint } from './native-scope.ts';
 import { targetOperation, targetPoint } from './native-target-operations.ts';
 import { NATIVE_VALIDATION } from './constants.ts';
 import { NOT_READY, StepError } from './step-error.ts';
+import { pageBound } from './native-read.ts';
 /** Input dispatch remains owned by the admitted run across every asynchronous native boundary. */
 export interface ElementInput {
   /** Production native devices. */ driver: PageDriver;
   /** Exact selected node. */ target: NativeSelection;
   /** Stop/tab ownership check. */ guard(): void;
   /** The next line reaches the page: from here the step is never tried again. */ sent(): void;
+  /** Wraps the wait for the page a click led to. */ loading: Waiting;
 }
 /** Move to the exact target, then recheck geometry before a trusted button event. */
 async function readyPointer(input: ElementInput): Promise<{ /** Point x. */ x: number; /** Point y. */ y: number }> {
@@ -48,7 +50,8 @@ async function paintedPoint(input: ElementInput) {
   input.guard();
   const point = await targetPoint(input.target, true);
   input.guard();
-  await input.target.scope.tab.view.webContents.capturePage();
+  // A hidden or stuck page may never paint; nothing was sent yet, so the step can try again.
+  await pageBound(input.target.scope.tab.view.webContents.capturePage());
   input.guard();
   await targetOperation(input.target, 'armPointer');
   input.guard();
@@ -63,11 +66,12 @@ function pressAt(input: ElementInput, point: NativePoint, clickCount: number): v
 }
 /** Clicks, once or twice, and waits for a navigation the click started. */
 export async function clickElement(input: ElementInput, double = false): Promise<void> {
-  await actionNavigation(input.target.scope.tab.view, async () => {
+  const press = async (): Promise<void> => {
     const point = await readyPointer(input);
     input.sent();
     for (let count = 1; count <= (double ? NATIVE_VALIDATION.DOUBLE_CLICK : 1); count++) pressAt(input, point, count);
-  });
+  };
+  await actionNavigation(input.target.scope.tab.view, press, input.loading);
 }
 /** Hover uses the native mouse path and rejects covered target owners. */
 export async function hoverElement(input: ElementInput): Promise<void> {
@@ -84,7 +88,7 @@ export async function typeElement(input: ElementInput, text: string): Promise<vo
   if (NATIVE_VALIDATION.VALUE_INPUTS.some((type) => type === info.type)) return setSpecialValue(input, text);
   await clickElement(input);
   await awaitFocus(input);
-  await input.driver.keyboard.clear(input.target.scope.tab.view);
+  await input.driver.keyboard.clear(input.target.scope.tab.view, input.guard);
   await typeCharacters(input, text);
   // No focus check after the last character: a one-time-code box moves on to the next one by itself.
   input.guard();
@@ -125,7 +129,7 @@ function unchangedPoint(
 async function typeCharacters(input: ElementInput, text: string): Promise<void> {
   for (const char of text) {
     await awaitFocus(input);
-    await input.driver.keyboard.type(input.target.scope.tab.view, char);
+    await pageBound(input.driver.keyboard.type(input.target.scope.tab.view, char));
   }
 }
 

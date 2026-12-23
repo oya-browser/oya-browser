@@ -49,6 +49,10 @@ export const NATIVE_VALIDATION = {
   POLL_MS: 100,
   FOCUS_MS: 1000,
   POINTER_MS: 1000,
+  /** How long a page may take to answer or paint: room for tries within a step, and under the takeover's drain. */
+  PAGE_MS: 5000,
+  /** How long stopped work, and the cleanup after a run, may take: Stop ends a run on a stuck page within a second. */
+  UNWIND_MS: 400,
   CSS_RADIX: 16,
   DOUBLE_CLICK: 2,
   POINT_TOLERANCE: 1,

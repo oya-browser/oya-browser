@@ -124,6 +124,35 @@ const inPage = (app, path, code) =>
     { path, code },
   );
 
+/** Real input on the site page at `path`, with `key` held: a click on its button, or Enter in its password. */
+async function pressHeld(app, path, press, key) {
+  const at = await inPage(
+    app,
+    path,
+    `(() => { document.querySelector('[type=password]').focus(); const r = document.querySelector('button').getBoundingClientRect();
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`,
+  );
+  await app.evaluate(
+    ({ webContents }, { path, press, key, at }) => {
+      const page = webContents.getAllWebContents().find((one) => one.getURL().includes(path));
+      const send = (type, more) => page.sendInputEvent({ type, modifiers: [key], ...more });
+      if (press === 'click')
+        for (const type of ['mouseDown', 'mouseUp']) send(type, { ...at, button: 'left', clickCount: 1 });
+      else for (const type of ['rawKeyDown', 'char', 'keyUp']) send(type, { keyCode: 'Enter' });
+    },
+    { path, press, key, at },
+  );
+}
+
+/** Every open page with a password in its address. */
+const leaked = (app) =>
+  app.evaluate(({ webContents }) =>
+    webContents
+      .getAllWebContents()
+      .map((page) => page.getURL())
+      .filter((url) => /[?&]p=/.test(url)),
+  );
+
 /** What the page's fields hold. */
 const fields = (app, path) => inPage(app, path, `[...document.querySelectorAll('input')].map((i) => i.value)`);
 
@@ -200,6 +229,13 @@ try {
       await settle();
       assert.equal(await inPage(app, path, 'location.search'), '', send);
     }
+    // Held down, these keys send the form to a tab or window of its own, where this page cannot stop it.
+    for (const key of ['shift', process.platform === 'darwin' ? 'meta' : 'control'])
+      for (const press of ['click', 'Enter']) {
+        await pressHeld(app, path, press, key);
+        await settle();
+        assert.deepEqual(await leaked(app), [], `${key} and ${press}`);
+      }
   }
 
   // 3. Username first: the name alone, then a choice of accounts elsewhere.

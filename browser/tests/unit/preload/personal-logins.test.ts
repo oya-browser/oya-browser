@@ -227,6 +227,33 @@ test('a navigation that would put the filled password in the address is stopped,
   assert.equal(goes({ next: '/home' }), true);
 });
 
+test('after a fill, a held key cannot send a form with no declared method to another tab or window', async (t) => {
+  const f = page(t);
+  Object.assign(f.form, { method: 'get', declared: false });
+  await f.fill();
+  const goes = (type: string, held: object, form: unknown = f.form) => {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'target', { value: { closest: () => ({ form }) } });
+    return f.window.dispatchEvent(Object.assign(event, held));
+  };
+  for (const key of ['shiftKey', 'metaKey', 'ctrlKey', 'altKey']) {
+    assert.equal(goes('click', { [key]: true }), false);
+    assert.equal(goes('keydown', { [key]: true, key: 'Enter' }), false);
+  }
+  assert.equal(goes('click', {}), true);
+  assert.equal(goes('keydown', { key: 'Enter' }), true);
+  assert.equal(goes('keydown', { shiftKey: true, key: 'A' }), true);
+  assert.equal(goes('click', { metaKey: true }, {}), true);
+});
+
+test('a form that posts keeps its modified clicks: its password never goes in the address', async (t) => {
+  const f = page(t);
+  await f.fill();
+  const event = Object.assign(new Event('click', { cancelable: true }), { shiftKey: true });
+  Object.defineProperty(event, 'target', { value: { closest: () => ({ form: f.form }) } });
+  assert.equal(f.window.dispatchEvent(event), true);
+});
+
 for (const [where, change] of [
   ['opens another tab', (f) => (f.form.target = '_blank')],
   ['opens another tab by the page default', (f) => (f.document.querySelector = () => ({ target: '_blank' }))],

@@ -149,6 +149,7 @@ function focused(field: HTMLInputElement | undefined): boolean {
 function enterPassword(field: HTMLInputElement, value: string): boolean {
   clearOnLeave(field);
   keepOutOfAddress(value);
+  if (field.form?.method === 'get') keepInThisTab(field.form);
   enter(field, value);
   return focused(field);
 }
@@ -163,6 +164,21 @@ function keepOutOfAddress(value: string): void {
     const query = URL.parse(event.destination.url)?.searchParams;
     if (query && [...query.values()].includes(value)) event.preventDefault();
   });
+}
+
+/**
+ * A held Shift, Cmd, Ctrl or Alt sends a GET form to a new tab, a new window or a download, and none of those raises
+ * the event keepOutOfAddress listens for. So that press does nothing; the same press without the key signs in.
+ */
+function keepInThisTab(form: HTMLFormElement): void {
+  const stop = (event: MouseEvent | KeyboardEvent): void => {
+    if (!(event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)) return;
+    if ('key' in event && event.key !== 'Enter') return;
+    const control = (event.target as Element).closest<HTMLInputElement | HTMLButtonElement>('input,button');
+    if (control?.form === form) event.preventDefault();
+  };
+  window.addEventListener('click', stop, true);
+  window.addEventListener('keydown', stop, true);
 }
 
 /** Retire the filled secret even when the browser retains the old document. */

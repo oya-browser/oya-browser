@@ -18,8 +18,10 @@ export const NATIVE_DIALOG = {
 export interface BoxPresentation {
   /** The choices, in the asker's order. */
   buttons: string[];
-  /** The default choice: lime, and focused. */
+  /** The lime choice: the one that goes ahead, which is not always the one Enter answers. */
   primary: number;
+  /** The choice focused when the sheet opens, so the one Enter answers: the asker's default, often the safe one. */
+  focus: number;
   /** What Escape or closing the sheet answers. */
   cancel: number;
   /** Shown by the header mark alone; the text never changes colour. */

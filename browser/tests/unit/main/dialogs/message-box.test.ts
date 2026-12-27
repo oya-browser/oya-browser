@@ -79,6 +79,7 @@ test('the sheet shows the question as asked, with the default as its primary cho
   assert.deepEqual(view.box, {
     buttons: ['Keep', 'Human Mode'],
     primary: 1,
+    focus: 1,
     cancel: 0,
     kind: 'warning',
     checkbox: 'Also',
@@ -89,7 +90,24 @@ test('the sheet shows the question as asked, with the default as its primary cho
 test('a question with no buttons gets OK, and its way out is a button that says Cancel when none is named', () => {
   assert.deepEqual(boxView({ message: 'Done' }, true).box?.buttons, ['OK']);
   assert.equal(boxView({ message: 'Sure?', buttons: ['Connect', 'Cancel'] }, true).box?.cancel, 1);
-  assert.equal(boxView({ message: 'Sure?', buttons: ['A', 'B'], defaultId: 9 }, true).box?.primary, 0);
+  assert.equal(boxView({ message: 'Sure?', buttons: ['A', 'B'], defaultId: 9 }, true).box?.focus, 0);
+});
+
+/** Which choice is lime and which is focused, for a question asked with these buttons and ids. */
+const marks = (buttons: string[], defaultId: number, cancelId: number) => {
+  const box = boxView({ message: 'Sure?', buttons, defaultId, cancelId }, true).box;
+  return [box?.primary, box?.focus];
+};
+
+test('of two choices the one that goes ahead is lime, while Enter stays on the default the asker named', () => {
+  assert.deepEqual(marks(['Block', 'Allow'], 0, 0), [1, 0]);
+  assert.deepEqual(marks(['Open Settings', 'Not now'], 0, 1), [0, 0]);
+});
+
+test('one choice, or three and more, keep the lime on the default', () => {
+  assert.deepEqual(marks(['OK'], 0, 0), [0, 0]);
+  assert.deepEqual(marks(['Done', 'Copy ID', 'Contact support'], 0, 0), [0, 0]);
+  assert.deepEqual(marks(['Cancel', 'Ada', 'Grace'], 2, 0), [2, 2]);
 });
 
 test('a choice answers with its place in the list and the tick box, and the sheet is fitted to its text', async () => {
@@ -100,7 +118,8 @@ test('a choice answers with its place in the list and the tick box, and the shee
     await settled();
     shown(f.windows[0], 9999);
     assert.deepEqual(f.windows[0].size, [NATIVE_DIALOG.WIDTH, NATIVE_DIALOG.MAX_HEIGHT]);
-    assert.equal(f.windows[0].read({ senderFrame: f.windows[0].webContents.mainFrame }).box.primary, 0);
+    const { primary, focus } = f.windows[0].read({ senderFrame: f.windows[0].webContents.mainFrame }).box;
+    assert.deepEqual([primary, focus], [1, 0]);
     f.windows[0].say(NATIVE_DIALOG.ANSWER, 1, true);
     assert.deepEqual(await answer, { response: 1, checkboxChecked: true });
     assert.equal(f.native.mock.callCount(), 0);
@@ -229,7 +248,7 @@ test('a question with no window to sit on stays above the others', async () => {
 
 test('a web page alert, which names no real default, still gets a focused answer, and its long text is body text', () => {
   const alert = boxView({ message: 'x'.repeat(8000), buttons: ['OK'], defaultId: -1, cancelId: -1 }, true);
-  assert.deepEqual([alert.box?.primary, alert.box?.cancel], [0, 0]);
+  assert.deepEqual([alert.box?.focus, alert.box?.cancel], [0, 0]);
   assert.deepEqual([alert.title, alert.message.length], ['', 8000]);
   assert.equal(boxView({ message: 'Leave?', detail: 'Unsaved.' }, true).title, 'Leave?');
 });

@@ -6,6 +6,14 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Desktop: in Oya's dialogs the button that goes ahead (Allow, Connect, OK, Leave page…) is now the highlighted one, instead of Cancel or Block. Enter and Escape still answer the safe choice, which now shows a focus ring.
+
+### Fixed
+
+- Desktop: saving connection settings while Oya was still connecting to the server no longer crashes the app.
+
 ## [1.0.408](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.408) · 2026-12-23
 
 ### Added

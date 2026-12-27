@@ -74,6 +74,9 @@ async function safeDefaults(window) {
     const result = window.webContents.executeJavaScript('confirm("Delete this item?")');
     const ui = await sheet(window);
     assert.equal(await ui.webContents.executeJavaScript('document.activeElement.id'), 'cancel');
+    // The lime button goes ahead; the focused safe one is ringed from the start, so Enter's answer is visible.
+    const look = '[accept.className, cancel.className, getComputedStyle(cancel).outlineStyle]';
+    assert.deepEqual(await ui.webContents.executeJavaScript(look), ['primary', '', 'solid']);
     key(ui, press);
     assert.equal(await result, false);
   }

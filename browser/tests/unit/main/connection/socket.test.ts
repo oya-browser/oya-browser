@@ -535,6 +535,15 @@ describe('ControlSocket', () => {
     });
   });
 
+  it('survives the error ws emits after a disconnect during the handshake', () => {
+    ctx.socket.connect();
+    const ws = FakeWs.made[0];
+    ctx.socket.disconnect();
+    assert.doesNotThrow(() =>
+      ws.emit('error', new Error('WebSocket was closed before the connection was established')),
+    );
+  });
+
   it('pings, and closes a server that stopped answering', () => {
     ctx.socket.connect();
     ctx.socket.startPingLoop();

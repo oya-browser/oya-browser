@@ -46,13 +46,17 @@ function words(options: MessageBoxOptions) {
   return long ? { title: '', message: options.message } : { title: options.message, message: options.detail ?? '' };
 }
 
-/** The sheet for one question: text only, with the default choice named so the sheet can make it the lime one. */
+/** A yes-or-no question has two choices. */
+const PAIR = 2;
+
+/** The sheet for one question: text only. Of two choices the lime one goes ahead, while focus stays on the asker's default. */
 export function boxView(options: MessageBoxOptions, dark: boolean): DialogPresentation {
   const buttons = options.buttons?.length ? [...options.buttons] : ['OK'];
-  const primary = within(options.defaultId, buttons) ? options.defaultId! : 0;
+  const [focus, cancel] = [within(options.defaultId, buttons) ? options.defaultId! : 0, cancelIndex(options, buttons)];
+  const primary = buttons.length === PAIR ? 1 - cancel : focus;
   const kind = options.type === 'warning' || options.type === 'error' ? options.type : '';
   const [checkbox, checked] = [options.checkboxLabel ?? '', !!options.checkboxChecked];
-  const box = { buttons, primary, cancel: cancelIndex(options, buttons), kind, checkbox, checked } as const;
+  const box = { buttons, primary, focus, cancel, kind, checkbox, checked } as const;
   const text = { origin: '', ...words(options) };
   return { ...text, prompt: false, value: '', accept: '', cancel: '', dark, box };
 }

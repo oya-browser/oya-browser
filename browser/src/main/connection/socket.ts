@@ -303,10 +303,11 @@ export class ControlSocket {
     this.missedPongs = 0;
   }
 
-  /** Closes the socket without hearing about it. */
+  /** Closes the socket unheard, bar the late 'error' ws emits for a close mid-handshake: unhandled, it is fatal. */
   private dropSocket(): void {
     if (!this.ws) return;
     this.ws.removeAllListeners();
+    this.ws.on('error', () => {});
     try {
       this.ws.close();
     } catch {}

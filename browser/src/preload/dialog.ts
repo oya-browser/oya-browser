@@ -31,7 +31,7 @@ function renderBox(data: BoxPresentation): void {
   renderCheckbox(data);
   const buttons = data.buttons.map((label, index) => choiceButton(data, label, index));
   placeChoices(data, buttons);
-  buttons[data.primary]?.focus();
+  buttons[data.focus]?.focus();
 }
 /** The tick box is shown only when the asker has one, in the state the asker gave. */
 function renderCheckbox(data: BoxPresentation): void {
@@ -84,7 +84,7 @@ function wire(): void {
 /** A key held down since before a question appeared must not press its button; other keys still repeat, to move and scroll. Tab shows where focus is. */
 function held(event: KeyboardEvent): void {
   if (box && event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-  // Moving with the keyboard turns the focus ring on; until then the lime fill alone marks the default answer.
+  // Moving with the keyboard turns the lime button's focus ring on; until then its fill alone marks it when focused.
   if (event.key === 'Tab') document.documentElement.dataset.keys = '';
 }
 /** Prevent navigation from the form; only its native IPC reply is permitted. */

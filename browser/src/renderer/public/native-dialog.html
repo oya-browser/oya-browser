@@ -230,13 +230,14 @@
         box-shadow: none;
       }
       /*
-       * The default answer is focused when the sheet opens, and its lime fill already says so: a ring then reads
-       * as a stray second border. The ring appears once the person moves with the keyboard.
+       * The focused answer is the one Enter gives, often the safe one and not the lime one, so it is ringed from
+       * the moment the sheet opens. On the lime button a ring reads as a stray second border until the person
+       * moves with the keyboard.
        */
-      button:focus-visible {
+      button.primary:focus {
         outline: none;
       }
-      [data-keys] button:focus-visible,
+      button:focus,
       input:focus-visible {
         outline: 2px solid var(--focus);
         outline-offset: 3px;
@@ -257,6 +258,7 @@
         box-shadow: 2px 2px 0 var(--text);
       }
       [data-keys] button.primary:focus-visible {
+        outline: 2px solid var(--focus);
         outline-offset: 6px;
       }
       @media (prefers-reduced-motion: reduce) {
@@ -292,7 +294,7 @@
       ></label>
       <div id="choices" hidden></div>
       <footer>
-        <button id="accept" type="submit">OK</button><button id="cancel" class="primary" type="button">Cancel</button>
+        <button id="accept" class="primary" type="submit">OK</button><button id="cancel" type="button">Cancel</button>
         <span id="buttons"></span>
       </footer>
     </form>

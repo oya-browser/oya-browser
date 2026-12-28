@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.410](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.410) · 2026-12-28
+
 ### Fixed
 
 - Connecting Oya Browser to ChatGPT with the reviewer's emailed sign-in link now carries on to the Allow screen in the tab the link opens, instead of stopping after sign-in.

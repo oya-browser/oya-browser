@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.411](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.411) · 2026-12-28
+
 ### Changed
 
 - MCP: the tools that can press a button on a site (click, press key, answer dialog, run script and the like) are now labelled as able to make changes that are hard to undo. ChatGPT, Claude and other apps may ask you to confirm them more often.

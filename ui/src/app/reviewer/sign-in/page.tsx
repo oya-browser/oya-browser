@@ -12,7 +12,7 @@ interface PageProps {
   searchParams: Promise<Partial<Record<'retry' | 'complete', string>>>;
 }
 
-/** The provider may return the user to request another link, or to resume consent in the original tab. */
+/** The provider may return the user to request another link, or to start again from ChatGPT. */
 export default async function ReviewerPage({ searchParams }: PageProps) {
   const { retry, complete } = await searchParams;
   return (

@@ -46,3 +46,6 @@ export const ADMIN_OVERVIEW_VERSION = 2;
 
 /** Optional pairing attribution cannot delay a desktop sign-in beyond this request. */
 export const REPORTING_PAIR_MS = 2000;
+
+/** How long another tab may pick up an app's connection request: the server's REQUEST_TTL_MS, after which it answers 410. */
+export const CONNECT_REQUEST_TTL_MS = 600_000;

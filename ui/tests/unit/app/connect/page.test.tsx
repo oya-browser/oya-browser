@@ -10,6 +10,7 @@ import ConnectPage from '@/app/connect/page';
 import { call } from '@/components/dashboard/projects/project-api';
 import { afterSignIn } from '@/components/auth/use-auth-form';
 import { createApiKey } from '@/lib/api';
+import { sharedConnect } from '@/lib/connect';
 
 const auth = { token: null as string | null, loading: false };
 vi.mock('@/components/auth-provider', () => ({ useAuth: () => auth }));
@@ -98,6 +99,17 @@ describe('ConnectPage', () => {
     );
   });
 
+  it.each(['Allow', 'Cancel'])('leaves nothing for an emailed link to resume after %s', async (name) => {
+    vi.mocked(call).mockImplementation(serve as never);
+    auth.token = 'jwt';
+    openLink();
+    render(<ConnectPage />);
+    const button = await screen.findByRole('button', { name });
+    expect(sharedConnect()).toBe('req-1');
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(sharedConnect()).toBe(''));
+  });
+
   it('refuses to follow a redirect that is not http(s)', async () => {
     vi.mocked(call).mockImplementation(((_t: string, path: string, init?: RequestInit) =>
       init?.method === 'POST' ? Promise.resolve({ redirect: 'javascript:alert(1)' }) : serve(_t, path, init)) as never);
@@ -126,7 +138,27 @@ describe('ConnectPage', () => {
     openLink();
     render(<ConnectPage />);
     expect(await screen.findByText('This request has expired')).toBeTruthy();
+    expect(sharedConnect()).toBe('');
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+  });
+
+  it.each([
+    ['still waiting', serve],
+    ['expired', () => Promise.reject(Object.assign(new Error('expired'), { status: 410 }))],
+  ])('keeps a newer request from another tab when this one, %s, renews its session', async (_name, answers) => {
+    vi.mocked(call).mockImplementation(answers as never);
+    auth.token = 'jwt';
+    openLink();
+    const { rerender } = render(<ConnectPage />);
+    await screen.findByText(/Allow Claude|has expired/);
+    localStorage.setItem('oya_shared_connect', JSON.stringify({ id: 'req-2', expiresAt: Date.now() + 1000 }));
+    const reads = vi.mocked(call).mock.calls.length;
+    auth.token = 'renewed';
+    rerender(<ConnectPage />);
+    await vi.waitFor(() =>
+      expect(vi.mocked(call).mock.calls.length > reads || screen.queryByText('No request in this link')).toBeTruthy(),
+    );
+    expect(sharedConnect()).toBe('req-2');
   });
 
   it('offers to try again when the request could not be loaded', async () => {

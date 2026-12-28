@@ -6,9 +6,21 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import OAuthCallbackPage from '@/app/auth/callback/page';
+import { afterSignIn } from '@/components/auth/use-auth-form';
 import { refreshToken } from '@/lib/api';
+import { rememberConnect } from '@/lib/connect';
 
 vi.mock('@/lib/api', () => ({ refreshToken: vi.fn() }));
+vi.mock('@/components/auth/use-auth-form', async (original) => {
+  const real = await original<typeof import('@/components/auth/use-auth-form')>();
+  return { ...real, afterSignIn: vi.fn(real.afterSignIn) };
+});
+
+/** ChatGPT's request opened in another tab: this tab has only what that one shared. */
+function requestInAnotherTab(id: string) {
+  rememberConnect(id);
+  sessionStorage.clear();
+}
 
 /** Puts the page at `url`, as the provider's redirect would. */
 const landAt = (url: string) => window.history.replaceState(null, '', url);
@@ -58,5 +70,28 @@ describe('OAuthCallbackPage', () => {
     render(<OAuthCallbackPage />);
     expect((await screen.findByRole('alert')).textContent).toBe('Refresh failed');
     expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe('/login');
+  });
+
+  it('takes a reviewer whose emailed link opened a new tab on to the waiting request', async () => {
+    vi.mocked(refreshToken).mockResolvedValue({ access_token: 'a' });
+    requestInAnotherTab('req/1');
+    landAt('/auth/callback?reviewer=1#refresh_token=rt');
+    render(<OAuthCallbackPage />);
+    await waitFor(() => expect(afterSignIn).toHaveReturnedWith('/connect?request=req%2F1'));
+  });
+
+  it('tells a reviewer with no waiting request to start again', async () => {
+    vi.mocked(refreshToken).mockResolvedValue({ access_token: 'a' });
+    landAt('/auth/callback?reviewer=1#refresh_token=rt');
+    render(<OAuthCallbackPage />);
+    await waitFor(() => expect(afterSignIn).toHaveReturnedWith('/reviewer/sign-in?complete=1'));
+  });
+
+  it('never takes an ordinary sign-in to a request opened in another tab', async () => {
+    vi.mocked(refreshToken).mockResolvedValue({ access_token: 'a' });
+    requestInAnotherTab('req-1');
+    landAt('/auth/callback#refresh_token=rt');
+    render(<OAuthCallbackPage />);
+    await waitFor(() => expect(afterSignIn).toHaveReturnedWith('/dashboard'));
   });
 });

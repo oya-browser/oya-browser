@@ -1,6 +1,6 @@
 {
   "name": "oya-browser",
-  "version": "1.0.348",
+  "version": "1.0.410",
   "description": "Real Chrome browsers ChatGPT can drive, with a live view you can take over.",
   "author": {
     "name": "OyadotAI",
@@ -95,7 +95,7 @@
         }
       },
       "publication": {
-        "release_notes": "Updated the Oya Cloud browser listing, OAuth discovery settings and reviewer test cases."
+        "release_notes": "Fixed sign-in with an emailed link: the link now carries on to the Allow screen, so the connection to ChatGPT can be completed. Open the link in the same browser you started from."
       }
     }
   }

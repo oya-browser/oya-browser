@@ -1,6 +1,6 @@
 /**
  * Answering an app's request to connect to Oya (claude.ai, over OAuth). The
- * request id arrives in the link and waits in this tab's storage through a
+ * request id arrives in the link and waits in the browser's storage through a
  * sign-in; once someone is signed in the page shows which app asks and lets
  * them allow it for one of their projects, or turn it down. Either answer sends
  * the browser back to the app.
@@ -114,6 +114,8 @@ function refused(e: unknown): ConnectState {
   if ((e as Failure)?.status !== HttpStatus.GONE) return { status: 'failed', error: message(e) };
   // Forgotten, or every later sign-in in this tab would land back on the expired request.
   forgetConnect();
+  // Off the URL too, or the next session renewal would remember it again over a newer tab's request.
+  window.history.replaceState(null, '', window.location.pathname);
   return { status: 'expired' };
 }
 

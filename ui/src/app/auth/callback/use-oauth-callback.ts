@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { refreshToken } from '@/lib/api';
 import { keepRefreshToken, keepStepUp } from '@/lib/auth/storage';
 import { afterSignIn, HOME } from '@/components/auth/use-auth-form';
+import { sharedConnect } from '@/lib/connect';
 import { metaSignUp } from '@/lib/meta-pixel';
 
 /** The refresh token or the provider's error, from the fragment or the query. */
@@ -18,6 +19,12 @@ function readReturn() {
   const query = new URLSearchParams(window.location.search);
   const pick = (key: string) => hash.get(key) || query.get(key) || '';
   return { token: hash.get('refresh_token') || '', error: pick('error_description') || pick('error') };
+}
+
+/** The reviewer's emailed link opens a tab of its own: on to the request ChatGPT opened in another tab, if one waits. */
+function reviewerNext() {
+  const request = sharedConnect();
+  return request ? `/connect?request=${encodeURIComponent(request)}` : '/reviewer/sign-in?complete=1';
 }
 
 /**
@@ -31,7 +38,7 @@ async function adopt(token: string, reviewer: boolean) {
   keepRefreshToken(data.refresh_token);
   keepStepUp(data.mfa_required);
   if (data.signed_up) await metaSignUp();
-  window.location.replace(afterSignIn(reviewer ? '/reviewer/sign-in?complete=1' : HOME));
+  window.location.replace(afterSignIn(reviewer ? reviewerNext() : HOME));
 }
 
 /** Takes the tokens off the URL, so they are not left in history, and signs in with them. */

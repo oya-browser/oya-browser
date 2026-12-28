@@ -14,7 +14,7 @@ interface Props {
   siteKey: string;
   /** A callback failed and the reviewer needs a new link. */
   retry: boolean;
-  /** A redeemed link in a new tab may need the original consent tab. */
+  /** A redeemed link found no connection request in this browser. */
   complete: boolean;
 }
 
@@ -85,14 +85,22 @@ const messages = {
   failed: 'We couldn’t confirm the request. Check your connection and try again.',
 };
 
+/** After a link that found no request to answer: the session loading, then how to start again. */
+function Completed({ loading }: { /** Whether the session is still being restored. */ loading: boolean }) {
+  return (
+    <p role="status">
+      {loading
+        ? 'Loading your session…'
+        : 'You’re signed in, but there is no connection request in this browser. Start connecting Oya Browser again from ChatGPT.'}
+    </p>
+  );
+}
+
 /** One primary action covers first delivery and expired or already-used links. */
 export function ReviewerForm({ siteKey, retry, complete }: Props) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { state, captcha, seconds, submit } = useDelivery(siteKey);
-  if (complete && user)
-    return (
-      <p>Return to ChatGPT and continue connecting Oya Browser. If the original consent tab is open, reload it.</p>
-    );
+  if (complete && (loading || user)) return <Completed loading={loading} />;
   return (
     <form onSubmit={submit} className="space-y-5">
       <p role="status">

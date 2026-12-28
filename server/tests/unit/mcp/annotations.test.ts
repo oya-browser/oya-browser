@@ -25,6 +25,19 @@ describe('tool annotations', () => {
     }
   });
 
+  it('marks every tool that can press a button on a site destructive', () => {
+    const pressing = [
+      'click',
+      'double_click',
+      'click_coordinates',
+      'press_key',
+      'key_chord',
+      'handle_dialog',
+      'run_script',
+    ];
+    for (const name of pressing) assert.equal(TOOL_META[name].destructiveHint, true, name);
+  });
+
   it('refuses a tool with no entry, naming it', () => {
     assert.throws(() => toolConfig('nope', 'd', {}), /nope/);
   });

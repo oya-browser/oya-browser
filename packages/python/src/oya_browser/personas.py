@@ -41,8 +41,59 @@ def _merged(options: dict[str, Any] | None, fields: dict[str, Any]) -> dict[str,
     return {**(options or {}), **{_camel(k): v for k, v in fields.items()}}
 
 
+# The calls a Profile carries as methods: the ones about one profile, id first.
+_PROFILE_CALLS = (
+    "update",
+    "pin_proxy",
+    "remove",
+    "set_mfa",
+    "clear_mfa",
+    "set_credentials",
+    "credentials",
+    "clear_credentials",
+    "cookies",
+    "import_cookies",
+    "clear_cookies",
+)
+
+
+class Profile:
+    """A profile from oya.profiles.use(name): pass it to oya.browser.start(profile), call its methods without an id.
+
+    `info` is what the server said when it was read; update() returns the new details and leaves this object as it
+    was. `created` is True when this use() made the profile, so a typo in a name shows up.
+    """
+
+    def __init__(self, personas: "Personas", info: dict[str, Any]) -> None:
+        self._personas = personas
+        self.info = info
+        self.id: str = info["id"]
+        self.name: str = info.get("name", "")
+        self.created: bool = bool(info.get("created"))
+
+    def __getattr__(self, call: str) -> Any:
+        """Each profile call with this id already given: profile.set_credentials({...})."""
+        if call not in _PROFILE_CALLS:
+            raise AttributeError(call)
+        return lambda *args, **kwargs: getattr(self._personas, call)(self.id, *args, **kwargs)
+
+    def __repr__(self) -> str:
+        return f"Profile(id={self.id!r}, name={self.name!r}, created={self.created})"
+
+
 class Personas(Namespace):
     """oya.personas: find, create and change identities, their second factors, site logins and cookies."""
+
+    def use(self, name: str) -> Any:
+        """Returns the profile with this name, creating it the first time: the same name is always the same device.
+
+        Needs a server that has POST /api/personas/use; an older one answers 404.
+        """
+        found = self._do(Call("POST", "/api/personas/use", {"name": name}))
+        return self._ause(found) if self._is_async else Profile(self, found)
+
+    async def _ause(self, found: Any) -> Profile:
+        return Profile(self, await found)
 
     def list(self) -> Any:
         """Every persona on this key."""

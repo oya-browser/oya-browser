@@ -268,3 +268,35 @@ def test_a_playbook_is_read_with_its_playwright_code_in_the_language_asked_for(f
     assert client.playbooks.get("menu", language="python")["playwright"] == "x"
     client.playbooks.get("menu")
     assert seen == [b"language=python", b""]
+
+
+USED = {"id": "n-1", "name": "payer-portal", "created": True}
+LOGIN = {"domain": "x.com", "username": "u", "password": "p"}
+PROFILE_ROUTES = {("PUT", "/api/personas/n-1/credentials"): ANY, ("DELETE", "/api/personas/n-1/mfa"): ANY}
+
+
+def test_use_asks_for_the_profile_by_name_and_its_methods_send_what_the_id_first_calls_send(fake):
+    f = fake({("POST", "/api/personas/use"): USED, **PROFILE_ROUTES})
+    oya = sync_client(f)
+    profile = oya.profiles.use("payer-portal")
+    assert (profile.id, profile.name, profile.created, profile.info) == ("n-1", "payer-portal", True, USED)
+    assert f.calls[0][:3] == ("POST", "/api/personas/use", {"name": "payer-portal"})
+    profile.set_credentials(LOGIN)
+    oya.personas.set_credentials("n-1", LOGIN)
+    profile.clear_mfa(domain="x.com")
+    oya.personas.clear_mfa("n-1", domain="x.com")
+    sent = [(c[0], str(c[1]), c[2]) for c in f.calls[1:]]
+    assert sent[0] == sent[1] == ("PUT", "/api/personas/n-1/credentials", LOGIN)
+    assert sent[2] == sent[3]
+    with pytest.raises(AttributeError):
+        getattr(profile, "clone")  # noqa: B009
+
+
+async def test_async_use_returns_the_same_profile_with_awaitable_methods(fake):
+    f = fake({("POST", "/api/personas/use"): {**USED, "created": False}, **PROFILE_ROUTES})
+    client = httpx.AsyncClient(base_url=BASE, transport=httpx.MockTransport(f))
+    async with AsyncOya(api_key="k", base_url=BASE, client=client) as oya:
+        profile = await oya.profiles.use("payer-portal")
+        await profile.set_credentials(LOGIN)
+    assert (profile.id, profile.created) == ("n-1", False)
+    assert f.calls[1][:3] == ("PUT", "/api/personas/n-1/credentials", LOGIN)

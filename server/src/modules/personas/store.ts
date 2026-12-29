@@ -54,6 +54,15 @@ export class PersonaStore {
     this.touch(p.id);
   }
 
+  /**
+   * Holds a persona read from storage unless one with its id is held already, and returns the held one.
+   * Never marks it for saving: writing an unchanged row back could recreate another replica's deletion.
+   */
+  adopt(p: Persona) {
+    if (!this.personas.has(p.id)) this.personas.set(p.id, p);
+    return this.personas.get(p.id) as Persona;
+  }
+
   /** Drops a persona and marks the table for saving. */
   delete(id: string) {
     this.personas.delete(id);
@@ -133,6 +142,16 @@ export class PersonaStore {
     await this.persist();
     if (this.repository.owned) return this.repository.owned(owner, id);
     return (await this.repository.loadAll()).filter((p) => p.owner === owner && (!id || id === p.id));
+  }
+
+  /**
+   * The owner's profiles as they stand now: the durable rows, overlaid by this server's unsaved changes.
+   * Memory alone is not asked: an unchanged held row may have been renamed or deleted on another replica.
+   */
+  async current(owner: string) {
+    const rows = new Map((await this.owned(owner)).map((p) => [p.id, p]));
+    for (const id of this.modified) if (this.get(id)?.owner === owner) rows.set(id, this.get(id) as Persona);
+    return [...rows.values()];
   }
 
   /** Write changes every `everyMs`. */

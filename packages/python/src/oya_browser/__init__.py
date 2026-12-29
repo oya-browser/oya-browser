@@ -16,6 +16,7 @@ from .browser import AsyncBrowser, Browser
 from .client import AsyncOya, Oya
 from .errors import OyaError
 from .file import MAX_FILE_BYTES, file
+from .personas import Profile
 from .run import AsyncRun, Run
 
 __all__ = [
@@ -27,7 +28,8 @@ __all__ = [
     "ModelOptions",
     "Oya",
     "OyaError",
+    "Profile",
     "Run",
     "file",
 ]
-__version__ = "0.3.2"
+__version__ = "0.3.3"

@@ -130,11 +130,70 @@ const cookieCalls = (http: HttpRef) => ({
   },
 });
 
-/** Builds `oya.personas`. */
-export const personaApi = (http: HttpRef) => ({
+/** Every call that takes a persona id first. */
+const idCalls = (http: HttpRef) => ({
   ...identityCalls(http),
   ...deviceCalls(http),
   ...mfaCalls(http),
   ...loginCalls(http),
   ...cookieCalls(http),
 });
+
+/** The calls a profile from `use()` carries as methods: the ones about one profile, id first. */
+const PROFILE_CALLS = [
+  'update',
+  'pinProxy',
+  'remove',
+  'setMfa',
+  'clearMfa',
+  'setCredentials',
+  'credentials',
+  'clearCredentials',
+  'cookies',
+  'importCookies',
+  'clearCookies',
+] as const;
+
+/** The id-first calls, as built. */
+type IdCalls = ReturnType<typeof idCalls>;
+
+/** The same calls with the id already given. */
+type Bound<T> = {
+  [K in keyof T]: T[K] extends (id: string, ...rest: infer A) => infer R ? (...rest: A) => R : never;
+};
+
+/**
+ * A profile from `oya.profiles.use(name)`: its details as they were when it was
+ * read, whether this call created it, and the calls about it as methods, so a
+ * script never carries its id around. Pass it to `oya.browser.start({ profile })`.
+ * It is a snapshot: `profile.update()` returns the new details and leaves this object as it was.
+ */
+export type Profile = PersonaInfo & {
+  /** True when this `use()` created the profile; false when it was already there. A typo in a name shows up here. */
+  created: boolean;
+} & Bound<Pick<IdCalls, (typeof PROFILE_CALLS)[number]>>;
+
+/** Each profile call with this id already given. */
+function boundTo(calls: IdCalls, id: string) {
+  const call = (verb: (typeof PROFILE_CALLS)[number]) => calls[verb] as (id: string, ...rest: unknown[]) => unknown;
+  return Object.fromEntries(PROFILE_CALLS.map((verb) => [verb, (...rest: unknown[]) => call(verb)(id, ...rest)]));
+}
+
+/** Finding a profile by name. */
+const namedCalls = (http: HttpRef, calls: IdCalls) => ({
+  /**
+   * Returns the profile with this name, creating it the first time. The same name always
+   * gives the same device, so a script names its identity once and never stores an id.
+   * Needs a server that has `POST /api/personas/use`; an older one answers 404.
+   */
+  use: async (name: string): Promise<Profile> => {
+    const info = await http().request<PersonaInfo & Pick<Profile, 'created'>>('POST', '/api/personas/use', { name });
+    return { ...info, ...boundTo(calls, info.id) } as Profile;
+  },
+});
+
+/** Builds `oya.personas`. */
+export const personaApi = (http: HttpRef) => {
+  const calls = idCalls(http);
+  return { ...calls, ...namedCalls(http, calls) };
+};

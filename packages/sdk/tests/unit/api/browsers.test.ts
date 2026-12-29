@@ -26,6 +26,20 @@ describe('oya.browser.start', () => {
     assert.match(calls[0].headers['Idempotency-Key'], /^[0-9a-f-]{36}$/);
   });
 
+  it('sends the id of a profile given as an object, under either option, and leaves strings as they are', async () => {
+    const { oya, calls } = client({ [START]: { body: { id: 'b1', persona: 'n-1', status: 'ready' } } });
+    const profile = { id: 'n-1', name: 'payer-portal' };
+    await oya.browser.start({ profile });
+    await oya.browser.start({ persona: profile });
+    await oya.browser.start({ profile: 'n-1' });
+    await oya.browser.start({ persona: 'default' });
+    await oya.browser.start({ persona: null as never }); // untyped callers passed null for the default; it must not throw
+    assert.deepEqual(
+      calls.map((c) => c.body),
+      [{ profile: 'n-1' }, { profile: 'n-1' }, { profile: 'n-1' }, { profile: 'default' }, { profile: null }],
+    );
+  });
+
   it('sends a persona group as personaGroup, taking profileGroup as its alias', async () => {
     const { oya, calls } = client({ [START]: { body: { id: 'b1', persona: 'p-2', status: 'ready' } } });
     const b = await oya.browser.start({ personaGroup: 'pool' });

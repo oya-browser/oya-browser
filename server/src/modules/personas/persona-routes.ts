@@ -16,6 +16,7 @@ import { PREF_OPTIONS } from './fingerprint.ts';
 import { announce, getKey, ownerScope } from '../../app/http.ts';
 import { Status } from '../../platform/http-status.ts';
 import { auditPersona, notFound, ownedPersona, refusedPrefs } from './route-support.ts';
+import { onlyFields } from './group-rules.ts';
 
 /** Fields that are the device or the persona's identity, refused in an update. */
 const FROZEN_FIELDS = ['seed', 'prefs', 'id', 'owner', 'isDefault', 'fingerprint'];
@@ -30,6 +31,8 @@ export function mountPersonaCatalog(router: Router, personas: PersonaService) {
   });
   /** The fingerprint these choices would produce. Persists nothing. */
   router.post('/personas/preview', authMiddleware, previewPersona(personas));
+  /** POST /personas/use, the caller's profile with this name, made the first time it is asked for. */
+  router.post('/personas/use', authMiddleware, usePersona(personas));
   /** POST /personas, a new persona with the requested device choices; invalid prefs are refused. */
   router.post('/personas', authMiddleware, createPersona(personas));
 }
@@ -68,12 +71,25 @@ const createPersona = (personas: PersonaService) => async (req: Request, res: Re
   if (refusedPrefs(req, res)) return;
   const { name, proxy, maxConcurrent, prefs } = req.body ?? {};
   const created = personas.create(getKey(req), { name, proxy, maxConcurrent, prefs });
+  await recordCreated(req, personas, created);
+  res.status(Status.CREATED).json(personas.describe(created));
+};
+
+/** Finds the caller's profile by name or makes it; a body with any other field is refused, not trimmed. */
+const usePersona = (personas: PersonaService) => async (req: Request, res: Response) => {
+  const { name } = onlyFields(req.body, ['name']);
+  const { persona, created } = await personas.use(getKey(req), name);
+  if (created) await recordCreated(req, personas, persona);
+  res.json({ ...personas.describe(persona), created });
+};
+
+/** What follows any creation: the audit row, the count, the durable save and the announcement. */
+async function recordCreated(req: Request, personas: PersonaService, created: Persona) {
   auditPersona(req, 'persona.create', created.id, { meta: { name: created.name, prefs: created.prefs } });
   track.personaCreated(getKey(req), { has_proxy: !!created.proxy });
   await personas.savedProfiles(getKey(req), created.id);
   announceCreated(req, created);
-  res.status(Status.CREATED).json(personas.describe(created));
-};
+}
 
 /** Tells the key's listeners a persona was created. */
 const announceCreated = (req: Request, created: Persona, extra: Record<string, unknown> = {}) =>

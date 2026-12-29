@@ -58,6 +58,35 @@ describe('persona routes', () => {
     assert.ok(res.body.personas[0].fingerprint.platform);
   });
 
+  it('answers a named profile with created true the first time and false after, auditing only the creation', async () => {
+    const first = await call('POST', '/personas/use', { name: 'payer-portal' });
+    assert.deepEqual([first.status, first.body.created, first.body.name], [200, true, 'payer-portal']);
+    assert.equal('seed' in first.body, false);
+    assert.equal(lastAudit('persona.create').target_id, first.body.id);
+    const audits = recent({ action: 'persona.create' }).length;
+    const again = await call('POST', '/personas/use', { name: 'payer-portal' });
+    assert.deepEqual([again.status, again.body.created, again.body.id], [200, false, first.body.id]);
+    assert.equal(recent({ action: 'persona.create' }).length, audits);
+  });
+
+  it('refuses a named profile request it cannot honour, with the code and the copy', async () => {
+    const empty = await call('POST', '/personas/use', { name: ' ' });
+    assert.deepEqual([empty.status, empty.body.code], [400, 'invalid_request']);
+    assert.equal(empty.body.error, 'Profile names are 1-100 characters');
+    const reserved = await call('POST', '/personas/use', { name: 'Auto' });
+    assert.equal(reserved.body.error, 'The profile names default and auto are reserved');
+    const extra = await call('POST', '/personas/use', { name: 'a', prefs: {} });
+    assert.deepEqual([extra.status, extra.body.error], [400, 'Unknown field: prefs']);
+    assert.equal((await callRoute(router, { method: 'POST', url: '/personas/use', body: { name: 'a' } })).status, 401);
+  });
+
+  it('answers 409 for a name two profiles share, naming both', async () => {
+    const ids = [service.create(KEY, { name: 'dup' }).id, service.create(KEY, { name: 'dup' }).id];
+    const res = await call('POST', '/personas/use', { name: 'dup' });
+    assert.deepEqual([res.status, res.body.code], [409, 'profile_name_conflict']);
+    assert.ok(ids.every((id) => res.body.error.includes(id)));
+  });
+
   it('serves the device choices a persona may make', async () => {
     const res = await call('GET', '/personas/options');
     assert.ok(res.body.platforms.includes('MacIntel'));

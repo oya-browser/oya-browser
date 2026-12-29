@@ -79,6 +79,11 @@ export const MAX_LOGIN_CHARS = 1024;
 export const DEFAULT_ID_HEX_CHARS = 12;
 /** Hex characters of the hash that names a persona mirroring one real profile. */
 export const MIRROR_ID_HEX_CHARS = 16;
+/**
+ * Hex characters of the hash that names a profile asked for by name: 128 bits, because a caller chooses
+ * the name, and an id they could grind to match another project's would take that profile over.
+ */
+export const NAMED_ID_HEX_CHARS = 32;
 /** Random bytes in a new persona's id. */
 export const PERSONA_ID_BYTES = 8;
 /** LCG multiplier (Numerical Recipes); must match the browser side. */

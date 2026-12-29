@@ -3,6 +3,12 @@
  * SDK, the results of CAPTCHA and MFA handling, and the fleet listing.
  */
 
+/** A profile given as an object rather than its id: what `oya.profiles.use()`, `create()` and `get()` return. */
+export interface ProfileRef {
+  /** The profile's id, which is what the start sends. */
+  id: string;
+}
+
 /** Where a browser comes from. Configuration, not something a caller must know. */
 export type Provider = 'oya-cloud' | 'oya-selfhosted' | 'browseruse' | 'browserbase' | 'steel' | 'anchor' | 'cdp';
 
@@ -29,16 +35,17 @@ export interface StartOptions {
   };
   /** Place in the queue when capacity is short. */
   priority?: 'low' | 'normal' | 'high';
-  /** Saved login profile. Defaults to the desktop's default profile. */
-  profile?: string;
+  /** The same as `persona`, under the name the console uses. Wins when both are given. */
+  profile?: string | ProfileRef;
   /**
    * Which identity to run as. A persona is one device: fingerprint, cookie jar
    * and proxy bound together and stable for its life.
    *   'default', this key's own persona (the default)
    *   'auto'   , the least recently used persona under its concurrency cap
    *   <id>     , a specific persona
+   *   a profile, the object `oya.profiles.use(name)` or `create()` returned
    */
-  persona?: 'default' | 'auto' | (string & {});
+  persona?: 'default' | 'auto' | (string & {}) | ProfileRef;
   /**
    * A persona group to run as instead of one persona: the start runs as one of
    * the group's personas, the one with the fewest running browsers, then the one

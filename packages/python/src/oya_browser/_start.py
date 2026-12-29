@@ -31,10 +31,15 @@ def _camel(name: str) -> str:
     return "personaGroup" if camel == "profileGroup" else camel
 
 
-def start_body(persona: str | None, provider: str | None, name: str | None, extra: dict[str, Any]) -> dict[str, Any]:
-    """The body POST /api/browsers/start takes; options left out are not sent."""
+def start_body(persona: Any, provider: str | None, name: str | None, extra: dict[str, Any]) -> dict[str, Any]:
+    """The body POST /api/browsers/start takes; options left out are not sent.
+
+    A profile from profiles.use(), or the dict create() returns, is sent as its id; a string is sent as it is.
+    """
     normalized = {_camel(k): v for k, v in extra.items() if v is not None}
     body = {"profile": persona, "provider": provider, "name": name, **normalized}
+    chosen = body["profile"]
+    body["profile"] = chosen["id"] if isinstance(chosen, dict) else getattr(chosen, "id", chosen)
     return {k: v for k, v in body.items() if v is not None}
 
 

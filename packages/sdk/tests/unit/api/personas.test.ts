@@ -99,3 +99,47 @@ describe('oya.personas', () => {
     assert.equal(oya.profiles, oya.personas);
   });
 });
+
+describe('oya.profiles.use', () => {
+  it('asks for the profile by name and returns its details with whether it was created', async () => {
+    const { oya, calls } = any({ id: 'n-1', name: 'payer-portal', created: true });
+    const profile = await oya.profiles.use('payer-portal');
+    assert.deepEqual([profile.id, profile.name, profile.created], ['n-1', 'payer-portal', true]);
+    assert.deepEqual(summary(calls), [['POST', '/api/personas/use', { name: 'payer-portal' }]]);
+  });
+
+  it('carries each call about the profile as a method that hits the same path as the id-first call', async () => {
+    const login = { domain: 'x.com', username: 'u', password: 'p' };
+    const handle = any({ id: 'n-1', created: false, cookies: [] });
+    const profile = await handle.oya.profiles.use('payer-portal');
+    await profile.setCredentials(login);
+    await profile.credentials();
+    await profile.clearCredentials('x.com');
+    await profile.setMfa({ type: 'totp', secret: 's' });
+    await profile.clearMfa();
+    await profile.cookies('playwright');
+    await profile.importCookies([]);
+    await profile.clearCookies();
+    await profile.pinProxy(null);
+    await profile.update({ name: 'renamed' });
+    await profile.remove();
+    const byId = any({ cookies: [] });
+    await byId.oya.personas.setCredentials('n-1', login);
+    await byId.oya.personas.credentials('n-1');
+    await byId.oya.personas.clearCredentials('n-1', 'x.com');
+    await byId.oya.personas.setMfa('n-1', { type: 'totp', secret: 's' });
+    await byId.oya.personas.clearMfa('n-1');
+    await byId.oya.personas.cookies('n-1', 'playwright');
+    await byId.oya.personas.importCookies('n-1', []);
+    await byId.oya.personas.clearCookies('n-1');
+    await byId.oya.personas.pinProxy('n-1', null);
+    await byId.oya.personas.update('n-1', { name: 'renamed' });
+    await byId.oya.personas.remove('n-1');
+    assert.deepEqual(summary(handle.calls).slice(1), summary(byId.calls));
+  });
+
+  it('is the same call under the personas name', async () => {
+    const { oya } = any({});
+    assert.equal(oya.personas.use, oya.profiles.use);
+  });
+});

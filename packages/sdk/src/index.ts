@@ -24,6 +24,7 @@ import { controlApi } from './api/control.js';
 import { llmApi, playbookApi } from './api/playbooks.js';
 import { proxyApi } from './api/proxies.js';
 import { personaApi } from './api/personas.js';
+export type { Profile } from './api/personas.js';
 import { personaGroupApi } from './api/persona-groups.js';
 import { assistantApi } from './api/assistants.js';
 export type {

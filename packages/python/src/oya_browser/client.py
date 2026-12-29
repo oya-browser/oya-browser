@@ -28,7 +28,7 @@ from .desktop import AsyncDesktop, Desktop
 from .errors import OyaError
 from .key_config import KeyConfig
 from .persona_groups import PersonaGroups
-from .personas import Personas
+from .personas import Personas, Profile
 from .playbooks import Llm, Playbooks
 from .proxies import Proxies
 from .signup import async_signup, signup
@@ -42,7 +42,7 @@ class Browsers:
 
     def start(
         self,
-        persona: str | None = None,
+        persona: str | Profile | None = None,
         provider: str | None = None,
         name: str | None = None,
         ready_timeout_s: float | None = None,
@@ -153,7 +153,7 @@ class AsyncBrowsers:
 
     async def start(
         self,
-        persona: str | None = None,
+        persona: str | Profile | None = None,
         provider: str | None = None,
         name: str | None = None,
         ready_timeout_s: float | None = None,

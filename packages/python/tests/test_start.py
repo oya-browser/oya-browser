@@ -102,6 +102,18 @@ def test_start_normalizes_snake_case_options_and_validates_idempotency_key(fake)
         client(f).browser.start(idempotency_key="bad\nkey")
 
 
+def test_a_profile_object_is_sent_as_its_id_and_a_string_as_it_is(fake):
+    from oya_browser import Profile
+
+    f = fake({("POST", "/api/browsers/start"): {"id": "b1", "status": "ready"}})
+    profile = Profile(client(f).personas, {"id": "n-1", "name": "payer-portal"})
+    client(f).browser.start(profile)
+    client(f).browser.start(profile=profile)
+    client(f).browser.start("auto")
+    client(f).browser.start({"id": "n-1", "name": "payer-portal"})
+    assert [c[2] for c in f.calls] == [{"profile": "n-1"}, {"profile": "n-1"}, {"profile": "auto"}, {"profile": "n-1"}]
+
+
 def test_the_first_checks_come_quickly_because_most_browsers_are_up_within_a_second():
     assert st.pause(0.0, 120.0) == 0.25
 

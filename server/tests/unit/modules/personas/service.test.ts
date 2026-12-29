@@ -71,6 +71,123 @@ describe('PersonaService default persona', () => {
   });
 });
 
+describe('PersonaService.use', () => {
+  it('creates the profile the first time and returns the same device every time after', async () => {
+    const { service } = personaService();
+    const first = await service.use('key', 'payer-portal');
+    const again = await service.use('key', ' payer-portal ');
+    assert.deepEqual([first.created, again.created], [true, false]);
+    assert.equal(again.persona, first.persona);
+    assert.deepEqual([first.persona.name, first.persona.owner], ['payer-portal', 'owner:key']);
+    assert.deepEqual(service.fingerprintFor(again.persona), service.fingerprintFor(first.persona));
+  });
+
+  it('makes one profile when two first calls race', async () => {
+    const { service } = personaService();
+    const [a, b] = await Promise.all([service.use('key', 'race'), service.use('key', 'race')]);
+    assert.equal(a.persona, b.persona);
+    assert.deepEqual([a.created, b.created].sort(), [false, true]);
+    assert.equal(service.list('key', false).length, 1);
+  });
+
+  it('builds the same device on a second server that has not seen the first', async () => {
+    const a = await personaService().service.use('key', 'payer-portal');
+    const b = await personaService().service.use('key', 'payer-portal');
+    assert.deepEqual([b.persona.id, b.persona.seed], [a.persona.id, a.persona.seed]);
+  });
+
+  it('finds a profile made with create({ name })', async () => {
+    const { service } = personaService();
+    const made = service.create('key', { name: 'existing' });
+    assert.deepEqual(await service.use('key', 'existing'), { persona: made, created: false });
+  });
+
+  it('adopts a profile only storage holds, without saving it again', async () => {
+    const repository = new MemoryPersonaRepository();
+    const elsewhere = personaService({ repository }).service;
+    const made = await elsewhere.use('key', 'shared');
+    await elsewhere.savedProfiles('key');
+    const saves = repository.saves;
+    const { service } = personaService({ repository });
+    const found = await service.use('key', 'shared');
+    assert.deepEqual([found.created, found.persona.id], [false, made.persona.id]);
+    assert.equal(service.get('key', made.persona.id)?.id, made.persona.id);
+    await service.savedProfiles('key');
+    assert.equal(repository.saves, saves);
+  });
+
+  it('refuses a name two profiles share and creates nothing', async () => {
+    const { service } = personaService();
+    const ids = [service.create('key', { name: 'dup' }).id, service.create('key', { name: 'dup' }).id];
+    const conflict = (err: any) =>
+      err.status === Status.CONFLICT &&
+      err.code === 'profile_name_conflict' &&
+      ids.every((id) => err.message.includes(id));
+    await assert.rejects(service.use('key', 'dup'), conflict);
+    assert.equal(service.list('key', false).length, ids.length);
+  });
+
+  it('refuses a bad name before reading or creating anything', async () => {
+    const { service } = personaService();
+    await assert.rejects(service.use('key', ''), { status: Status.BAD_REQUEST });
+    await assert.rejects(service.use('key', 'Default'), { status: Status.BAD_REQUEST });
+    assert.equal(service.list('key', false).length, 0);
+  });
+
+  it('gives a name whose profile was renamed away a new profile, not the renamed one', async () => {
+    const { service } = personaService();
+    const first = await service.use('key', 'old-name');
+    service.update('key', first.persona.id, { name: 'new-name' });
+    const second = await service.use('key', 'old-name');
+    assert.equal(second.created, true);
+    assert.notEqual(second.persona.id, first.persona.id);
+    assert.equal((await service.use('key', 'new-name')).persona, first.persona);
+  });
+
+  it('never overwrites a profile renamed on another server that this one has not loaded', async () => {
+    const repository = new MemoryPersonaRepository();
+    const elsewhere = personaService({ repository }).service;
+    const first = await elsewhere.use('key', 'old-name');
+    elsewhere.update('key', first.persona.id, { name: 'new-name', maxConcurrent: 3 });
+    await elsewhere.savedProfiles('key');
+    const second = await personaService({ repository }).service.use('key', 'old-name');
+    assert.notEqual(second.persona.id, first.persona.id);
+    const kept = JSON.parse(repository.rows.get(first.persona.id) as string);
+    assert.deepEqual([kept.name, kept.maxConcurrent], ['new-name', 3]);
+  });
+
+  it('makes a profile deleted on another server again, saved and reported as created', async () => {
+    const repository = new MemoryPersonaRepository();
+    const [here, elsewhere] = [personaService({ repository }).service, personaService({ repository }).service];
+    const first = await elsewhere.use('key', 'gone');
+    await elsewhere.savedProfiles('key');
+    await here.use('key', 'gone');
+    elsewhere.remove('key', first.persona.id);
+    await elsewhere.savedProfiles('key');
+    const again = await here.use('key', 'gone');
+    assert.deepEqual([again.created, again.persona.id], [true, first.persona.id]);
+    await here.savedProfiles('key');
+    assert.ok(repository.rows.has(first.persona.id));
+  });
+
+  it('makes one profile when two calls race for a name whose profile was renamed away', async () => {
+    const { service } = personaService();
+    const first = await service.use('key', 'x');
+    service.update('key', first.persona.id, { name: 'y' });
+    const [a, b] = await Promise.all([service.use('key', 'x'), service.use('key', 'x')]);
+    assert.equal(a.persona, b.persona);
+    assert.equal((await service.use('key', 'x')).persona, a.persona);
+  });
+
+  it("keeps each key's names apart", async () => {
+    const { service } = personaService();
+    const mine = await service.use('key-a', 'shared-name');
+    const theirs = await service.use('key-b', 'shared-name');
+    assert.equal(theirs.created, true);
+    assert.notEqual(theirs.persona.id, mine.persona.id);
+  });
+});
+
 describe('PersonaService.create', () => {
   it('makes a named persona owned by the key, with a fresh seed and the default cap', () => {
     const { service } = personaService();

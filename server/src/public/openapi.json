@@ -3063,6 +3063,47 @@
         "operationId": "postPersonasPreview"
       }
     },
+    "/api/personas/use": {
+      "post": {
+        "tags": [
+          "Personas"
+        ],
+        "summary": "The caller's profile with this name",
+        "description": "The caller's profile with this name, made the first time it is asked for. Body: {name}. Answers the profile with created true or false; 400 for a name that is empty, over 100 characters or reserved; 409 when more than one profile has the name.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name is empty, over 100 characters, or reserved (default, auto)"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "More than one profile has this name; the error lists their ids"
+          }
+        },
+        "operationId": "postPersonasUse"
+      }
+    },
     "/api/personas/{id}": {
       "delete": {
         "tags": [

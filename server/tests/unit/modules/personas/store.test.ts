@@ -32,6 +32,16 @@ describe('PersonaStore', () => {
     assert.equal(store.get('a'), undefined);
   });
 
+  it('adopts a persona read from storage without replacing a held one or marking a save', async () => {
+    const repo = new MemoryPersonaRepository();
+    const store = new PersonaStore(repo);
+    const read = persona('a');
+    assert.equal(store.adopt(read), read);
+    assert.equal(store.adopt(persona('a')), read, 'the held one wins');
+    await store.flush();
+    assert.equal(repo.saves, 0, 'an unchanged row is never written back');
+  });
+
   it('saves only when something changed', async () => {
     const repo = new MemoryPersonaRepository();
     const store = new PersonaStore(repo);

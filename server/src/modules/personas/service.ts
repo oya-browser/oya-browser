@@ -30,6 +30,7 @@ import { MAX_INSTRUCTION_CHARS, MAX_NAME_CHARS, MIRROR_ID_HEX_CHARS, PERSONA_CAP
 import { PersonaStore } from './store.ts';
 import { PersonaSlots } from './slots.ts';
 import { describePersona } from './view.ts';
+import { namedId, onlyNamed, profileName } from './named.ts';
 
 /** What the service needs from the rest of the server. Wired in app/container.ts. */
 export interface PersonaDeps {
@@ -320,6 +321,34 @@ function clearSecrets(deps: PersonaDeps, id: string) {
   Promise.all(cleared).catch((e) => console.error('[personas]', `clearing ${id}'s secrets failed:`, e.message));
 }
 
+/** A profile asked for by name, and whether this call made it. */
+export type NamedProfile = {
+  /** The profile. */
+  persona: Persona;
+  /** True when this call created it; false when it was already there. */
+  created: boolean;
+};
+
+/**
+ * Makes the profile for a name no current profile carries. Its derived id already taken means that
+ * profile was renamed away: the name then gets an ordinary new profile, never the renamed one's row.
+ */
+function makeNamed(store: PersonaStore, rows: Persona[], ids: PersonaIds, name: string, fresh: () => Persona) {
+  if (rows.some((p) => p.id === ids.id)) return fresh();
+  const persona = newPersona(ids, { name });
+  store.put(persona);
+  return persona;
+}
+
+/** Finds the owner's one current profile with this name, or makes it. */
+async function useNamed(store: PersonaStore, owner: string, name: string, fresh: () => Persona): Promise<NamedProfile> {
+  const rows = await store.current(owner);
+  const found = onlyNamed(rows, name);
+  if (found) return { persona: store.adopt(found), created: false };
+  const id = namedId(owner, name);
+  return { persona: makeNamed(store, rows, { id, seed: seedFromString(id), owner }, name, fresh), created: true };
+}
+
 /** Owns every persona in memory, enforces per-persona concurrency, and saves changes on a timer. */
 export class PersonaService {
   /** Collaborators wired in by the composition root. */
@@ -357,6 +386,12 @@ export class PersonaService {
     const p = newPersona({ id, seed, owner: this.deps.ownerOf(apiKey) }, options);
     this.store.put(p);
     return p;
+  }
+
+  /** The key's profile with this name, made the first time; storage is read so another replica's profile is found. */
+  async use(apiKey: string, name: unknown): Promise<NamedProfile> {
+    const wanted = profileName(name);
+    return useNamed(this.store, this.deps.ownerOf(apiKey), wanted, () => this.create(apiKey, { name: wanted }));
   }
 
   /** Only the language of an existing device may change alongside its ordinary settings. */

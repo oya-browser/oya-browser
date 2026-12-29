@@ -4,17 +4,20 @@
 import { headerSafe, segment } from '../client.js';
 import { Browser } from '../browser.js';
 import { READY_TIMEOUT_MS, START_TIMEOUT_MS } from '../constants.js';
-import type { BrowserInfo, StartOptions, StartResult } from '../types/index.js';
+import type { BrowserInfo, ProfileRef, StartOptions, StartResult } from '../types/index.js';
 import type { ConnectedBrowser, HttpRef, StopManyResult } from './shapes.js';
 
 /** Waits until a starting browser has dialled in. */
 export type WaitUntilConnected = (id: string, timeoutMs: number) => Promise<void>;
 
+/** The id of a profile given as an object (from `profiles.use()` or `create()`); a string is sent as it is. */
+const idOf = (profile?: string | ProfileRef | null) => (profile && typeof profile === 'object' ? profile.id : profile);
+
 /** The body `POST /api/browsers/start` takes. */
 function startBody(options: StartOptions) {
   const { profile, persona, provider, wsUrl, name, queueMs, priority, budgetUsd, governed, policy } = options;
   const personaGroup = options.personaGroup || options.profileGroup;
-  const runs = { profile: profile || persona, personaGroup };
+  const runs = { profile: idOf(profile || persona), personaGroup };
   return { ...runs, provider, wsUrl, name, queueMs, priority, budgetUsd, governed, policy };
 }
 

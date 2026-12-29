@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.417](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.417) · 2026-12-29
+
 ### Changed
 
 - The homepage now pairs customer-reported prior authorization times with a recording you can play on demand. Clearer text, side-by-side controls and a dedicated Enterprise row make it easier to compare deployment options and plans.

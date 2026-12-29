@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.415](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.415) · 2026-12-29
+
 ### Added
 
 - Added a [browser profile lab](https://oyabrowser.com/tools) with 22 local tests for browser capabilities, privacy, graphics and performance. Inspect benchmark charts, compare browsers with a saved JSON file and download a PDF or JSON report.

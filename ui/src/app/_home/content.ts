@@ -164,7 +164,7 @@ export interface AuditRow {
 export const FAQ = [
   {
     q: 'Do you sign a BAA?',
-    a: 'Yes. On Oya Cloud, a BAA is available on the Growth and Enterprise plans. Request it and have it signed before you use PHI; paying for a plan doesn’t put one in place. Free, Starter and the community edition aren’t covered. We hold a SOC 2 Type I report, and our Type II audit is in progress.',
+    a: 'Yes. On Oya Cloud, a BAA is available on the Growth and Enterprise plans. Request it and have it signed before you use PHI; paying for a plan doesn’t put one in place. Free, Starter and the community edition aren’t covered. We hold a SOC 2 Type I report.',
   },
   {
     q: 'Can it touch PHI?',

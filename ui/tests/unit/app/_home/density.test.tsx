@@ -18,7 +18,7 @@ afterEach(cleanup);
 /** Counts text a reader encounters before opening optional technical disclosures. */
 function readingWords(container: HTMLElement) {
   const regions = container.querySelectorAll(
-    '[aria-label="From first workflow to ongoing operation"], #capabilities, #deployment',
+    '[aria-label="From first workflow to ongoing operation"], [aria-labelledby="architecture-h"], #capabilities, #deployment',
   );
   return [...regions].flatMap((region) => {
     const copy = region.cloneNode(true) as HTMLElement;
@@ -33,11 +33,17 @@ function readingWords(container: HTMLElement) {
   });
 }
 
-it('keeps the initial maintenance, capability and deployment story within its reading budget', async () => {
+it('includes the routing diagram in the initial reading budget for maintenance and operations', async () => {
   const { container } = render(await Home());
   const count = readingWords(container).length;
-  // Narrative context supersedes the earlier130-word fragment budget; visible qualifications remain mandatory.
   expect(count).toBeLessThanOrEqual(240);
+});
+
+it('shows the four routing layers without repeating tab labels or technical examples', async () => {
+  const { container } = render(await Home());
+  const diagram = initialCopy(container).querySelector('#control-plane')!;
+  expect(diagram.querySelectorAll('h3')).toHaveLength(4);
+  expect(diagram.textContent).not.toMatch(/Run work|Set access|Review runs|TypeScript|Policies|EHRs|Other providers/);
 });
 
 /** Removes optional depth before checking that material scope is visible on the initial reading path. */

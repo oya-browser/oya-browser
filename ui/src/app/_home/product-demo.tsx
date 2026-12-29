@@ -3,6 +3,7 @@
 import { Reveal } from '@/components/ui/reveal';
 import { DEMO_EXAMPLES } from './demo-content';
 import { DemoScene } from './demo-scene';
+import { useTabOrientation } from './use-tab-orientation';
 import { useWorkflow } from './use-workflow';
 import styles from './demo.module.css';
 
@@ -15,7 +16,12 @@ export function ProductDemo() {
         <h2 id="demo-h">Watch one case become a playbook.</h2>
         <p>Interactive simulation · Synthetic data</p>
       </div>
-      <div className={styles.taskTabs} role="tablist" aria-label="Workflows">
+      <div
+        className={styles.taskTabs}
+        role="tablist"
+        aria-label="Workflows"
+        aria-orientation={useTabOrientation('workflows')}
+      >
         {DEMO_EXAMPLES.map(({ task, label }, index) => (
           <button
             key={task.file}

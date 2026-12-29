@@ -27,8 +27,8 @@ function navigate(...[event, active, count, select]: NavigationArgs) {
 }
 
 /** Returns one active workflow shared by its description, form and tab state. */
-export function useWorkflow(count = WORKFLOWS.length) {
-  const [active, select] = useState(0);
+export function useWorkflow(count = WORKFLOWS.length, initial = 0) {
+  const [active, select] = useState(initial);
   return {
     active,
     select,

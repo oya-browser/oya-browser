@@ -2,6 +2,7 @@
 import { TRUST_CENTER_URL } from '@/lib/site';
 import Link from 'next/link';
 import { Cloud, Server } from 'lucide-react';
+import styles from './integrations.module.css';
 import { Reveal } from '@/components/ui/reveal';
 import { Disclosure } from '@/components/ui/disclosure';
 
@@ -32,7 +33,7 @@ const LIMITS = [
 export function Integrations() {
   return (
     <section className="section deployment" id="deployment" aria-labelledby="deployment-h">
-      <div className="wrap" id="integrations">
+      <div className={`wrap ${styles.deployment}`} id="integrations">
         <Reveal>
           <h3 id="deployment-h">Choose where the work runs.</h3>
         </Reveal>

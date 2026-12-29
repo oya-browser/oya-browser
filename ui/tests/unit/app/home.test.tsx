@@ -20,10 +20,15 @@ class NoIntersections {
 }
 vi.stubGlobal('IntersectionObserver', NoIntersections);
 
-/** Tracks the header's layout listener so route cleanup is observable. */
+/** The header and tab lists respond to width changes and release their subscriptions together. */
+let phone = false;
 const layoutListeners = new Set<() => void>();
 vi.stubGlobal('matchMedia', (query: string) => ({
-  matches: query.includes('min-width') || motion.reduced,
+  get matches() {
+    if (query === TAB_ROWS.workflows) return phone;
+    if (query === TAB_ROWS.capabilities) return !phone;
+    return query.includes('min-width') || motion.reduced;
+  },
   addEventListener: (_event: string, listener: () => void) => {
     if (query.includes('min-width')) layoutListeners.add(listener);
   },
@@ -65,9 +70,11 @@ vi.mock('next/font/google', () => ({
 }));
 
 import Home from '@/app/page';
+import landing from '@/app/_home/landing.module.css';
+import { SiteChrome } from '@/app/_home/site-chrome';
 import { FAQ, PRODUCT_HUNT_BADGE, REPLAY, foundersCall } from '@/app/_home/content';
 import { DEMO_LABELS, DEMO_TASKS } from '@/app/_home/demo-content';
-import { PRODUCT_HUNT_BADGE_HEIGHT, PRODUCT_HUNT_BADGE_WIDTH, SHOWCASE_TICK_MS } from '@/app/_home/constants';
+import { PRODUCT_HUNT_BADGE_HEIGHT, PRODUCT_HUNT_BADGE_WIDTH, SHOWCASE_TICK_MS, TAB_ROWS } from '@/app/_home/constants';
 import { browserDownloads } from '@/lib/browser-downloads';
 
 /** Renders the nonce-aware public page. */
@@ -79,6 +86,14 @@ describe('landing page', () => {
   afterEach(() => {
     cleanup();
     motion.visible = false;
+    phone = false;
+  });
+
+  it('applies the higher contrast palette to the homepage alone', async () => {
+    const { container } = await page();
+    const shared = render(<SiteChrome>Shared navigation</SiteChrome>);
+    expect(container.firstElementChild?.classList.contains(landing.home)).toBe(true);
+    expect(shared.container.firstElementChild?.classList.contains(landing.home)).toBe(false);
   });
 
   it('introduces a first case and saved steps to healthtech teams and preserves the existing actions', async () => {
@@ -101,16 +116,12 @@ describe('landing page', () => {
   it('places the linked compliance badge after the actions and keeps small print out of the hero', async () => {
     await page();
     const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    const badge = within(hero).getByRole('link', {
-      name: 'HIPAA compliant · We sign BAAs SOC 2 Type II audit in progress',
-    });
+    const badge = within(hero).getByRole('link', { name: 'HIPAA compliant · We sign BAAs' });
     const action = within(hero).getByRole('link', { name: 'Start building' });
     expect(within(hero).queryByText(/Use synthetic data while developing on desktop/)).toBeNull();
     expect(badge.getAttribute('href')).toBe('https://enterprise.oyabrowser.com/trust');
-    for (const label of ['HIPAA compliant · We sign BAAs', 'SOC 2 Type II audit in progress']) {
-      const group = within(badge).getByText(label).parentElement!;
-      expect(group.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
-    }
+    expect(badge.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(hero.textContent).not.toMatch(/SOC 2/i);
     expect(action.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -149,7 +160,8 @@ describe('landing page', () => {
     expect(videos).toHaveLength(1);
     expect(videos[0].closest('#hero')).toBeTruthy();
     expect(videos[0].closest('[aria-hidden="true"]')).toBeNull();
-    expect(videos[0].controls).toBe(true);
+    expect(videos[0].controls).toBe(false);
+    expect(screen.getByRole('button', { name: 'Play recorded demo' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Start building' }).getAttribute('href')).toBe('/dashboard');
   });
@@ -252,7 +264,7 @@ describe('landing page', () => {
     expect(order).toEqual(journey);
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Watch one case become a playbook.',
-      'A prior authorization in under 2 minutes, not 22 to 26.',
+      'A prior authorization in under 2 minutes, not 26.',
       'When the portal changes, Oya autoheals the code.',
       'Call the saved playbook from your own tools.',
       'Run it under your controls, in our cloud or yours.',
@@ -266,6 +278,9 @@ describe('landing page', () => {
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(['Agents & apps', 'Oya control plane', 'Browser fleet', 'Healthcare portals']);
+    expect(within(architecture).getByRole('figure').textContent).not.toMatch(
+      /Illustrated routing|Runtime guarantees vary by provider/,
+    );
     expect(screen.getByText('Interactive simulation · Synthetic data')).toBeTruthy();
   });
 
@@ -273,7 +288,7 @@ describe('landing page', () => {
     await page();
     for (const name of ['Decide how each run should work.', 'Choose where the work runs.'])
       expect(screen.getByRole('heading', { name, level: 3 })).toBeTruthy();
-    for (const name of ['Oya Cloud', 'Execution choice'])
+    for (const name of ['Oya Cloud', 'Human control'])
       expect(screen.getByRole('heading', { name, level: 4 })).toBeTruthy();
   });
 
@@ -380,7 +395,11 @@ describe('landing page', () => {
 
   it('compares the same task with clear units and removes the overlapping 10-times-faster metric', async () => {
     await page();
+    const source = screen.getByText('Customers reported how long each case took with and without Oya.');
+    expect(source.closest('#hero')).toBeTruthy();
     const comparison = screen.getByRole('group', { name: 'Time per prior authorization.' });
+    expect(comparison.closest('#hero')).toBe(source.closest('#hero'));
+    expect(comparison.parentElement?.querySelector('#recorded-demo')).toBeTruthy();
     expect(comparison.textContent).toContain('By hand22–26 minutes');
     expect(comparison.textContent).toContain('With OyaUnder 2 minutes');
     expect(comparison.textContent).not.toContain('10 to 30');
@@ -388,15 +407,15 @@ describe('landing page', () => {
     const throughput = screen.getByRole('group', { name: 'Reported throughput' });
     expect(throughput.textContent).toContain('Customers report completing 10 to 30 times as many tasks per hour');
     expect(throughput.textContent).not.toContain('prior authorization');
+    expect(throughput.closest('#results')).toBeTruthy();
     expect(throughput.textContent).not.toContain('Under 2 minutes');
   });
 
-  it('claims SOC 2 as the Type I report or the Type II audit in progress, never certified, and preserves the HIPAA wording', async () => {
+  it('mentions only the SOC 2 Type I report and preserves the HIPAA wording', async () => {
     const { container } = await page();
     const text = container.textContent ?? '';
-    expect(text).not.toMatch(/certified|SOC 2 (compliant|report|attested)/i);
-    for (const [at] of text.matchAll(/SOC 2[^.·]*/g))
-      expect(at).toMatch(/^SOC 2 (Type I(?!I)|Type II audit (is )?in progress)/);
+    expect(text).toContain('We hold a SOC 2 Type I report.');
+    expect(text).not.toMatch(/certified|SOC 2 (?!Type I report)|Type II audit/i);
     expect(text).toContain('HIPAA compliant');
   });
 
@@ -498,14 +517,33 @@ describe('landing page', () => {
     act(() => layoutListeners.forEach((listener) => listener()));
     expect(menu.getAttribute('aria-expanded')).toBe('false');
     expect(document.body.classList.contains('nav-locked')).toBe(false);
-    expect(layoutListeners.size).toBe(1);
+    expect(layoutListeners.size).toBe(3);
     view.unmount();
     expect(layoutListeners.size).toBe(0);
+  });
+
+  it('updates each tab axis on resize without resetting the selected capability', async () => {
+    await page();
+    const tasks = screen.getByRole('tablist', { name: 'Workflows' });
+    const controls = screen.getByRole('tablist', { name: 'Control plane capabilities' });
+    const access = within(controls).getByRole('tab', { name: /^Set access/ });
+    fireEvent.click(access);
+    expect(tasks.getAttribute('aria-orientation')).toBe('vertical');
+    expect(controls.getAttribute('aria-orientation')).toBe('horizontal');
+    phone = true;
+    act(() => layoutListeners.forEach((listener) => listener()));
+    expect(tasks.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(controls.getAttribute('aria-orientation')).toBe('vertical');
+    expect(access.getAttribute('aria-selected')).toBe('true');
   });
 
   it('reveals enterprise governance and observability detail without losing the other group summaries', async () => {
     await page();
     const tabs = within(screen.getByRole('tablist', { name: 'Control plane capabilities' }));
+    const review = tabs.getByRole('tab', { name: /^Review runs/ });
+    expect(review.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(review, { key: 'Home' });
+    expect(screen.getByRole('heading', { name: 'Execution choice' })).toBeTruthy();
     const govern = tabs.getByRole('tab', { name: /^Set access/ });
     fireEvent.click(govern);
     expect(screen.getByRole('tabpanel', { name: /^Set access/ }).textContent).toContain(
@@ -563,6 +601,40 @@ describe('landing page', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Eligibility' }));
     expect(screen.getByText('Agent running')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Example ownership events' })).toBeNull();
+  });
+
+  it('lets readers open layer examples and runtime limits independently', async () => {
+    await page();
+    const examples = screen.getByText('Your browser workflows. One control plane.');
+    const limits = screen.getByText('Runtime limits');
+    const details = examples.closest('details')!;
+    expect(details.open).toBe(false);
+    fireEvent.click(examples);
+    expect(details.open).toBe(true);
+    expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
+      'MCP · TypeScript · Playwright',
+      'Projects · Policies · Queues',
+      'Oya · Other providers',
+      'Payers · EHRs · Registries',
+    ]);
+    expect(limits.closest('details')?.open).toBe(false);
+    fireEvent.click(limits);
+    fireEvent.click(examples);
+    expect(details.open).toBe(false);
+    expect(limits.closest('details')?.open).toBe(true);
+  });
+
+  it('retains the diagram and examples without a motion control when motion is reduced', async () => {
+    motion.reduced = true;
+    try {
+      await page();
+      const diagram = screen.getByRole('figure', { name: /Oya architecture/ });
+      expect(within(diagram).queryByRole('button')).toBeNull();
+      expect(within(diagram).getAllByRole('heading')).toHaveLength(4);
+      expect(screen.getByText('Your browser workflows. One control plane.')).toBeTruthy();
+    } finally {
+      motion.reduced = false;
+    }
   });
 
   it('states material runtime boundaries alongside deployment choices', async () => {

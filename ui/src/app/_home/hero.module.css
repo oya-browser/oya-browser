@@ -1,4 +1,4 @@
-/** Editorial typography and static illumination frame the opening story and real product recording. */
+/** One opening grid aligns the promise, the buying decision and the evidence for it. */
 .hero {
   --foreground: var(--ivory);
   --focus: var(--lime);
@@ -6,38 +6,27 @@
   --button-ink: var(--night);
   --button-border: var(--dark-control-edge);
   --button-secondary-ink: var(--ivory);
-  --hero-top: 40px;
-  --hero-bottom: 64px;
-  --hero-gap: 56px;
-  --hero-media-offset: 96px;
-  position: relative;
   overflow: hidden;
-  padding-block: var(--hero-top) var(--hero-bottom);
   background: var(--night);
   color: var(--ivory);
 }
-.composition {
+.composition,
+.evidence,
+.copy {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--hero-gap);
 }
-.composition > * {
+.composition > *,
+.evidence > * {
   min-width: 0;
-}
-.content {
-  position: relative;
-  z-index: 1;
 }
 .eyebrow {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px !important;
   color: var(--night-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
+  font: 400 12px/1.6 var(--font-mono);
   letter-spacing: 0.055em;
 }
 .eyebrow::before {
@@ -48,7 +37,7 @@
   background: var(--lime);
 }
 .title {
-  font: 400 clamp(44px, 5vw, 64px) / 1.08 var(--display);
+  font: 400 clamp(44px, 5vw, 64px)/1.08 var(--display);
   font-synthesis: none;
   letter-spacing: -0.01em;
   text-transform: uppercase;
@@ -62,37 +51,29 @@
   color: var(--lime);
 }
 .copy {
-  display: grid;
   justify-items: start;
-  gap: 20px;
-  padding-top: 24px;
+  gap: 1.5rem;
 }
 .lead {
-  max-width: 46ch;
   color: var(--night-muted);
   font-size: 17px;
   line-height: 1.65;
   text-wrap: pretty;
-}
-.copy :global(.btn-row) {
-  margin-top: 4px;
+  max-width: 55ch;
 }
 .trustLine {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: grid;
   align-items: center;
-  gap: 8px 16px;
   min-height: 44px;
   max-width: 100%;
-  padding: 12px 16px;
-  margin-bottom: -4px;
-  border: 1px solid var(--dark-control-edge);
-  border-radius: var(--corner);
-  background: var(--forest);
   color: var(--ivory);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
+}
+.trustLine:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 .trustClaim {
   display: inline-flex;
@@ -105,40 +86,213 @@
   width: 18px;
   height: 18px;
 }
-.trustLine:hover {
-  border-color: var(--ivory);
-  background: var(--forest);
-  color: var(--ivory);
+.evidence {
+  border-top: var(--baseline);
+  padding-top: 1.5rem;
+  gap: 1.25rem;
+}
+.evidence :global(.reported-source) {
+  color: var(--night-muted);
+  font-size: 19px;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 .media {
-  margin-top: var(--hero-media-offset);
+  position: relative;
+}
+@media (min-width: 1024px) {
+  .composition {
+    grid-template-columns: var(--axis) auto;
+    column-gap: var(--gap);
+    position: relative;
+    padding-bottom: 2.25rem;
+  }
+  .composition::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 var(--side);
+    border-left: var(--baseline);
+    pointer-events: none;
+  }
+  .content,
+  .content > [data-reveal] {
+    display: contents;
+  }
+  .composition .eyebrow {
+    grid-area: 1/1;
+    flex-direction: column;
+    align-items: start;
+    gap: 1.5rem;
+    width: 85%;
+    margin-top: 2.875rem;
+  }
+  .title {
+    grid-area: 1/2/2/4;
+    padding-block: 1.875rem;
+  }
+  .trustLine {
+    grid-area: 2/1;
+    align-self: stretch;
+    padding: 1rem 1.5rem 1rem 0;
+    position: relative;
+  }
+  .trustLine::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: min(80rem, calc(100vw - 6rem));
+    border-top: var(--baseline);
+    pointer-events: none;
+  }
+  .trustClaim {
+    align-items: start;
+    max-width: 12.5rem;
+  }
+  .trustClaim svg {
+    margin-top: 0.2rem;
+  }
+  .composition .lead {
+    grid-area: 2/2;
+    align-self: center;
+    max-width: 33.75rem;
+    margin-block: 1.625rem;
+  }
+  .copy :global(.btn-row) {
+    grid-area: 2/3;
+    align-self: center;
+    justify-self: end;
+  }
+  .evidence {
+    --measure-gap: 2rem;
+    --media: 1.77fr;
+    grid-area: 3/1/4/-1;
+    grid-template-columns: var(--side) var(--gap) minmax(0, 1fr) var(--measure-gap) minmax(0, var(--media));
+    gap: 0;
+    padding-top: 1.625rem;
+  }
+  .evidence :global(.reported-source) {
+    width: var(--note-width);
+    margin-top: 0.125rem;
+  }
+  .evidence [role='group'] {
+    grid-column: 3;
+  }
+  .media {
+    grid-area: 1/5;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1220px) {
+  .trustLine {
+    grid-row: 2/4;
+    align-self: start;
+  }
+  .composition .lead {
+    grid-column: 2/-1;
+    max-width: 37rem;
+    margin: 1.25rem 0 0;
+  }
+  .copy :global(.btn-row) {
+    grid-area: 3/2/4/-1;
+    justify-self: start;
+    margin: 1rem 0 1.375rem;
+  }
+  .evidence {
+    --measure-gap: 1.5rem;
+    --media: 1.58fr;
+    grid-row: 4;
+  }
 }
 @media (max-width: 1023px) {
   .hero {
-    --hero-gap: 32px;
-    --hero-media-offset: 0;
+    padding-block: 2.75rem 2rem;
   }
   .composition {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
   }
-  .content {
-    max-width: 720px;
+  .composition .eyebrow {
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: var(--baseline);
+  }
+  .copy {
+    border-left: var(--baseline);
+    padding: 0.125rem 0 0 1.125rem;
+    margin-top: 1.875rem;
   }
 }
 @media (max-width: 767px) {
   .hero {
-    --hero-top: 32px;
-    --hero-bottom: 56px;
+    padding-top: 1.5rem;
   }
-  .eyebrow {
+  .composition {
+    gap: 0;
+  }
+  .content,
+  .evidence {
+    display: contents;
+  }
+  .composition .eyebrow {
+    gap: 0.5rem;
     font-size: 11px;
     letter-spacing: 0.025em;
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
   }
   .title {
     font-size: 44px;
   }
   .lead {
     font-size: 16px;
+  }
+  .evidence :global(.reported-source) {
+    grid-row: 2;
+    margin-top: 1.5rem;
+    border-top: var(--baseline);
+    padding-top: 1rem;
+    line-height: 1.48;
+  }
+  .evidence [role='group'] {
+    grid-row: 3;
+    margin-top: 1rem;
+  }
+  .copy {
+    grid-row: 4;
+    gap: 1.125rem;
+    margin-block: 1.5rem;
+    padding: 0;
+    border: 0;
+  }
+  .media {
+    grid-row: 5;
+  }
+  .copy :global(.btn-row) {
+    gap: 0.75rem;
+  }
+  .copy :global(.btn-row .btn) {
+    gap: 0.5rem;
+    padding-inline: 0.625rem;
+  }
+}
+@media (max-width: 370px) {
+  .eyebrow::before {
+    display: none;
+  }
+  .copy :global(.btn-row .btn) {
+    padding-inline: 0.5rem;
+  }
+}
+/* When the two times stack, keep the actions on the first screen. */
+@media (max-width: 364px) {
+  .copy {
+    grid-row: 2;
+    margin-bottom: 0;
+  }
+  .evidence :global(.reported-source) {
+    grid-row: 3;
+  }
+  .evidence [role='group'] {
+    grid-row: 4;
+    margin-bottom: 1.5rem;
   }
 }
 @media (max-width: 359px) {

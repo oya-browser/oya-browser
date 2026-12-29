@@ -1,10 +1,11 @@
 /** The landing story starts with a familiar portal task and explains reuse before deployment terminology. */
-import { SOC_2_LABEL, TRUST_CENTER_URL } from '@/lib/site';
+import { TRUST_CENTER_URL } from '@/lib/site';
 import Link from 'next/link';
 import { preload } from 'react-dom';
 import { HERO_CLAIM, HERO_LEAD, HERO_POSTER, HIPAA_LABEL, foundersCall } from './content';
-import { Clock3, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { Arrow } from './arrow';
+import { ReportedTime } from './statement';
 import { RecordedDemo } from './recorded-demo';
 import styles from './hero.module.css';
 import { Reveal } from '@/components/ui/reveal';
@@ -34,23 +35,19 @@ export function Actions({ place }: { /** Where the buttons sit, for analytics. *
   );
 }
 
-/** Both statuses share a destination, and each icon stays beside the text that explains it. */
+/** Link the HIPAA and BAA statement to the trust center for supporting details. */
 function TrustBadge() {
   return (
     <a className={styles.trustLine} href={TRUST_CENTER_URL}>
       <span className={styles.trustClaim}>
         <ShieldCheck aria-hidden="true" />
         <span>{HIPAA_LABEL}</span>
-      </span>{' '}
-      <span className={styles.trustClaim}>
-        <Clock3 aria-hidden="true" />
-        <span>{SOC_2_LABEL}</span>
       </span>
     </a>
   );
 }
 
-/** An editorial story and luminous product stage share one opening composition. */
+/** A recorded case sits alongside the customer-reported time for that same task. */
 export function Hero() {
   // On a phone the recording's poster is the largest thing in the first screen; without the hint it queues behind scripts.
   preload(HERO_POSTER, { as: 'image', fetchPriority: 'high' });
@@ -70,9 +67,12 @@ export function Hero() {
             <TrustBadge />
           </Reveal>
         </div>
-        <Reveal preset="artwork" order={1} className={styles.media}>
-          <RecordedDemo />
-        </Reveal>
+        <div className={styles.evidence}>
+          <ReportedTime />
+          <Reveal preset="artwork" order={1} className={styles.media}>
+            <RecordedDemo />
+          </Reveal>
+        </div>
       </div>
     </section>
   );

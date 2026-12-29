@@ -179,7 +179,7 @@ export function Closing({
 }) {
   return (
     <footer
-      className={styles.footer}
+      className={launchBadge ? `${styles.footer} ${styles.home}` : styles.footer}
       id="contact"
       aria-labelledby={invitation ? 'close-h' : undefined}
       aria-label={invitation ? undefined : 'Site footer'}

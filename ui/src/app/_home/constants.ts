@@ -39,3 +39,11 @@ export const PRODUCT_HUNT_BADGE_WIDTH = 250;
 export const PRODUCT_HUNT_BADGE_HEIGHT = 54;
 /** Official width and height reserve the SaaSCity badge's footprint as it loads. */
 export const SAASCITY_BADGE_SIZE = { width: 150, height: 54 } as const;
+
+/** Match each tab row to its CSS breakpoint so assistive technology announces the visible axis. */
+export const TAB_ROWS = {
+  /** Oversight controls stack on phones. */
+  capabilities: '(min-width: 768px)',
+  /** The workflow list occupies the margin on desktop and stacks on very narrow phones. */
+  workflows: '(min-width: 371px) and (max-width: 1023px)',
+} as const;

@@ -4,13 +4,17 @@ import { Reveal } from '@/components/ui/reveal';
 import Link from 'next/link';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { CAPABILITY_GROUPS } from './enterprise-content';
+import { useTabOrientation } from './use-tab-orientation';
 import { useWorkflow } from './use-workflow';
 import styles from './control-plane.module.css';
 import { Disclosure } from '@/components/ui/disclosure';
 
+/** Start with human oversight even when the list of capabilities is reordered. */
+const REVIEW = CAPABILITY_GROUPS.findIndex((group) => group.id === 'observe');
+
 /** The platform's three jobs remain visible while the selected group reveals its depth. */
 export function EnterpriseCapabilities() {
-  const { active, select, onKeyDown } = useWorkflow(CAPABILITY_GROUPS.length);
+  const { active, select, onKeyDown } = useWorkflow(CAPABILITY_GROUPS.length, REVIEW);
   return (
     <section className="section" id="capabilities" aria-labelledby="capabilities-h">
       <div className="wrap" id="audit">
@@ -22,7 +26,7 @@ export function EnterpriseCapabilities() {
             className={styles.capabilityTabs}
             role="tablist"
             aria-label="Control plane capabilities"
-            aria-orientation="vertical"
+            aria-orientation={useTabOrientation('capabilities')}
             style={{ '--selected': active, '--groups': CAPABILITY_GROUPS.length } as import('react').CSSProperties}
           >
             <span className={styles.selectionMarker} aria-hidden="true" />

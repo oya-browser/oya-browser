@@ -21,6 +21,25 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+/* Give supporting text full contrast on the homepage. Other routes share .page for their site chrome. */
+.home {
+  --side: clamp(12rem, 15.7vw, 14.125rem);
+  --gap: clamp(2rem, 4vw, 3.625rem);
+  --axis: var(--side) minmax(0, 1fr);
+  --note-width: calc(var(--side) - 1.625rem);
+  --rule: 1px solid var(--line);
+  --baseline: 1px solid var(--dark-line);
+  --space-section: 4rem;
+  --space-panel: 2rem;
+  --nav-clearance: 5.375rem;
+  text-rendering: optimizeLegibility;
+  --night-muted: var(--ivory);
+  --muted: var(--ink);
+}
+/* Keep each tab label in sync with its selected background. */
+.home [role='tab'] {
+  transition: none;
+}
 .page *,
 .page *::before,
 .page *::after {
@@ -170,92 +189,64 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/** All chapters share the same inner edge and hairline, including the lighter sections. */
 .workflowSection {
-  padding-block: var(--space-section);
   background: var(--ivory);
 }
 .operations {
-  border-block: 1px solid var(--line);
   background: var(--surface-soft);
 }
-.operations :global(.section) {
-  padding-block: 56px;
+.home :global(.section) {
+  padding-block: 0;
 }
-.operations > :first-child {
-  padding-top: var(--space-section);
+.home :global(:is(#audit, #integrations, #contact, #download, .section)) {
+  scroll-margin-top: var(--nav-clearance);
 }
-.operations > :last-child {
-  padding-bottom: var(--space-section);
+.home :global(:is(#workflows, #playbooks, #steps, #control-plane, #download)) {
+  scroll-margin-top: calc(var(--nav-clearance) + 1.5rem);
 }
-.operations > section + section > :global(.wrap) {
-  padding-top: 48px;
-  border-top: 1px solid var(--line);
+.home :global(.section > .wrap),
+.home .workflowSection > :global(.wrap) {
+  position: relative;
+  padding-block: var(--space-section);
+  border-top: var(--rule);
 }
-.trustSection :global(#faq),
-.page :global(#results) {
-  padding-top: 0;
+.home .workflowSection > :global(.wrap) {
+  border-top: none;
+}
+
+.home .operations > section + section > :global(.wrap),
+.home :global(#stack .wrap) {
+  padding-block: calc(var(--space-section) * 0.75);
+}
+.trustSection :global(#pricing > .wrap),
+.home .operations > section:first-child > :global(.wrap) {
+  border-top: none;
 }
 .operations > section + section h3 {
   font-size: clamp(28px, 3vw, 36px);
   line-height: 1.15;
   letter-spacing: -0.04em;
 }
-.page :global(.comparison-layout) {
+
+.home :global(.comparison-layout) {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 1.75rem;
   align-items: start;
-  gap: 80px;
 }
-.page :global(.comparison-layout h2) {
-  max-width: 520px;
-}
-.page :global(.comparison) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-}
-.page :global(.comparison > div) {
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.page :global(.comparison dt) {
-  margin-bottom: 24px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.page :global(.comparison dd) {
-  font: 400 clamp(40px, 4.5vw, 64px) / 1.05 var(--display);
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-.page :global(.comparison > div:last-child dd) {
-  color: var(--primary);
-}
-.page :global(.comparison-unit) {
-  display: block;
-  margin-top: 12px;
-  font: 400 17px/1.5 var(--font-text);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.page :global(.comparison-label) {
-  margin-bottom: 28px;
-}
-.page :global(.comparison-note) {
-  margin-top: 32px;
+.home :global(.comparison-note) {
   color: var(--muted);
   font-size: 16px;
 }
-.page :global(.comparison-note h3) {
+.home :global(.comparison-note h3) {
   color: var(--ink);
   font-size: 16px;
 }
-.page :global(.comparison-note p) {
-  margin-top: 8px;
+.home :global(.comparison-note p) {
+  text-wrap: pretty;
 }
 .page :global(#faq .span-5 .link) {
-  margin-top: 24px;
+  margin-top: 0.75rem;
 }
 .page :global(.faq__item) {
   border-bottom: 1px solid var(--line);
@@ -274,8 +265,8 @@
   justify-content: space-between;
   gap: 20px;
   width: 100%;
-  min-height: 88px;
-  padding: 24px 0;
+  min-height: 4.625rem;
+  padding: 1.25rem 0;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -286,68 +277,93 @@
   stroke-width: 1.5;
 }
 .page :global(.faq__item p) {
+  max-width: 67ch;
   padding-bottom: 28px;
   color: var(--muted);
   font-size: 16px;
   line-height: 1.75;
 }
-.page :global(.deployment-lead) {
-  max-width: 620px;
-  margin-top: 20px;
-  color: var(--muted);
-  font-size: 19px;
-}
-.page :global(.deployment-columns) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px;
-  margin-block: 40px 24px;
-}
-.page :global(.deployment-columns > div) {
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.page :global(.deployment-columns p) {
-  max-width: 470px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 17px;
-}
-.page :global(.control-links) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-.page :global(.runtime-limits) {
-  margin-top: 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-.page :global(.runtime-limits summary) {
-  width: fit-content;
-  min-height: 44px;
-  padding-block: 10px;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 500;
-}
-.page :global(.runtime-limits ul) {
-  display: grid;
-  gap: 12px;
-  max-width: 850px;
-  padding-block: 16px 8px;
-  color: var(--muted);
-  font-size: 15px;
+
+@media (min-width: 1024px) {
+  .home :global(.section > .wrap)::before,
+  .home .workflowSection > :global(.wrap)::before,
+  .home :global(.closing__cta)::before,
+  .home :global(.closing__links)::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    bottom: 0;
+    left: var(--side);
+    border-left: 1px solid var(--line);
+    pointer-events: none;
+  }
+  .home :global(#faq .wrap),
+  .home :global(.comparison-layout),
+  .home :global(#stack .wrap),
+  .home :global(#integrations) {
+    display: grid;
+    grid-template-columns: var(--axis);
+    gap: 0 var(--gap);
+    align-items: start;
+  }
+  .home :global(#results-h),
+  .home :global(#stack-h),
+  .home :global(#faq-h) {
+    grid-area: 1/2;
+  }
+  .home :global(.comparison-note),
+  .home :global(#faq .span-5) {
+    display: contents;
+  }
+  .home :global(.comparison-note h3),
+  .home :global(.comparison-note p) {
+    grid-area: 2/1;
+    width: var(--note-width);
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: var(--rule);
+  }
+  .home :global(.comparison-note p) {
+    grid-column: 2;
+    width: auto;
+  }
+  .home :global(#faq .link) {
+    grid-area: 1/1;
+    align-self: start;
+    margin-top: 0.375rem;
+    width: var(--note-width);
+    line-height: 1.55;
+  }
+  .home :global(#faq .faq) {
+    grid-area: 2/2;
+    margin-top: var(--space-panel);
+  }
 }
 @media (max-width: 1023px) {
+  .home {
+    --space-section: 3.25rem;
+    --gap: 1.875rem;
+    --space-panel: 1.5rem;
+    --nav-clearance: 4.25rem;
+  }
   .page :global(.wrap) {
     width: calc(100% - 48px);
   }
   .page :global(.grid > *) {
     grid-column: span 12;
   }
-  .page :global(.comparison-layout) {
-    gap: 40px;
+  .home :global(.comparison-note) {
+    padding-top: 1.5rem;
+    border-top: var(--rule);
+  }
+  .home :global(.comparison-note p) {
+    max-width: 58ch;
+  }
+  .home :global(.comparison-note h3) {
+    margin-bottom: 0.625rem;
+  }
+  .home :global(#faq .grid) {
+    row-gap: 1.5rem;
   }
 }
 @media (max-width: 767px) {
@@ -356,44 +372,22 @@
     --space-grid: 32px;
     --type-section: 36px;
   }
-  /* Twelve columns leave eleven gutters: at the full grid gap they alone are wider than a 360px phone. */
   .page :global(.grid) {
     column-gap: 16px;
   }
   .page :global(.wrap) {
     width: calc(100% - 32px);
   }
-  .workflowSection {
-    padding-top: 64px;
+  .page.home {
+    --space-section: 2.75rem;
+    --gap: 1.5rem;
+    --space-panel: 1.25rem;
   }
-  .operations :global(.section) {
-    padding-block: var(--space-panel);
-  }
-  .operations > :first-child {
-    padding-top: var(--space-section);
-  }
-  .operations > :last-child {
-    padding-bottom: var(--space-section);
-  }
-  .operations > section + section > :global(.wrap) {
-    padding-top: var(--space-panel);
-  }
-  .page :global(.comparison-layout),
-  .page :global(.deployment-columns) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-  }
-  .page :global(.comparison-layout h2) {
-    max-width: 470px;
-  }
-  .page :global(.comparison dd) {
-    font-size: 42px;
+  .page.home :global(.wrap) {
+    width: calc(100% - 40px);
   }
 }
 @media (max-width: 374px) {
-  .page :global(.comparison) {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .page :global(.hero .btn-row) {
     width: 100%;
   }
@@ -412,12 +406,4 @@
   .page :global(.btn:is(:hover, :active)) {
     transform: none;
   }
-}
-
-.page :global(.deployment-columns h4) {
-  margin-top: 20px;
-  font-size: 26px;
-}
-.page :global(.deployment-columns svg) {
-  color: var(--primary);
 }

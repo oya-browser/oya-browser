@@ -55,7 +55,7 @@ function MaintenanceStory() {
 /** The maintenance story keeps its own stage so the repair diagram reads as one step of the page's arc. */
 export function WorkflowStory() {
   return (
-    <section className={styles.story} aria-label="From first workflow to ongoing operation">
+    <section className={`section ${styles.story}`} aria-label="From first workflow to ongoing operation">
       <div className="wrap">
         <MaintenanceStory />
       </div>

@@ -20,6 +20,7 @@ import {
   rules,
   violations,
 } from '../../../../../tooling/colours/index.js';
+import { HOME_TEXT_CONTRAST } from './constants';
 
 const APP = path.resolve(import.meta.dirname, '../../../../src/app');
 /** The two page roots, which put the public pages on globals.css's light theme: home's, and the other pages'. */
@@ -48,9 +49,8 @@ const LIME_TEXT_ON_DARK = [
   "_home/replay-showcase.module.css .codePane li[data-state='done'] .gutter",
   '_home/replay-showcase.module.css .codePane em',
   '_home/stack.module.css .examples[open] .code',
-  '_home/workflow-story.module.css .step svg, .branches svg',
-  '_home/workflow-story.module.css .connector',
-  '_home/workflow-story.module.css .repair > svg',
+  '_home/workflow-story.module.css .repair svg',
+  '_home/pricing.module.css .section :global(#plan-Enterprise)',
   '_answers/answers.module.css .eyebrow',
   '_answers/visuals.module.css .node svg',
   '_answers/visuals.module.css .task',
@@ -77,6 +77,13 @@ function tokensOf(file: string): Map<string, string> {
 }
 
 describe('the public site and its colours', () => {
+  it('switches the tab text and background together when selection inverts their colours', () => {
+    const tab = rules(read(PALETTES[0])).find((rule) => rule.selector === ".home [role='tab']");
+    const marker = rules(read('_home/control-plane.module.css')).find((rule) => rule.selector === '.selectionMarker');
+    expect(tab?.declarations.get('transition')).toBe('none');
+    expect(marker?.declarations.get('transition') ?? 'none').toBe('none');
+  });
+
   it('takes every colour from globals.css: no palette names one, and both are on its light theme', () => {
     for (const file of PALETTES) {
       expect(violations(read(file), file)).toEqual([]);
@@ -127,6 +134,14 @@ describe('the palettes can be read', () => {
     ['--night', '--lime', '--lime'],
     ['--ink', '--accent-soft', '--ivory'],
   ];
+  it('keeps homepage supporting text readable without changing the shared page palette', () => {
+    const css = cssCode(read(PALETTES[0]));
+    const shared = declared(css, /^\.page$/);
+    const tokens = new Map([...tokensOf(PALETTES[0]), ...declared(css, /^\.home$/)]);
+    for (const name of ['--muted', '--night-muted']) expect(shared.has(name)).toBe(false);
+    for (const [text, behind, under] of HOME)
+      expect(contrast(tokens, text, behind, under), `${text} on ${behind}`).toBeGreaterThanOrEqual(HOME_TEXT_CONTRAST);
+  });
   /** A control's outline, what it sits on, and what that sits on: 3:1 is enough for an outline (WCAG 1.4.11). */
   const EDGES: Array<[string, string, string]> = [
     ['--control-edge', '--ivory', '--ivory'],

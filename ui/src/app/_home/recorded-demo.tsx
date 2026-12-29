@@ -3,40 +3,48 @@
 import { POSTER_HEIGHT, POSTER_WIDTH } from './constants';
 import { HERO_POSTER } from './content';
 import { useRecordedDemo, VIDEO_MESSAGES } from './use-recorded-demo';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Play } from 'lucide-react';
 import styles from './recorded-demo.module.css';
 
 /** The shared recovery controller leaves native media playback in charge. */
 type Player = ReturnType<typeof useRecordedDemo>;
 
 /** Intrinsic dimensions reserve space even when playback is unavailable or deferred. */
-function Recording({ attach, failed, loaded }: Pick<Player, 'attach' | 'failed' | 'loaded'>) {
+function Recording({ attach, failed, loaded, resumed, state, play }: Player) {
   return (
-    <video
-      ref={attach}
-      src="/prior-auth.mp4"
-      poster={HERO_POSTER}
-      width={POSTER_WIDTH}
-      height={POSTER_HEIGHT}
-      controls
-      autoPlay
-      loop
-      muted
-      playsInline
-      preload="metadata"
-      onError={failed}
-      onLoadedMetadata={loaded}
-      aria-label="Recorded demo: Oya files a prior authorization on a mock payer portal"
-    >
-      Your browser cannot play this recording. <a href="#workflows">Explore the interactive walkthrough.</a>
-    </video>
+    <div className={styles.chassis}>
+      <video
+        ref={attach}
+        src="/prior-auth.mp4"
+        poster={HERO_POSTER}
+        width={POSTER_WIDTH}
+        height={POSTER_HEIGHT}
+        controls={state !== 'ready'}
+        tabIndex={state === 'ready' ? -1 : 0}
+        loop
+        muted
+        playsInline
+        preload={state === 'ready' ? 'none' : 'metadata'}
+        onError={failed}
+        onPlaying={resumed}
+        onLoadedMetadata={loaded}
+        aria-label="Recorded demo: Oya files a prior authorization on a mock payer portal"
+      >
+        Your browser cannot play this recording. <a href="#workflows">Explore the interactive walkthrough.</a>
+      </video>
+      {state === 'ready' && (
+        <button type="button" className={styles.play} aria-label="Play recorded demo" onClick={play}>
+          <Play aria-hidden="true" strokeWidth={1.5} fill="currentColor" />
+        </button>
+      )}
+    </div>
   );
 }
 
 /** Recovery persists after the first failure so retries keep their keyboard focus. */
 function Recovery({ state, retry }: Pick<Player, 'state' | 'retry'>) {
   return (
-    <div className={styles.recovery} hidden={state === 'ready'}>
+    <div className={styles.recovery} hidden={state === 'ready' || state === 'playing'}>
       <p role="status">{VIDEO_MESSAGES[state]}</p>
       <button className={`link ${styles.retry}`} type="button" onClick={retry}>
         Try again
@@ -47,14 +55,12 @@ function Recovery({ state, retry }: Pick<Player, 'state' | 'retry'>) {
 
 /** Visitors can watch the muted recording or continue to the simulation without signing in. */
 export function RecordedDemo() {
-  const { attach, failed, loaded, state, retry } = useRecordedDemo();
+  const player = useRecordedDemo();
   return (
     <section className={styles.section} id="recorded-demo" aria-label="Product demo video">
       <figure className={styles.recording}>
-        <div className={styles.chassis}>
-          <Recording attach={attach} failed={failed} loaded={loaded} />
-        </div>
-        <Recovery state={state} retry={retry} />
+        <Recording {...player} />
+        <Recovery state={player.state} retry={player.retry} />
         <div className={styles.links}>
           <a className="link" href="#workflows">
             Explore walkthrough <ArrowUpRight aria-hidden="true" />

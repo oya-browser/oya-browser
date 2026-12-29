@@ -11,7 +11,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://oyabrowser
 /** Public destination for compliance evidence and BAA requests. */
 export const TRUST_CENTER_URL = 'https://enterprise.oyabrowser.com/trust';
 
-/** Public status of the SOC 2 audit underway, shared by the homepage and project dashboard. */
+/** The project dashboard shows the audit status alongside the trust center link. */
 export const SOC_2_LABEL = 'SOC 2 Type II audit in progress';
 
 /** The product's account on X. */

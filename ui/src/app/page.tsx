@@ -24,9 +24,9 @@ export const metadata: Metadata = { other: { 'site-kind': 'software', 'page-type
 export default async function Home() {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <div className={landing.page}>
+    <div className={`${landing.page} ${landing.home}`}>
       <Kit nonce={nonce} />
-      <Nav />
+      <Nav home />
       <main id="top" tabIndex={-1}>
         <Hero />
         <div className={landing.workflowSection}>

@@ -116,13 +116,17 @@ function NavActions({ state, toggle }: Navigation) {
 }
 
 /** A compact header keeps its disclosures local to the landing page. */
-export function Nav() {
+export function Nav({
+  home = false,
+}: {
+  /** Only the homepage aligns the links with the story below. */ home?: boolean;
+}) {
   const headerRef = useRef<HTMLElement>(null);
   const nav = useNavigation(headerRef);
   return (
     <header
       ref={headerRef}
-      className={styles.header}
+      className={home ? `${styles.header} ${styles.home}` : styles.header}
       onKeyDown={nav.escape}
       onBlur={(event) => {
         // Safari never focuses a tapped button or link, so a tap blurs with no relatedTarget; closing then ate every tap in the open menu.

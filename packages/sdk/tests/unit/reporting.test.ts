@@ -68,7 +68,8 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   for (const reason of ['wait_expired', 'invalid_input', 'unknown', 'browser_error']) assert.ok(valid({ reason }));
   for (const [tool, reasons] of [
     ['screenshot', ['viewport_mismatch', 'browser_not_ready', 'tab_unavailable', 'empty_capture', 'capture_timeout']],
-    ['browser_eval', ['invalid_expression', 'json_result_too_large']],
+    ['browser_eval', ['invalid_expression', 'json_result_too_large', 'expression_failed']],
+    ['navigate', ['load_failed']],
     ['list_tabs', ['browser_not_ready']],
     ['open_tab', ['browser_not_ready', 'address_rejected', 'tab_protection_failed']],
     ['switch_tab', ['tab_not_found', 'tab_access_refused']],
@@ -84,6 +85,7 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
   }
   assert.ok(valid({ outcome: 'timeout', reason: 'command_timeout' }));
   assert.ok(valid({ outcome: 'refused', reason: 'control_refused' }));
+  assert.ok(valid({ outcome: 'refused', reason: 'password_lock' }));
   for (const fields of [
     { reason: 'raw secret' },
     { tool: 'screenshot', reason: 'tab_not_found' },
@@ -100,6 +102,10 @@ test('only consistent fixed reasons are accepted beside a legacy tool result', (
     { reason: 'wait_expired', tool: 'click' },
     { reason: 'command_timeout' },
     { reason: 'control_refused' },
+    { reason: 'password_lock' },
+    { reason: 'password_lock', outcome: 'timeout' },
+    { tool: 'click', reason: 'load_failed' },
+    { tool: 'navigate', reason: 'expression_failed' },
     { reason: 'unknown', outcome: 'ok' },
     { reason: 'unknown', kind: 'initialize' },
     { reason: 'unknown', extra: 'secret' },

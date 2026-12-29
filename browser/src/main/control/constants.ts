@@ -6,6 +6,13 @@
 /** A control request the server has not answered by then fails. */
 export const CONTROL_REQUEST_TIMEOUT_MS = 12_000;
 
+/**
+ * What an agent reads while a saved password sits filled in a page. It names no site or tab, and says what clears it:
+ * the Human Mode advice ("Switch Oya to OyaAI Mode") does not.
+ */
+export const PASSWORD_LOCK_MESSAGE =
+  'Automation paused while a saved password is filled in. It resumes when that page navigates or closes. Wait and retry, or ask the person to finish signing in.';
+
 /** Longest a takeover waits for local automation commands to finish. */
 export const LOCAL_DRAIN_TIMEOUT_MS = 10_000;
 

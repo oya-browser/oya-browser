@@ -16,6 +16,7 @@ import { measure, type LocalReason } from './measurement.ts';
 import type { McpActivity } from './usage.ts';
 import { answer } from './protocol.ts';
 import { inLane } from '../control/agent-tab.ts';
+import { PasswordLockError } from '../control/control-state.ts';
 import type { LocalResult } from '../connection/commands.ts';
 import { KeelChallenges, keelVerifier } from './keel.ts';
 import { ensureToken } from './token.ts';
@@ -176,15 +177,22 @@ export class LocalMcp {
   /** Runs one browser command as session `session`'s agent, after control lets automation in. */
   private async run(session: string, action: string, params: Record<string, unknown>, mark: Marker) {
     const finish = await this.deps.control.beginLocalCommand().catch((e: Error) => e);
-    if (finish instanceof Error) {
-      mark('refused');
-      return { ok: false, data: null, error: `${finish.message}. Switch Oya to OyaAI Mode.` };
-    }
+    if (finish instanceof Error) return refused(finish, mark);
     const work = this.deps.commands.runLocal(`local-${randomUUID()}`, `mcp-${session}`, action, params);
     // Control is held until the command really ends, even when the agent stops waiting for it.
     void work.then(finish, finish);
     return withTimeout(work, mark);
   }
+}
+
+/** A password lock says what clears it; switching modes clears only a person's hold, so only that refusal advises it. */
+function refused(error: Error, mark: Marker): LocalResult {
+  if (error instanceof PasswordLockError) {
+    mark('refused', 'password_lock');
+    return { ok: false, data: null, error: error.message };
+  }
+  mark('refused');
+  return { ok: false, data: null, error: `${error.message}. Switch Oya to OyaAI Mode.` };
 }
 
 /** Only request metadata matters for reporting. */
@@ -252,7 +260,7 @@ async function withTimeout(work: Promise<LocalResult>, mark: Marker): Promise<Lo
 /** A command completing after the deadline never replaces the observed result. */
 function marked(result: LocalResult, late: LocalResult, mark: Marker) {
   if (result === late) mark('timeout');
-  const reason = result.waitReason ?? result.captureReason ?? result.tabReason;
+  const reason = result.waitReason ?? result.captureReason ?? result.tabReason ?? result.loadReason;
   if (result !== late && !result.ok && reason) mark('error', reason);
   return result;
 }

@@ -107,6 +107,16 @@ describe('CommandRunner', () => {
     }
   });
 
+  it('keeps a failed load code on the local path only', async () => {
+    ctx.tabs.createTab('https://a.test/');
+    ctx.actions.runPageAction = async (id) => ctx.commands.sendResult(id, false, null, 'private', 'load_failed');
+    assert.equal((await ctx.commands.runLocal('local-load', 'lane', 'navigate')).loadReason, 'load_failed');
+    await ctx.commands.handleCommand({ id: 'remote-load', action: 'navigate' });
+    assert.deepEqual(resultOf('remote-load'), [
+      { type: 'cmd_result', id: 'remote-load', ok: false, data: null, error: 'private' },
+    ]);
+  });
+
   it('keeps the completed wait code on the local path only', async () => {
     ctx.tabs.createTab('https://a.test/');
     ctx.actions.runPageAction = async (id) => ctx.commands.sendResult(id, false, null, 'private', 'wait_expired');

@@ -23,7 +23,12 @@ interface Reply {
 }
 
 /** Only classifications from the native command runner are accepted. */
-export type LocalReason = LocalResult['waitReason'] | LocalResult['captureReason'] | LocalResult['tabReason'];
+export type LocalReason =
+  | LocalResult['waitReason']
+  | LocalResult['captureReason']
+  | LocalResult['tabReason']
+  | LocalResult['loadReason']
+  | 'password_lock';
 
 /** Partial input can have side effects. An absent or unrecognized diagnostic remains an error. */
 function nativeClickFailure(reply: Reply | null) {
@@ -31,12 +36,24 @@ function nativeClickFailure(reply: Reply | null) {
   return outcome === 'native_input_unavailable' || outcome === 'partial_input' ? outcome : 'browser_error';
 }
 
+/** A password lock is counted apart from a person's hold: switching modes clears only the second. */
+function refusalReason(tool: string, reason?: LocalReason) {
+  if (tool === 'unknown') return;
+  return reason === 'password_lock' ? reason : 'control_refused';
+}
+
 /** Only diagnostic replies can carry structured content. Never inspect its text or page data. */
 function reasonFor(tool: string, outcome: McpActivity['outcome'], reply: Reply | null, reason?: LocalReason) {
   if (outcome === 'timeout') return 'command_timeout';
-  if (outcome === 'refused') return tool === 'unknown' ? undefined : 'control_refused';
+  if (outcome === 'refused') return refusalReason(tool, reason);
   if (outcome !== 'error') return;
   return failureReason(tool, reply, reason);
+}
+
+/** A wait's or a navigation's own category counts only when that tool is the one that failed. */
+function ownReason(tool: string, reason?: LocalReason): boolean {
+  if (tool === 'wait_for') return reason === 'invalid_input' || reason === 'wait_expired';
+  return tool === 'navigate' && reason === 'load_failed';
 }
 
 /** Accept only the fixed categories that the failing operation can produce. */
@@ -45,7 +62,7 @@ function failureReason(tool: string, reply: Reply | null, reason?: LocalReason) 
   if (tool === 'list_tabs' || tool === 'open_tab' || tool === 'switch_tab')
     return reason && validTabFailure(tool, reason) ? reason : 'browser_error';
   if (tool === 'screenshot') return validCaptureFailure(reason) ? reason : 'browser_error';
-  if (tool === 'wait_for' && (reason === 'invalid_input' || reason === 'wait_expired')) return reason;
+  if (ownReason(tool, reason)) return reason;
   if (reply?.result && Object.hasOwn(reply.result, 'structuredContent'))
     return tool === 'browser_eval' ? evalFailureReason(reply.result.structuredContent) : 'browser_error';
   return reason && validTabFailure(tool, reason) ? reason : 'unknown';

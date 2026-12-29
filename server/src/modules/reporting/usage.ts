@@ -54,7 +54,10 @@ export type ToolReason =
   | 'browser_error'
   | 'unknown'
   | 'command_timeout'
-  | 'control_refused';
+  | 'control_refused'
+  | 'password_lock'
+  | 'expression_failed'
+  | 'load_failed';
 
 /** A single measurement never carries a session handle or message payload. */
 export interface McpActivity {
@@ -90,7 +93,7 @@ function exact(value: object, ...keys: string[]) {
 /** Old desktops omit the reason. An enriched report must agree with the tool and outcome. */
 function validReason({ reason, outcome, tool }: McpActivity) {
   if (outcome === 'timeout') return reason === 'command_timeout';
-  if (outcome === 'refused') return reason === 'control_refused' && tool !== 'unknown';
+  if (outcome === 'refused') return (reason === 'control_refused' || reason === 'password_lock') && tool !== 'unknown';
   return outcome === 'error' && validFailure(tool, reason);
 }
 
@@ -116,9 +119,13 @@ export function validCaptureFailure(reason?: ToolReason) {
   );
 }
 
+/** Only the isolated evaluator can tell these apart: bad source, an oversized result, or the caller's expression failing. */
+const EVAL_REASONS = new Set<unknown>(['invalid_expression', 'json_result_too_large', 'expression_failed']);
+
 /** A rejection is meaningful only for the tool that can verify it. */
 function validFailure(tool?: string, reason?: ToolReason) {
-  if (reason === 'invalid_expression' || reason === 'json_result_too_large') return tool === 'browser_eval';
+  if (EVAL_REASONS.has(reason)) return tool === 'browser_eval';
+  if (reason === 'load_failed') return tool === 'navigate';
   if (tool === 'screenshot' && validCaptureFailure(reason)) return true;
   if (reason === 'native_input_unavailable' || reason === 'partial_input') return tool === 'browser_native_click';
   if (reason === 'wait_expired' || reason === 'invalid_input') return tool === 'wait_for';

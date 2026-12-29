@@ -77,13 +77,13 @@ describe('page commands', () => {
     assert.equal(delays.filter((ms) => ms === c.NAVIGATE_RETRY_MS).length, 0);
   });
 
-  it('navigate retries a failed load, then reports the error', async () => {
+  it('navigate retries a failed load, then reports the error as a failed load', async () => {
     let attempts = 0;
     const view = pageView({ load: async () => Promise.reject(new Error(`fail ${++attempts}`)) });
     const ctx = await run(view, 'navigate', { url: 'https://x.test' });
     assert.equal(attempts, c.NAVIGATE_RETRIES + 1);
     assert.equal(delays.filter((ms) => ms === c.NAVIGATE_RETRY_MS).length, c.NAVIGATE_RETRIES);
-    assert.deepEqual(results(ctx), [['c1', false, null, 'fail 3']]);
+    assert.deepEqual(results(ctx), [['c1', false, null, 'fail 3', 'load_failed']]);
   });
 
   it('navigate succeeds once a retry loads', async () => {

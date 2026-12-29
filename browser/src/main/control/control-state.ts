@@ -4,7 +4,13 @@
  * when connected; offline, local CDP clients and a local takeover decide it.
  * `interactive` in the snapshot is what gates human input in the shell.
  */
-import { LOCAL_DRAIN_TIMEOUT_MS, LOCAL_DRAIN_POLL_MS, CONTROL_TICK_MS, CONTROL_RENEW_BEFORE_MS } from './constants.ts';
+import {
+  LOCAL_DRAIN_TIMEOUT_MS,
+  LOCAL_DRAIN_POLL_MS,
+  CONTROL_TICK_MS,
+  CONTROL_RENEW_BEFORE_MS,
+  PASSWORD_LOCK_MESSAGE,
+} from './constants.ts';
 import { ControlRequests, type SendControl } from './control-requests.ts';
 
 export type { ControlMessage, SendControl } from './control-requests.ts';
@@ -63,6 +69,17 @@ export interface ControlDeps {
   send: SendControl;
   /** Hears every new snapshot. */
   changed: (snapshot: ControlSnapshot) => void;
+}
+
+/**
+ * Automation refused because a saved password is filled in a page, not because a person took control. Its own type,
+ * so a caller can say what clears it and count it apart without matching on the message.
+ */
+export class PasswordLockError extends Error {
+  /** The fixed message: it never names the site or the tab. */
+  constructor() {
+    super(PASSWORD_LOCK_MESSAGE);
+  }
 }
 
 /** Resolves after `ms`. */
@@ -380,7 +397,7 @@ export class DesktopControl extends ControlState {
 
   /** Admits one local automation command; resolves with the function that ends it. */
   async beginLocalCommand(): Promise<() => void> {
-    if (this.automationPaused?.()) throw new Error('Automation paused for human control');
+    if (this.automationPaused?.()) throw new PasswordLockError();
     if (this.busy || this.localHeld || (this.connected && this.state.mode !== 'agent')) {
       throw new Error('Automation paused for human control');
     }

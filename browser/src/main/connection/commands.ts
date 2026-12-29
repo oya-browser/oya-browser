@@ -106,6 +106,8 @@ export interface LocalResult {
   captureReason?: 'browser_not_ready' | NativeCaptureError['reason'];
   /** Only a completed wait can supply this local classification. */
   waitReason?: 'invalid_input' | 'wait_expired';
+  /** Only a navigation that still failed after its retries can supply this local classification. */
+  loadReason?: 'load_failed';
 }
 
 /** Local checks supply a reason separately from any code the server expects. */
@@ -142,6 +144,14 @@ function remoteCode(failure?: Failure) {
   if (typeof failure === 'object' && 'captureReason' in failure) return {};
   const code = typeof failure === 'string' ? failure : failure?.remote;
   return RESULT_CODES.has(code) ? { code } : {};
+}
+
+/** Keeps a failed local result's fixed category beside it, for the local report only. */
+function classify(result: LocalResult, code?: Failure): void {
+  if (code === 'invalid_input' || code === 'wait_expired') result.waitReason = code;
+  if (code === 'load_failed') result.loadReason = code;
+  if (typeof code === 'object' && 'captureReason' in code) result.captureReason = code.captureReason;
+  if (typeof code === 'object' && 'tabReason' in code) result.tabReason = code.tabReason;
 }
 
 /** The code to send with a failed result: one of ours, or none. */
@@ -297,9 +307,7 @@ export class CommandRunner {
     const answer = id === undefined ? undefined : this.localAnswers.get(id);
     if (!answer) return false;
     this.localAnswers.delete(id!);
-    if (!result.ok && (code === 'invalid_input' || code === 'wait_expired')) result.waitReason = code;
-    if (!result.ok && typeof code === 'object' && 'captureReason' in code) result.captureReason = code.captureReason;
-    if (!result.ok && typeof code === 'object' && 'tabReason' in code) result.tabReason = code.tabReason;
+    if (!result.ok) classify(result, code);
     answer(result);
     return true;
   }

@@ -35,9 +35,21 @@ function debugEvaluationFunction(expression: unknown): () => string {
     `return (${serializeDebugValue.toString()})((function(){${body}})(),${debugJsonReplacer.toString()});`,
   ) as () => string;
 }
+/**
+ * Whatever the page world throws here is the caller's expression failing, not the browser. The category is fixed and
+ * nothing is read from the thrown value but its message, which stays on this device.
+ */
+function runInPage(func: () => string, bridge: Pick<ContextBridge, 'executeInMainWorld'>): unknown {
+  try {
+    return bridge.executeInMainWorld({ func });
+  } catch (why) {
+    throw new EvalRejection('expression_failed', String((why as Error)?.message ?? why));
+  }
+}
+
 /** Result size is checked in the isolated world before parsing or returning structured data. */
 export function debugEvaluate(expression: unknown, bridge: Pick<ContextBridge, 'executeInMainWorld'>): unknown {
-  const text: unknown = bridge.executeInMainWorld({ func: debugEvaluationFunction(expression) });
+  const text: unknown = runInPage(debugEvaluationFunction(expression), bridge);
   if (typeof text !== 'string') throw Error(RESULT_ERROR);
   if (new TextEncoder().encode(text).length > C.MAX_JSON)
     throw new EvalRejection('json_result_too_large', RESULT_ERROR);

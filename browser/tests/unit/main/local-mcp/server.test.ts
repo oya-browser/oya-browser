@@ -4,6 +4,8 @@
  * browser as its own agent, paused like any other in Human Mode.
  */
 import { describe, it, before, after, mock, type TestContext } from 'node:test';
+import { PasswordLockError } from '../../../../src/main/control/control-state.ts';
+import { PASSWORD_LOCK_MESSAGE } from '../../../../src/main/control/constants.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,10 +28,12 @@ describe('LocalMcp', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oya-mcp-'));
   const ran: unknown[][] = [];
   let paused = false;
+  let locked = false;
   const deps: any = {
     electron: { app: { getPath: () => dir }, safeStorage: keychain },
     control: {
       beginLocalCommand: async () => {
+        if (locked) throw new PasswordLockError();
         if (paused) throw new Error('Automation paused for human control');
         return () => {};
       },
@@ -181,6 +185,24 @@ describe('LocalMcp', () => {
     assert.match(reply.result.content[0].text, /OyaAI Mode/);
   });
 
+  it('says what clears a password lock instead of advising a mode switch, and counts it apart', async () => {
+    const marks: unknown[][] = [];
+    deps.localReporting = {
+      activity: {
+        begin:
+          () =>
+          (...args: unknown[]) =>
+            marks.push(args),
+      },
+    };
+    locked = true;
+    const call = { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_tabs', arguments: {} } };
+    const reply: any = await (await post(call)).json().finally(() => ((locked = false), delete deps.localReporting));
+    assert.equal(reply.result.content[0].text, PASSWORD_LOCK_MESSAGE);
+    assert.doesNotMatch(reply.result.content[0].text, /OyaAI Mode/);
+    assert.deepEqual(marks, [['refused', 'password_lock']]);
+  });
+
   it('never offers its token when another program holds the port', async () => {
     const second = new LocalMcp(deps);
     await second.start(); // the first one already holds the port
@@ -323,6 +345,9 @@ describe('LocalMcp', () => {
       ['read_console', failed, 'unknown'],
       ['read_console', { ...failed, tabReason: 'tab_not_found' }, 'unknown'],
       ['click', { ...failed, tabReason: 'tab_unavailable' }, 'unknown'],
+      ['navigate', { ...failed, loadReason: 'load_failed' }, 'load_failed'],
+      ['navigate', failed, 'unknown'],
+      ['click', { ...failed, loadReason: 'load_failed' }, 'unknown'],
       ['browser_native_click', diagnostic('native_input_unavailable'), 'native_input_unavailable'],
       ['browser_native_click', diagnostic('partial_input'), 'partial_input'],
       ['browser_native_click', diagnostic('failed'), 'browser_error'],

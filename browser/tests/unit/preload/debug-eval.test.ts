@@ -39,7 +39,7 @@ test('one extra byte rejects the result without running the expression again', (
   assert.equal(executeInMainWorld.mock.callCount(), 1);
 });
 
-test('a bridge exception, non-string reply or malformed JSON cannot establish an eval rejection', () => {
+test('a page exception is the expression failing, under a fixed reason the page cannot choose', () => {
   const failure = Object.assign(new SyntaxError('Invalid JavaScript expression'), { reason: 'invalid_expression' });
   const bridge = {
     executeInMainWorld: () => {
@@ -48,8 +48,12 @@ test('a bridge exception, non-string reply or malformed JSON cannot establish an
   };
   assert.throws(
     () => debugEvaluate('1', bridge),
-    (error) => error === failure,
+    (error) =>
+      error instanceof EvalRejection && error.reason === 'expression_failed' && error.message === failure.message,
   );
+});
+
+test('a non-string reply or malformed JSON cannot establish an eval rejection', () => {
   for (const output of [undefined, { reason: 'json_result_too_large' }, '{']) {
     assert.throws(
       () => debugEvaluate('1', { executeInMainWorld: () => output }),

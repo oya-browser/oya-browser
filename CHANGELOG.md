@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.416](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.416) · 2026-12-29
+
 ### Fixed
 
 - On macOS, an agent working through Keel can click a page in its own tab while you have another tab showing. The click was refused before, so the agent could read the page and never press anything on it.

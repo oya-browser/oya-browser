@@ -20,17 +20,17 @@ const { personas } = container;
 export async function solveCaptcha(req, res) {
   const { browserId } = req.params;
   const browser = registry.get(browserId);
-  const result = await captcha.handle((expr) => evaluateIn(browserId, expr), captchaOptions(req, browser));
+  const result = await captcha.handle((expr) => evaluateIn(browserId, expr), await captchaOptions(req, browser));
   const meta = { type: result.type, method: result.method };
   if (result.present) auditBrowser(req, 'captcha.handle', browserId, meta, result.solved ? 'ok' : 'error');
   res.json(result);
 }
 
 /** A provider that solves natively is not paid twice or raced. */
-const captchaOptions = (req, browser) => ({
+const captchaOptions = async (req, browser) => ({
   solve: req.body?.solve !== false,
   providerSolves: NATIVE_CAPTCHA.includes(browser.provider),
-  env: keyConfig.captchaEnvFor(getKey(req), browser.provider),
+  ...(await keyConfig.captchaFor(getKey(req))),
 });
 
 /** Completes an MFA prompt on the page for the browser's persona. */

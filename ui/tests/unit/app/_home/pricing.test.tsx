@@ -25,7 +25,11 @@ it('keeps public Oya plan prices consistent without changing a competitor’s pu
 it('shows prices, monthly allowances and additional usage without requiring a disclosure', () => {
   render(<Pricing />);
   for (const [name, price, allowances] of [
-    ['Free', '$0', ['500 agent steps a month', '1 cloud browser hour', '1 cloud browser at once']],
+    [
+      'Free',
+      '$0',
+      ['500 agent steps a month', '10 CAPTCHA solves to try', '1 cloud browser hour', '1 cloud browser at once'],
+    ],
     [
       'Starter',
       '$900',
@@ -34,6 +38,7 @@ it('shows prices, monthly allowances and additional usage without requiring a di
         '100 cloud browser hours',
         '1 GB of proxy',
         '5,000 agent steps',
+        '500 CAPTCHA solves',
         'Additional browser hours: $0.25/hour',
       ],
     ],
@@ -44,6 +49,7 @@ it('shows prices, monthly allowances and additional usage without requiring a di
         '250 cloud browsers at once',
         '500 cloud browser hours',
         '5 GB of proxy',
+        '5,000 CAPTCHA solves',
         '50,000 agent steps',
         'Additional browser hours: $0.25/hour',
       ],

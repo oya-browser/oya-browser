@@ -38,13 +38,11 @@ export const OPERATOR_ONLY_ENV = new Set([
   'OYA_CDP_WS_URL',
 ]);
 
-/** The CAPTCHA solver's settings by key field: the operator's are lent to Oya Cloud browsers only. */
+/** The CAPTCHA solver's settings by key field: the operator's are lent a counted number of times. */
 export const CAPTCHA_FIELDS: Record<string, string> = {
   captcha_api_key: 'OYA_CAPTCHA_API_KEY',
   captcha_solver: 'OYA_CAPTCHA_PROVIDER',
 };
-/** Browsers the operator's CAPTCHA solver pays for: the ones this server runs. */
-export const CLOUD_ONLY_ENV_PROVIDERS = new Set(['oya-cloud', 'oya-selfhosted']);
 
 /** Sign in with ChatGPT (plan usage for open-source and locally hosted apps): where the browser signs in. */
 export const CHATGPT_AUTHORIZE_URL = 'https://auth.openai.com/api/accounts/authorize';

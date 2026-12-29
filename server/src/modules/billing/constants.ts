@@ -21,6 +21,8 @@ export type Plan = {
   steps: number;
   /** The hosted model's cost included per period, in micro-USD. */
   llmMicroUsd: number;
+  /** CAPTCHA solves on Oya's own solver, for a person with no solver key: per period on a paid plan, for life on Free. */
+  captchaSolves: number;
   /** Whether usage past the allowances is billed (true) or refused (false). */
   overage: boolean;
   /** Whether each payment also issues a self-hosted license, for as many browsers as `concurrent`. */
@@ -41,12 +43,12 @@ const GROWTH_PROXY_GIB = 5;
 /** What Starter includes in a period; Developer, which it replaced, includes the same. */
 const STARTER_USAGE = {
   ...{ cloudSeconds: STARTER_HOURS * SECONDS_PER_HOUR, proxyBytes: GIB, steps: 5_000 },
-  ...{ llmMicroUsd: 0, overage: true },
+  ...{ llmMicroUsd: 0, overage: true, captchaSolves: 500 },
 };
 /** What Growth includes in a period; Startup, which it replaced, includes the same. */
 const GROWTH_USAGE = {
   ...{ cloudSeconds: GROWTH_HOURS * SECONDS_PER_HOUR, proxyBytes: GROWTH_PROXY_GIB * GIB, steps: 50_000 },
-  ...{ llmMicroUsd: 0, overage: true },
+  ...{ llmMicroUsd: 0, overage: true, captchaSolves: 5_000 },
 };
 
 /** Agent steps a day a key nobody has claimed yet may run on Oya Cloud: a taste, then a free account. */
@@ -75,6 +77,7 @@ export const PLANS = {
     concurrent: 1,
     steps: 500,
     llmMicroUsd: FREE_LLM_MICRO_USD,
+    captchaSolves: 10,
     overage: false,
     license: false,
   },

@@ -143,6 +143,7 @@ async function askField(info: ProviderInfo, field: string, updates: Updates): Pr
 const CAPTCHA_OPTIONS = [
   { id: '', label: 'No', note: 'providers that solve natively still will' },
   { id: 'capsolver', label: 'Yes, via CapSolver' },
+  { id: '2captcha', label: 'Yes, via 2Captcha' },
 ];
 
 /** Step 3: automatic CAPTCHA solving. */

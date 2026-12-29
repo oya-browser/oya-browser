@@ -7,6 +7,7 @@ import { HttpError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
 import { validateEcs, ecsEnv, viewEcs } from './ecs.ts';
 import { LLM_DEFAULTS } from './llm-catalog.ts';
+import { CAPTCHA_SOLVERS } from '../challenges/captcha-solver.ts';
 
 /**
  * A closed set, rejected rather than ignored. The SDK types these fields, but the CLI's
@@ -86,7 +87,7 @@ export const FIELDS: Record<string, Field> = {
 
   captcha_solver: {
     envVar: 'OYA_CAPTCHA_PROVIDER',
-    validate: oneOf(() => ['capsolver', '2captcha'], 'captcha_solver'),
+    validate: oneOf(() => CAPTCHA_SOLVERS, 'captcha_solver'),
   },
   captcha_api_key: { secret: true, account: 'Captcha solver', envVar: 'OYA_CAPTCHA_API_KEY' },
 

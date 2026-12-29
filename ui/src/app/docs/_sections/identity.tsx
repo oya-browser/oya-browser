@@ -109,7 +109,9 @@ oya.browser.start({ captcha: 'auto' });          // solve as they appear`}</Code
       <p className="mb-3 text-[15px] leading-relaxed">
         Detects reCAPTCHA v2/v3, hCaptcha and Turnstile. Providers that solve natively, Anchor, Browserbase, Steel,
         Browser Use, are left to do it rather than paying twice and racing their attempt. Everything else goes to your
-        configured solver (CapSolver or 2Captcha).
+        configured solver (CapSolver or 2Captcha). hCaptcha needs CapSolver; 2Captcha does not solve it. On Oya Cloud,
+        an account with no solver key has solves included with its plan (10 on Free, 500 a billing period on Starter,
+        5,000 on Growth), for reCAPTCHA and Turnstile.
       </p>
       <p className="mb-3 text-[15px] leading-relaxed">
         Returns <InlineCode>{`{ solved, method: 'provider' | 'solver' | 'none' }`}</InlineCode>. A failure returns{' '}

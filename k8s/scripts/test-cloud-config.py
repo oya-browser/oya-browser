@@ -152,6 +152,14 @@ for environment, host in [
     assert env["OYA_PUBLIC_WS_URL"].startswith("wss://"), f"{environment}: console URL would derive as http"
     print(f"PASS {environment}: public callback, cloud and Slack secrets reach server")
 
+# Both production workflows reconstruct the app secret, so the solver that pays for free CAPTCHA
+# solves has to be in both: left out of one, that deploy would switch free solves off.
+for filename in ("deploy-prod.yaml", "redeploy-prod.yaml"):
+    text = (ROOT / ".github/workflows" / filename).read_text()
+    assert "OYA_CAPTCHA_API_KEY: ${{ secrets.OYA_CAPTCHA_API_KEY }}" in text, f"{filename}: solver key not sourced"
+    for name in ("OYA_CAPTCHA_API_KEY", "OYA_CAPTCHA_PROVIDER"):
+        assert f'--from-literal={name}="${{{name}}}"' in text, f"{filename}: {name} not passed to pod secret"
+
 # Both production workflows reconstruct the app secret. Preserve the opt-in reviewer identity on redeploy.
 for filename in ("deploy-prod.yaml", "redeploy-prod.yaml"):
     workflow = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text())

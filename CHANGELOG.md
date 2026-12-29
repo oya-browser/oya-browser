@@ -6,6 +6,21 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- CAPTCHA: on Oya Cloud, an account with no solver key of its own now has solves included, in any browser including the desktop app: 10 on Free to try it, 500 per billing period on Starter and 5,000 on Growth. After that the result asks you to add your own key in Settings > Verification. They cover reCAPTCHA and Cloudflare Turnstile, not hCaptcha.
+
+### Changed
+
+- CAPTCHA: cloud browsers no longer solve without limit on Oya's solver account; they use your plan's included solves. Add your own solver key to solve beyond them.
+
+### Fixed
+
+- Desktop: pages now see the same language list that Oya sends in its requests. On a computer set to more than one language, the two could disagree.
+- CAPTCHA: choosing 2Captcha as the solver now works. It could be saved before, but every solve failed. It solves reCAPTCHA and Cloudflare Turnstile; hCaptcha needs CapSolver.
+- CAPTCHA: when a solver rejects your key or your account has no balance, the result now says so.
+- Desktop: a background worker that a page starts from a `blob:` address now reports the same device as the page, and so does a service worker. Bot checks that compare the two no longer see a second computer. Workers loaded from a file on the site are not covered yet.
+
 ## [1.0.411](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.411) · 2026-12-28
 
 ### Changed

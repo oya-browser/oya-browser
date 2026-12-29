@@ -245,24 +245,85 @@ describe('key settings', () => {
     }
   });
 
-  it('solves a CAPTCHA on the operator’s account only in the browsers it runs, on the hosted deployment', async () => {
+  it('leaves the operator’s solver out of a hosted key’s own environment, and lends it when self-hosted', async () => {
     const saved = { stripe: process.env.STRIPE_SECRET_KEY, captcha: process.env.OYA_CAPTCHA_API_KEY };
     Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test', OYA_CAPTCHA_API_KEY: 'operator-solver' });
     try {
-      assert.equal(keyConfig.captchaEnvFor(KEY, 'oya-cloud').OYA_CAPTCHA_API_KEY, 'operator-solver');
-      assert.equal(keyConfig.captchaEnvFor(KEY, 'oya-desktop').OYA_CAPTCHA_API_KEY, undefined);
+      assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, undefined);
       await keyConfig.set(KEY, { captcha_api_key: 'own-solver' });
-      assert.equal(keyConfig.captchaEnvFor(KEY, 'oya-desktop').OYA_CAPTCHA_API_KEY, 'own-solver');
+      assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'own-solver');
       delete process.env.STRIPE_SECRET_KEY;
       await keyConfig.set(KEY, { captcha_api_key: '' });
-      assert.equal(
-        keyConfig.captchaEnvFor(KEY, 'oya-desktop').OYA_CAPTCHA_API_KEY,
-        'operator-solver',
-        'a self-hosted server lends its own',
-      );
+      assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'operator-solver');
     } finally {
       restoreEnv('STRIPE_SECRET_KEY', saved.stripe);
       restoreEnv('OYA_CAPTCHA_API_KEY', saved.captcha);
+    }
+  });
+
+  it('never sends a solver key to a solver it was not issued by: key and solver are taken as a pair', async () => {
+    const saved = { key: process.env.OYA_CAPTCHA_API_KEY, solver: process.env.OYA_CAPTCHA_PROVIDER };
+    const stripe = process.env.STRIPE_SECRET_KEY;
+    Object.assign(process.env, { OYA_CAPTCHA_API_KEY: 'operator-solver', OYA_CAPTCHA_PROVIDER: 'capsolver' });
+    delete process.env.STRIPE_SECRET_KEY;
+    /** The solver and key a CAPTCHA on this key's browser would use. */
+    const pair = () => {
+      const env = keyConfig.captchaEnvFor(KEY);
+      return [env.OYA_CAPTCHA_PROVIDER, env.OYA_CAPTCHA_API_KEY];
+    };
+    try {
+      await keyConfig.set(KEY, { captcha_solver: '2captcha' });
+      assert.deepEqual(
+        pair(),
+        ['capsolver', 'operator-solver'],
+        'a solver chosen with no key leaves the operator’s pair',
+      );
+      await keyConfig.set(KEY, { captcha_api_key: 'own-solver' });
+      assert.deepEqual(pair(), ['2captcha', 'own-solver']);
+      await keyConfig.set(KEY, { captcha_solver: '' });
+      assert.deepEqual(pair(), ['capsolver', 'operator-solver'], 'leaving 2Captcha drops its key with it');
+      await keyConfig.set(KEY, { captcha_api_key: 'own-cap' });
+      assert.deepEqual(pair(), ['capsolver', 'own-cap'], 'self-hosted, it keeps the solver the server names');
+      process.env.STRIPE_SECRET_KEY = 'sk_test';
+      assert.deepEqual(pair(), [undefined, 'own-cap'], 'hosted, an own key with no solver named goes to the default');
+    } finally {
+      restoreEnv('STRIPE_SECRET_KEY', stripe);
+      restoreEnv('OYA_CAPTCHA_API_KEY', saved.key);
+      restoreEnv('OYA_CAPTCHA_PROVIDER', saved.solver);
+    }
+  });
+
+  it('drops a saved solver key when another solver is chosen without its key, and keeps it otherwise', async () => {
+    await keyConfig.set(KEY, { captcha_solver: 'capsolver', captcha_api_key: 'cap-key' });
+    await keyConfig.set(KEY, { captcha_solver: 'capsolver' });
+    assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'cap-key', 'the same solver keeps it');
+    await keyConfig.set(KEY, { captcha_solver: '2captcha', captcha_api_key: '••••-key' });
+    assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, undefined, 'the masked key is not a new key');
+    await keyConfig.set(KEY, { captcha_solver: 'capsolver', captcha_api_key: 'cap-key' });
+    await keyConfig.set(KEY, { captcha_solver: '2captcha', captcha_api_key: 'two-key' });
+    assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'two-key', 'a switch that brings its key keeps it');
+    await keyConfig.set(KEY, { captcha_solver: '' });
+    assert.equal(
+      keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY,
+      undefined,
+      'no solver means the default one, which the 2Captcha key was not issued by',
+    );
+    await keyConfig.set(KEY, { captcha_solver: 'capsolver', captcha_api_key: 'cap-key' });
+    await keyConfig.set(KEY, { captcha_solver: '' });
+    assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'cap-key', 'the default solver’s key stays');
+  });
+
+  it('self-hosted, a key saved with no solver belongs to the server’s solver, and leaves with it', async () => {
+    const saved = process.env.OYA_CAPTCHA_PROVIDER;
+    process.env.OYA_CAPTCHA_PROVIDER = '2captcha';
+    try {
+      await keyConfig.set(KEY, { captcha_api_key: 'two-key' });
+      await keyConfig.set(KEY, { captcha_solver: '2captcha' });
+      assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'two-key', 'naming the same solver keeps it');
+      await keyConfig.set(KEY, { captcha_solver: 'capsolver' });
+      assert.notEqual(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'two-key');
+    } finally {
+      restoreEnv('OYA_CAPTCHA_PROVIDER', saved);
     }
   });
 

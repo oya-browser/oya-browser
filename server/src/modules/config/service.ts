@@ -17,9 +17,10 @@
  */
 import { managedConfigured } from '../control/managed.ts';
 import { HttpError, invalid } from '../../platform/errors.ts';
-import { CAPTCHA_FIELDS, CLOUD_ONLY_ENV_PROVIDERS, CONFIG_VALUE_MAX_CHARS, OPERATOR_ONLY_ENV } from './constants.ts';
+import { CAPTCHA_FIELDS, CONFIG_VALUE_MAX_CHARS, OPERATOR_ONLY_ENV } from './constants.ts';
 import { hosted } from '../billing/config.ts';
 import { GOT_MAX_CHARS } from '../../platform/constants.ts';
+import { DEFAULT_CAPTCHA_SOLVER } from '../challenges/captcha-solver.ts';
 import { Status } from '../../platform/http-status.ts';
 import { fingerprint as ownerOf } from '../../platform/audit.ts';
 import { sealText, openText } from '../../platform/secrets.ts';
@@ -36,6 +37,7 @@ import { onRequestLlm, requestLlm } from './request-llm.ts';
 import { getSlack } from './slack.ts';
 
 export { FIELDS, PROVIDER_CHOICES } from './fields.ts';
+export { captchaFor } from './free-solves.ts';
 
 /** The llm_provider values, as a message names them: "anthropic" | "openai" | .... */
 export const llmProviderList = () =>
@@ -218,7 +220,20 @@ function rowToEdit(owner, updates) {
   const switching = typeof updates.llm_provider === 'string' && updates.llm_provider !== 'chatgpt';
   const stored = reveal(owner, 'openai_api_key', row.openai_api_key);
   if (switching && (credentialOf(stored) || desktopHeld(stored))) delete row.openai_api_key;
+  if (solverSwitch(row, updates)) delete row.captcha_api_key;
   return row;
+}
+
+/**
+ * Choosing another CAPTCHA solver without giving its key drops the saved one: that key was issued
+ * by the solver being left, and kept it would be posted to the new one. No choice, which is also what
+ * the console's Manual sends, means CapSolver: leaving 2Captcha for it drops the key too.
+ */
+function solverSwitch(row, updates) {
+  const next = updates.captcha_solver;
+  const key = updates.captcha_api_key;
+  if (typeof next !== 'string' || (key && !String(key).startsWith('•'))) return false;
+  return (next || unnamedSolver()) !== (row.captcha_solver || unnamedSolver());
 }
 
 /** The LLM settings a request runs with. */
@@ -307,15 +322,32 @@ export function operatorEnv() {
 }
 
 /**
- * The environment a CAPTCHA on this key's browser is solved with. The operator's
- * solver account pays for Oya Cloud browsers only; on the hosted deployment any
- * other browser solves on the key's own account, or not at all.
+ * The environment a CAPTCHA is solved with on this key's own account. On the hosted deployment the
+ * operator's solver is left out: it is lent a counted number of times, by `captchaFor`.
  */
-export function captchaEnvFor(apiKey, provider: string) {
-  const env = envFor(apiKey);
-  if (!hosted() || CLOUD_ONLY_ENV_PROVIDERS.has(provider)) return env;
+export function captchaEnvFor(apiKey) {
   const own = plain(apiKey);
+  const env = pairedSolver(envFor(apiKey), own);
+  if (!hosted()) return env;
   for (const [field, name] of Object.entries(CAPTCHA_FIELDS)) if (!own[field]) delete env[name];
+  return env;
+}
+
+/** Self-hosted, the server's solver is the person's own choice too, so a key saved without one keeps it. */
+const ownFallback = () => (hosted() ? undefined : process.env[CAPTCHA_FIELDS.captcha_solver]);
+/** The solver a saved key goes to when its row names none. */
+const unnamedSolver = () => ownFallback() || DEFAULT_CAPTCHA_SOLVER;
+
+/**
+ * A solver key only works at the solver it was issued by, so the two travel as a pair: the key's own
+ * key goes to the key's own solver (the default when it names none), and the operator's key to the
+ * operator's. Mixed, one account's secret would be posted to a different company.
+ */
+function pairedSolver(env, own) {
+  const name = CAPTCHA_FIELDS.captcha_solver;
+  const solver = own.captcha_api_key ? own.captcha_solver || ownFallback() : process.env[name];
+  if (solver) env[name] = solver;
+  else delete env[name];
   return env;
 }
 

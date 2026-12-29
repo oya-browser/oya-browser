@@ -623,6 +623,9 @@ jobs:
         # Turnstile captcha on sign-in and sign-up. Optional: off when unset.
         TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
         TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+        # The solver that pays for an account's free CAPTCHA solves. Optional: unset, nothing is lent.
+        OYA_CAPTCHA_API_KEY: ${{ secrets.OYA_CAPTCHA_API_KEY }}
+        OYA_CAPTCHA_PROVIDER: 2captcha
         OYA_PROFILE_SECRET: ${{ secrets.OYA_PROFILE_SECRET }}
         # Signs the audit trail; one key per environment, kept in the Keychain too. Empty falls back to a key derived from OYA_PROFILE_SECRET.
         OYA_AUDIT_HMAC_KEY: ${{ secrets.OYA_AUDIT_HMAC_KEY }}
@@ -716,6 +719,8 @@ jobs:
           --from-literal=KEEL_DATABASE_URL="${KEEL_DATABASE_URL}" \
           --from-literal=TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY}" \
           --from-literal=TURNSTILE_SECRET_KEY="${TURNSTILE_SECRET_KEY}" \
+          --from-literal=OYA_CAPTCHA_API_KEY="${OYA_CAPTCHA_API_KEY}" \
+          --from-literal=OYA_CAPTCHA_PROVIDER="${OYA_CAPTCHA_PROVIDER}" \
           --from-literal=OYA_PROFILE_SECRET="${OYA_PROFILE_SECRET}" \
           --from-literal=OYA_AUDIT_HMAC_KEY="${OYA_AUDIT_HMAC_KEY}" \
           --from-literal=DAYTONA_API_KEY="${DAYTONA_API_KEY}" \

@@ -10,6 +10,18 @@ import { Row, Secret, Select } from './fields';
 import { SectionHeading } from './heading';
 import type { SettingsForm } from './use-draft';
 
+/** No solver saved means CapSolver, as the server reads it. */
+const DEFAULT_SOLVER = 'capsolver';
+
+/**
+ * Whether leaving the key blank keeps the saved one. A key belongs to the solver it was saved for,
+ * and the server drops it on a switch, so the field must not promise to keep it then.
+ */
+function keepsSavedKey(config: KeyConfig, form: SettingsForm): boolean {
+  const saved = config.captcha_solver || DEFAULT_SOLVER;
+  return !!config.captcha_api_key && form.value('captcha_solver') === saved;
+}
+
 /** The panel. A solver key is asked for only once a solver is chosen. */
 export default function VerificationSection({
   config,
@@ -32,6 +44,7 @@ export default function VerificationSection({
           >
             <option value="">Manual · ask for help</option>
             <option value="capsolver">CapSolver</option>
+            <option value="2captcha">2Captcha</option>
           </Select>
         </Row>
         {form.value('captcha_solver') && (
@@ -40,7 +53,7 @@ export default function VerificationSection({
               id="settings-captcha-key"
               value={form.draft.captcha_api_key ?? ''}
               onChange={(v) => form.set('captcha_api_key', v)}
-              placeholder={config.captcha_api_key ? SAVED_PLACEHOLDER : 'Enter solver API key'}
+              placeholder={keepsSavedKey(config, form) ? SAVED_PLACEHOLDER : 'Enter solver API key'}
             />
           </Row>
         )}

@@ -14,6 +14,8 @@ export const DEFAULT_CAPTCHA_TIMEOUT_MS = 120_000;
 export const CAPTCHA_REQUEST_TIMEOUT_MS = 30_000;
 /** Pause between polls for a solver's answer. */
 export const CAPTCHA_POLL_MS = 3000;
+/** The reCAPTCHA v3 score asked of 2Captcha, which requires one of 0.3, 0.7 or 0.9: the middle passes most sites' thresholds. */
+export const CAPTCHA_V3_MIN_SCORE = 0.7;
 /**
  * The smallest a challenge widget can be drawn and still be one a person is being
  * asked to do: a reCAPTCHA checkbox is about 300x78, Turnstile 300x65. Anything

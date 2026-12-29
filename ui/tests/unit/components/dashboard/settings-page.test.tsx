@@ -89,6 +89,26 @@ describe('SettingsPage', () => {
     expect(screen.getByLabelText('CAPTCHA solver')).toBeTruthy();
   });
 
+  it('offers 2Captcha as a solver and saves it', async () => {
+    setup('verification');
+    await userEvent.selectOptions(await screen.findByLabelText('CAPTCHA solver'), '2Captcha');
+    await userEvent.click(saveButton());
+    expect(apiMock).toHaveBeenLastCalledWith('/config', {
+      key: 'k',
+      method: 'POST',
+      body: { captcha_solver: '2captcha' },
+    });
+  });
+
+  it('asks for a key when the solver changes, since the saved key belongs to the solver being left', async () => {
+    apiMock.mockResolvedValue({ ...CONFIG, captcha_solver: 'capsolver', captcha_api_key: '••••1234' });
+    setup('verification');
+    const solver = await screen.findByLabelText('CAPTCHA solver');
+    expect(screen.getByLabelText('Solver API key').getAttribute('placeholder')).not.toBe('Enter solver API key');
+    await userEvent.selectOptions(solver, '2Captcha');
+    expect(screen.getByLabelText('Solver API key').getAttribute('placeholder')).toBe('Enter solver API key');
+  });
+
   it('is clean again once a field is set back to its saved value', async () => {
     setup('verification');
     const solver = await screen.findByLabelText('CAPTCHA solver');

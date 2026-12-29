@@ -51,6 +51,7 @@ describe('captcha.handle', () => {
     const result = await handle(evaluate, { env: {} });
     assert.equal(result.solved, false);
     assert.match(result.error, /OYA_CAPTCHA_API_KEY/);
+    assert.match(result.error, /'capsolver' or '2captcha'/, 'both solvers that work are named');
   });
 
   it('solves externally and places the token in the page', async () => {
@@ -93,6 +94,91 @@ describe('captcha.handle', () => {
         error: 'capsolver returned 500',
       },
     );
+  });
+});
+
+describe('captcha.handle on a lent solve', () => {
+  beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'] }));
+  afterEach(() => {
+    mock.timers.reset();
+    mock.restoreAll();
+  });
+
+  /** A lender with `left` solves, recording how each was settled. */
+  const lender = (left: number) => {
+    const settled: boolean[] = [];
+    /** Holds one while any are left. */
+    const take = () => left-- > 0;
+    /** Records the outcome. */
+    const settle = (billed: boolean) => void settled.push(billed);
+    return { free: { limit: 10, period: false, take, settle }, settled };
+  };
+  /** The lent solver: 2Captcha, on the lender's key. */
+  const LENT = { OYA_CAPTCHA_API_KEY: 'operator-key', OYA_CAPTCHA_PROVIDER: '2captcha' };
+
+  it('asks for the account’s own key once the free solves are used, without calling the solver', async () => {
+    const calls = stubFetch(() => json({}));
+    const { free, settled } = lender(0);
+    const result = await handle(scriptedPage([[DETECT_JS, [FOUND]]]), { env: LENT, free });
+    assert.equal(result.error, 'Your 10 free solves are used. Add your own solver API key in Settings > Verification.');
+    assert.deepEqual([result.solved, result.method, calls.length, settled], [false, 'none', 0, []]);
+  });
+
+  it('tells a paid plan its solves for the billing period are used', async () => {
+    const free = { ...lender(0).free, limit: 5000, period: true };
+    const result = await handle(scriptedPage([[DETECT_JS, [FOUND]]]), { env: LENT, free });
+    assert.equal(
+      result.error,
+      'Your plan’s 5,000 CAPTCHA solves for this billing period are used. Add your own solver API key in Settings > Verification.'.replace(
+        '’',
+        "'",
+      ),
+    );
+  });
+
+  it('counts a lent solve once the solver returns a token', async () => {
+    stubFetch((url) =>
+      url.endsWith('/createTask') ? json({ taskId: 't' }) : json({ status: 'ready', solution: { token: 'tok' } }),
+    );
+    const evaluate = scriptedPage([
+      [DETECT_JS, [FOUND]],
+      [applyTokenJS('turnstile', 'tok'), [{ placed: true }]],
+    ]);
+    const { free, settled } = lender(1);
+    const pending = handle(evaluate, { env: LENT, free });
+    await advance(CAPTCHA_POLL_MS);
+    assert.equal((await pending).solved, true);
+    assert.deepEqual(settled, [true]);
+  });
+
+  it('does not count a lent solve that failed, and never names the lender’s solver, key or balance', async () => {
+    stubFetch(() => json({ errorId: 10, errorCode: 'ERROR_ZERO_BALANCE' }));
+    const { free, settled } = lender(1);
+    const result = await handle(scriptedPage([[DETECT_JS, [FOUND]]]), { env: LENT, free });
+    assert.equal(
+      result.error,
+      'Free solves are unavailable right now. Add your own solver API key in Settings > Verification.',
+    );
+    assert.deepEqual(settled, [false]);
+  });
+
+  it('reports a page problem on a lent solve in its own words, since a key of their own would not fix it', async () => {
+    const { free, settled } = lender(1);
+    const page = scriptedPage([[DETECT_JS, [{ ...FOUND, sitekey: '' }]]]);
+    const result = await handle(page, { env: LENT, free });
+    assert.deepEqual([result.error, settled], ['No sitekey found for the challenge', [false]]);
+  });
+
+  it('says a free solve does not cover hCaptcha, and does not count it', async () => {
+    const calls = stubFetch(() => json({}));
+    const { free, settled } = lender(1);
+    const page = scriptedPage([[DETECT_JS, [{ ...FOUND, type: 'hcaptcha' }]]]);
+    const result = await handle(page, { env: LENT, free });
+    assert.equal(
+      result.error,
+      'Free solves do not cover hCaptcha. Add a CapSolver API key in Settings > Verification.',
+    );
+    assert.deepEqual([calls.length, settled], [0, [false]]);
   });
 });
 

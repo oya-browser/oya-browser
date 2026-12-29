@@ -147,9 +147,9 @@ async function checkpoint(run: RunContext) {
 }
 
 /** A CAPTCHA on the page solved by the solver or the provider; null when detection failed. */
-function tryCaptcha(run: RunContext, { browser }: PageContext) {
-  const env = keyConfig.captchaEnvFor(run.apiKey, browser?.provider);
-  const options = { providerSolves: NATIVE_CAPTCHA.includes(browser?.provider), env };
+async function tryCaptcha(run: RunContext, { browser }: PageContext) {
+  const lent = await keyConfig.captchaFor(run.apiKey);
+  const options = { providerSolves: NATIVE_CAPTCHA.includes(browser?.provider), ...lent };
   return captcha.handle(run.evaluate, options).catch(() => null);
 }
 

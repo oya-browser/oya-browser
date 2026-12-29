@@ -30,6 +30,7 @@ export const PUBLIC_PLANS: PublicPlan[] = [
     includes: [
       'Free desktop app',
       '500 agent steps a month',
+      '10 CAPTCHA solves to try',
       '1 cloud browser hour',
       '1 cloud browser at once',
       '5 self-hosted browsers at once',
@@ -48,6 +49,7 @@ export const PUBLIC_PLANS: PublicPlan[] = [
       '100 cloud browser hours',
       '1 GB of proxy',
       '5,000 agent steps',
+      '500 CAPTCHA solves',
       'Additional browser hours: $0.25/hour',
       'No BAA or SLA',
     ],
@@ -65,6 +67,7 @@ export const PUBLIC_PLANS: PublicPlan[] = [
       '500 cloud browser hours',
       '5 GB of proxy',
       '50,000 agent steps',
+      '5,000 CAPTCHA solves',
       'Additional browser hours: $0.25/hour',
       'Set up on a call with the founders: enterprise edition, SLA and BAA',
     ],

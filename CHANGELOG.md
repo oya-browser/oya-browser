@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.412](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.412) · 2026-12-29
+
 ### Added
 
 - CAPTCHA: on Oya Cloud, an account with no solver key of its own now has solves included, in any browser including the desktop app: 10 on Free to try it, 500 per billing period on Starter and 5,000 on Growth. After that the result asks you to add your own key in Settings > Verification. They cover reCAPTCHA and Cloudflare Turnstile, not hCaptcha.

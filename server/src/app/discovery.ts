@@ -23,13 +23,24 @@ function sendDiscovery(res: express.Response, root: string, fileName: string, co
   res.type(contentType).sendFile(fileName, { root, cacheControl: false });
 }
 
+/**
+ * Well-known files that need a route of their own, as [address, file under .well-known, type]: a file with no
+ * extension has no type of its own, and an alias has no file at its address.
+ */
+const WELL_KNOWN_ROUTES: [string, string, string][] = [
+  // OpenAI's plugin directory proves we own the domain by fetching this token, which must come back as plain text.
+  ['openai-apps-challenge', 'openai-apps-challenge', 'text/plain'],
+  // RFC 9727: one place that lists the REST API and the MCP server with their descriptions.
+  ['api-catalog', 'api-catalog', 'application/linkset+json'],
+  // Clients that look for an MCP server at the short address get the same card.
+  ['mcp.json', 'mcp/server-card.json', 'application/json'],
+];
+
 /** Mounts /.well-known static files and the A2A agent-card alias, falling through on miss for OAuth. */
 function mountWellKnown(router: express.Router, publicDir: string): void {
   const wellKnownDir = join(publicDir, '.well-known');
-  /** OpenAI's plugin directory proves we own the domain by fetching this token, which must come back as plain text. */
-  router.get('/.well-known/openai-apps-challenge', (_req, res) =>
-    sendDiscovery(res, wellKnownDir, 'openai-apps-challenge', 'text/plain'),
-  );
+  for (const [address, file, type] of WELL_KNOWN_ROUTES)
+    router.get(`/.well-known/${address}`, (_req, res) => sendDiscovery(res, wellKnownDir, file, type));
   /** Serves static /.well-known discovery files (e.g. agent.json) and falls through on miss. */
   router.use('/.well-known', express.static(wellKnownDir, { maxAge: WELL_KNOWN_MAX_AGE_MS }));
   /** Serves the A2A agent card under its renamed path. */

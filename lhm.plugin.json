@@ -1,0 +1,17 @@
+{
+  "artifacts": {
+    "npm": "@oya-ai/browser",
+    "pypi": "oya-browser"
+  },
+  "author": "OyadotAI",
+  "authorUrl": "https://github.com/oya-browser",
+  "category": "developer",
+  "cloudEndpoint": "https://oyabrowser.com/mcp/pool",
+  "description": "Real Chrome for coding agents over MCP: browse, replay playbooks, human takeover, HIPAA & BAA.",
+  "homepage": "https://oyabrowser.com",
+  "icon": "https://oyabrowser.com/icon.png",
+  "identifier": "oya-browser-oya-browser",
+  "name": "Oya Browser",
+  "tags": ["browser", "mcp", "playwright", "automation", "healthcare"],
+  "version": "1.0.413"
+}

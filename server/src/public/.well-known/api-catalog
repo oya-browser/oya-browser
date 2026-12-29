@@ -1,0 +1,19 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://oyabrowser.com/api",
+      "service-desc": [{ "href": "https://oyabrowser.com/openapi.json", "type": "application/json" }],
+      "service-doc": [
+        { "href": "https://oyabrowser.com/docs/api/reference", "type": "text/html" },
+        { "href": "https://oyabrowser.com/llms.txt", "type": "text/plain" }
+      ]
+    },
+    {
+      "anchor": "https://oyabrowser.com/mcp/pool",
+      "service-desc": [
+        { "href": "https://oyabrowser.com/.well-known/mcp/server-card.json", "type": "application/json" }
+      ],
+      "service-doc": [{ "href": "https://oyabrowser.com/docs/mcp", "type": "text/html" }]
+    }
+  ]
+}

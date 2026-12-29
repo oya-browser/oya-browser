@@ -1,0 +1,26 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "identifier": "https://oyabrowser.com",
+    "displayName": "Oya Browser",
+    "documentationUrl": "https://oyabrowser.com/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:oyabrowser.com:mcp:oya-browser",
+      "displayName": "Oya Browser",
+      "type": "application/mcp-server-card+json",
+      "description": "Real Chrome for coding agents over MCP: browse, replay playbooks, human takeover, HIPAA & BAA.",
+      "tags": ["browser", "mcp", "playwright", "automation", "healthcare"],
+      "url": "https://oyabrowser.com/.well-known/mcp/server-card.json"
+    },
+    {
+      "identifier": "urn:air:oyabrowser.com:a2a:oya-browser",
+      "displayName": "Oya Browser",
+      "type": "application/a2a-agent-card+json",
+      "description": "Real Chrome for AI agents, with persistent logins, playbooks, and human takeover.",
+      "tags": ["browser", "a2a", "automation"],
+      "url": "https://oyabrowser.com/.well-known/agent.json"
+    }
+  ]
+}

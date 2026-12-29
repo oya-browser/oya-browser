@@ -122,6 +122,47 @@ describe('discoveryRouter', () => {
     }
   });
 
+  it('serves ai-catalog.json pointing to the MCP server card matching server.json', async () => {
+    const manifest = JSON.parse(readFileSync(join(ROOT, 'server.json'), 'utf8'));
+    const catalogRes = await fetch(`${baseUrl}/.well-known/ai-catalog.json`);
+    assert.equal(catalogRes.status, Status.OK);
+    assert.match(catalogRes.headers.get('content-type') ?? '', /^application\/json/);
+    const catalog = await catalogRes.json();
+    assert.equal(catalog.specVersion, '1.0');
+    assert.equal(catalog.host.identifier, 'https://oyabrowser.com');
+    const mcpEntry = catalog.entries.find(
+      (entry: { type: string }) => entry.type === 'application/mcp-server-card+json',
+    );
+    assert.equal(mcpEntry?.url, 'https://oyabrowser.com/.well-known/mcp/server-card.json');
+
+    const cardRes = await fetch(`${baseUrl}/.well-known/mcp/server-card.json`);
+    assert.equal(cardRes.status, Status.OK);
+    assert.match(cardRes.headers.get('content-type') ?? '', /^application\/json/);
+    const card = await cardRes.json();
+    assert.equal(card.name, manifest.name);
+    assert.equal(card.version, manifest.version);
+    assert.equal(card.remotes[0].url, manifest.remotes[0].url);
+    assert.equal(card.description.length <= MAX_MCP_DESCRIPTION_CHARS, true);
+  });
+
+  it('serves the API catalog as a linkset whose descriptions are files this server answers', async () => {
+    const res = await fetch(`${baseUrl}/.well-known/api-catalog`);
+    assert.equal(res.status, Status.OK);
+    assert.match(res.headers.get('content-type') ?? '', /^application\/linkset\+json/);
+    const { linkset } = await res.json();
+    const described = linkset.flatMap((entry: { 'service-desc': { href: string }[] }) => entry['service-desc']);
+    for (const { href } of described) {
+      const local = await fetch(`${baseUrl}${new URL(href).pathname}`);
+      assert.equal(local.status, Status.OK, href);
+    }
+  });
+
+  it('serves the MCP server card at the short address too', async () => {
+    const short = await (await fetch(`${baseUrl}/.well-known/mcp.json`)).json();
+    const card = await (await fetch(`${baseUrl}/.well-known/mcp/server-card.json`)).json();
+    assert.deepEqual(short, card);
+  });
+
   it('answers OpenAI’s domain challenge with only the token, as plain text', async () => {
     const res = await fetch(`${baseUrl}/.well-known/openai-apps-challenge`);
     assert.equal(res.status, 200);

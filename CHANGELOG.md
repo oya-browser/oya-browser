@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Agents and AI search can find Oya from the site itself: an MCP server card at `/.well-known/mcp/server-card.json` and `/.well-known/mcp.json`, an AI catalog at `/.well-known/ai-catalog.json`, and an API catalog at `/.well-known/api-catalog` that points to the OpenAPI document. `llms.txt` lists them.
+
 ## [1.0.413](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.413) · 2026-12-29
 
 ### Added

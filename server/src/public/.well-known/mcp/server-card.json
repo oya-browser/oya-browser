@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "io.github.oya-browser/oya-browser",
+  "title": "Oya Browser",
+  "description": "Real Chrome for coding agents over MCP: browse, replay playbooks, human takeover, HIPAA & BAA.",
+  "version": "1.0.413",
+  "websiteUrl": "https://oyabrowser.com",
+  "repository": {
+    "url": "https://github.com/oya-browser/oya-browser",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://oyabrowser.com/mcp/pool",
+      "supportedProtocolVersions": [
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26",
+        "2024-11-05",
+        "2024-10-07"
+      ]
+    }
+  ]
+}

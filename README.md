@@ -11,6 +11,7 @@
   <a href="https://discord.gg/wqSeXJPygn"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://mcptry.com/servers/io.github.OyadotAI/oya-browser"><img src="https://mcptry.com/badge/io.github.OyadotAI/oya-browser" alt="mcptry: live status and score"></a>
   <a href="https://glama.ai/mcp/servers/OyadotAI/oya-browser"><img src="https://glama.ai/mcp/servers/OyadotAI/oya-browser/badges/score.svg" alt="oya-browser/oya-browser MCP server"></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-oya-browser-oya-browser-a1bbdcad"><img src="https://mcp-index.tensorblock.co/v1/servers/github-oya-browser-oya-browser-a1bbdcad/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 <p align="center">

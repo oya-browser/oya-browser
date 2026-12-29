@@ -2,7 +2,7 @@
 import { SOC_2_LABEL, TRUST_CENTER_URL } from '@/lib/site';
 import Link from 'next/link';
 import { preload } from 'react-dom';
-import { HERO_POSTER, HIPAA_LABEL, foundersCall } from './content';
+import { HERO_CLAIM, HERO_LEAD, HERO_POSTER, HIPAA_LABEL, foundersCall } from './content';
 import { Clock3, ShieldCheck } from 'lucide-react';
 import { Arrow } from './arrow';
 import { RecordedDemo } from './recorded-demo';
@@ -61,15 +61,11 @@ export function Hero() {
           <Reveal preset="intro">
             <p className={styles.eyebrow}>For healthtech and RCM technology teams</p>
             <h1 id="hero-h" className={styles.title}>
-              <span>Oya completes one payer portal case.</span>{' '}
-              <span className={styles.accent}>You keep the steps as code.</span>
+              <span>{HERO_CLAIM[0]}</span> <span className={styles.accent}>{HERO_CLAIM[1]}</span>
             </h1>
           </Reveal>
           <Reveal preset="intro" order={1} className={styles.copy}>
-            <p className={styles.lead}>
-              Start with a prior authorization, eligibility check or claim-status lookup, and Oya saves the successful
-              steps as a playbook you can replay with new inputs.
-            </p>
+            <p className={styles.lead}>{HERO_LEAD}</p>
             <Actions place="hero" />
             <TrustBadge />
           </Reveal>

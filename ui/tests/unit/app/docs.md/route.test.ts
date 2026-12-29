@@ -12,8 +12,10 @@ describe('GET /docs.md', () => {
   it('carries the desktop-first setup and bounded detection claims from rendered HTML into agent docs', async () => {
     serveDocsHtml();
     const body = await (await GET()).text();
-    expect(body.indexOf('### Desktop app')).toBeLessThan(body.indexOf('### Oya Cloud: servers, containers and CI'));
-    expect(body).toMatch(/start a new\s+agent session/);
+    expect(body.indexOf('### Connecting an agent on your computer')).toBeLessThan(
+      body.indexOf('### Connecting an agent on a server, in a container, or in CI'),
+    );
+    expect(body).toMatch(/Start a new session in your\s+agent/);
     expect(body).toContain('Sites can still require verification or block automation');
     expect(body).not.toContain('never flagged as a bot');
     expect(body).toContain('[Oya for coding agents](https://oyabrowser.com/browser-for-claude-code)');
@@ -26,17 +28,17 @@ describe('GET /docs.md', () => {
     expect(res.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
     expect(res.headers.get('link')).toBe('<https://oyabrowser.com/docs>; rel="canonical"');
     const body = await res.text();
-    expect(body).toContain('# A real browser for your agents.');
-    for (const heading of ['## Quickstart', '## Playbooks', '## REST API', '## WebSocket Protocol'])
+    expect(body).toContain('# HIPAA compliant agentic browser');
+    for (const heading of ['## Getting started with Oya Browser', '## Working with playbooks', '## Reference'])
       expect(body).toContain(heading);
   });
 
   it('keeps code blocks, tables and links, and drops the page chrome', async () => {
     serveDocsHtml();
     const body = await (await GET()).text();
-    expect(body).toContain('```\nnpm i @oya-ai/browser\n```');
+    expect(body).toContain('```\nnpm install @oya-ai/browser\n```');
     expect(body).toMatch(/^\| .+ \|\n\| --- \|/m);
-    expect(body).toContain('[console](https://oyabrowser.com/dashboard)');
+    expect(body).toContain('[https://oyabrowser.com/dashboard](https://oyabrowser.com/dashboard)');
     expect(body).not.toContain('View as Markdown');
     expect(body).not.toMatch(/^Copy$/m);
   });

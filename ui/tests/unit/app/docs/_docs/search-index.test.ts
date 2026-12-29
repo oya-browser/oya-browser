@@ -13,13 +13,17 @@ describe('searchDocs', () => {
   });
 
   it('finds a heading case-insensitively and jumps to its section', () => {
-    expect(searchDocs('mcp setup')![0]).toEqual({ id: 'mcp-setup', snippet: 'MCP Setup', tag: 'H2' });
+    expect(searchDocs('choosing a setup')![0]).toEqual({
+      id: 'choosing-a-setup',
+      snippet: 'Choosing a setup',
+      tag: 'H3',
+    });
   });
 
   it('cuts long entries around the match and marks the cuts', () => {
-    const hit = searchDocs('Electron markers')![0];
-    expect(hit.id).toBe('stealth');
-    expect(hit.snippet.startsWith('Removes Electron markers')).toBe(true);
+    const hit = searchDocs('agent does a task once')![0];
+    expect(hit.id).toBe('tutorial-record-a-workflow-with-the-sdk');
+    expect(hit.snippet.startsWith('In this tutorial, an agent does')).toBe(true);
     expect(hit.snippet.endsWith('...')).toBe(true);
   });
 
@@ -28,9 +32,9 @@ describe('searchDocs', () => {
   });
 
   it.each([
-    ['Connect to run live', 'showcase'],
-    ['Copy example', 'sdk-playground'],
-    ['Show and copy API key', 'create-key'],
+    ['Copy setup prompt', 'desktop-app'],
+    ['Start recording', 'step-2-record-the-task'],
+    ['Show and copy API key', 'setting-up'],
   ])('finds the dashboard action %s under its guide', (query, id) => {
     expect(searchDocs(query)?.some((hit) => hit.id === id)).toBe(true);
   });

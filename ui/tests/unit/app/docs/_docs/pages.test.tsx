@@ -37,7 +37,7 @@ describe('DOC_PAGES', () => {
   });
 
   it('finds a part by slug, and nothing for an unknown one', () => {
-    expect(docPage('sdk')?.title).toBe('SDK');
+    expect(docPage('api')?.title).toBe('Reference');
     expect(docPage('nope')).toBeUndefined();
   });
 });
@@ -56,7 +56,7 @@ describe('DOC_TOPICS', () => {
   });
 
   it('finds a topic by slug, and nothing for the held part or an unknown one', () => {
-    expect(docTopic('sdk')?.topic.heading).toBe('TypeScript SDK for browser agents');
+    expect(docTopic('api')?.topic.heading).toBe('Reference: REST API, SDKs, CLI and webhooks');
     expect(docTopic(HELD)).toBeUndefined();
     expect(docTopic('nope')).toBeUndefined();
   });

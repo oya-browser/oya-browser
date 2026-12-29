@@ -62,7 +62,7 @@ test('landing is readable at desktop and mobile widths without changing the app 
   expect(await textOf('main')).not.toContain('\u2014');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Docs/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('A real browser for your agents.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('HIPAA compliant agentic browser');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
@@ -81,7 +81,7 @@ test('the footer links the downloads and the docs', async ({ page }) => {
 test('docs search and mobile navigation lead to readable sections', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('oya_theme', 'dark'));
   await page.goto('/docs');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('A real browser for your agents.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('HIPAA compliant agentic browser');
   await page.screenshot({ path: testInfo.outputPath('docs-desktop.png') });
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await page.waitForTimeout(200); // Capture the settled theme, after color transitions.

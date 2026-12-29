@@ -32,6 +32,7 @@ const COLUMNS: [string, [string, string][]][] = [
       ['Pricing', '/pricing'],
       ['Docs', '/docs'],
       ['Compare', '/vs'],
+      ['Benchmarks', 'https://browserwars.ai'],
       ['Book a demo', foundersCall],
     ],
   ],

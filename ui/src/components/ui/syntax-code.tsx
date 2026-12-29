@@ -9,10 +9,12 @@ import Prism from 'prismjs';
 import 'prismjs/components/prism-typescript';
 import 'prismjs/components/prism-json';
 import 'prismjs/components/prism-bash';
+import 'prismjs/components/prism-python';
+import 'prismjs/components/prism-toml';
 
 Prism.manual = true;
-/** The languages the console highlights; `plain` leaves prose as it is. */
-export type Language = 'typescript' | 'json' | 'bash' | 'plain';
+/** The languages the console highlights; `plain` leaves prose as it is. Python and TOML are never guessed, only named. */
+export type Language = 'typescript' | 'json' | 'bash' | 'python' | 'toml' | 'plain';
 
 /** Guesses the language: JSON by its opening bracket, shell by its first command. */
 function detect(code: string): Language {

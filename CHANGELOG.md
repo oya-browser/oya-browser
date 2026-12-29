@@ -6,15 +6,26 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- SDK: `oya.profiles.use("name")` returns the profile with that name, and creates it the first time. The profile it returns stores its own login and second factor (`profile.setCredentials`, `profile.setMfa`), and you pass it to `oya.browser.start({ profile })`. In Python it is `oya.profiles.use("name")` too, in `oya-browser` 0.3.3. `oya.personas` and the calls that take a profile ID work as before.
+
+### Changed
+
+- Docs: rewritten as six pages. Get started has four tutorials: connect your Playwright code, record a workflow with the SDK or in the browser, and sign in to a portal. Self-hosting now covers the production deployments for Docker, Amazon ECS, Kubernetes and Google Cloud. Old page addresses redirect to the page that now holds their subject.
+- Docs: body text is darker and easier to read, and Python and TOML samples are highlighted.
+
+### Fixed
+
+- CAPTCHA: a solver is sent the page's address without its query string or fragment, which could hold a reset token or personal details.
+- CAPTCHA: a solve on your plan's included solves that times out now counts, since the solver may still complete and charge for it.
+- CAPTCHA: clearing the solver through the API with `null` now drops the saved key, the same as choosing Manual in the console.
+
 ## [1.0.412](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.412) · 2026-12-29
 
 ### Added
 
 - CAPTCHA: on Oya Cloud, an account with no solver key of its own now has solves included, in any browser including the desktop app: 10 on Free to try it, 500 per billing period on Starter and 5,000 on Growth. After that the result asks you to add your own key in Settings > Verification. They cover reCAPTCHA and Cloudflare Turnstile, not hCaptcha.
-
-### Changed
-
-- CAPTCHA: cloud browsers no longer solve without limit on Oya's solver account; they use your plan's included solves. Add your own solver key to solve beyond them.
 
 ### Fixed
 

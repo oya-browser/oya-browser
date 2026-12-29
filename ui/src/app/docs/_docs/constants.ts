@@ -29,3 +29,8 @@ export const NEXT_DEFAULT_PORT = 3000;
 
 /** How far from the side menu's top or bottom edge the current link is kept, so its neighbours show too. */
 export const ACTIVE_LINK_MARGIN_PX = 96;
+
+/** The width every docs screenshot is saved at, in pixels. */
+export const FIGURE_WIDTH = 1600;
+/** The height every docs screenshot is saved at, in pixels. */
+export const FIGURE_HEIGHT = 690;

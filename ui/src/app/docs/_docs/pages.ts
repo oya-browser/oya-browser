@@ -30,9 +30,18 @@ export const DOC_PAGES: DocPage[] = [
     slug: 'getting-started',
     title: 'Get started',
     topic: {
-      heading: 'Quickstart, API keys and desktop sign-in',
+      heading: 'Getting started: set up, then four tutorials',
       description:
-        'Get your project API key, run an SDK example in the Playground, or record and replay a task from your terminal.',
+        'Create an account, get your API key and install the SDK. Then connect your Playwright code, record a workflow from the SDK or in the browser, or sign in to a portal.',
+    },
+  },
+  {
+    slug: 'mcp',
+    title: 'Coding agents',
+    topic: {
+      heading: 'MCP setup for Claude Code, Cursor and Codex',
+      description:
+        'Give Claude Code, Codex, Cursor or a chat app a real browser over MCP: on your computer with Oya Desktop, on a server with an API key, or as a connector.',
     },
   },
   {
@@ -41,61 +50,16 @@ export const DOC_PAGES: DocPage[] = [
     topic: {
       heading: 'Playbooks: record once, replay with no model',
       description:
-        'A playbook is a task the agent did once, kept as Playwright code. Variables and secrets, healing when a page changes, signing in on replay, export and background runs.',
-    },
-  },
-  {
-    slug: 'sdk',
-    title: 'SDK',
-    topic: {
-      heading: 'TypeScript SDK for browser agents',
-      description:
-        'Try the examples in SDK Playground, copy a complete Node.js program, and use @oya-ai/browser to start and close a cloud browser.',
-    },
-  },
-  {
-    slug: 'cli',
-    title: 'CLI',
-    topic: {
-      heading: 'CLI: drive a browser from your terminal',
-      description:
-        'The oya command line: save an API key, choose a model and a browser provider, start a browser and drive it from a terminal.',
-    },
-  },
-  {
-    slug: 'mcp',
-    title: 'MCP setup',
-    topic: {
-      heading: 'MCP setup for Claude Code, Cursor and Codex',
-      description:
-        'Connect Claude Code, Codex or Cursor to the Oya desktop app, then start a new agent session. For servers and CI, configure authenticated Oya Cloud MCP instead.',
-    },
-  },
-  {
-    slug: 'mcp-tools',
-    title: 'MCP tools',
-    topic: {
-      heading: 'MCP tools reference',
-      description:
-        'Every Oya Browser MCP tool with its parameters: analyze_page, navigate, click, type, press_key, screenshot, scroll, tabs, wait and the rest.',
+        'Replay a saved task as Playwright code with new inputs and no model. Variables and secrets, repair when a page changes, export and background runs.',
     },
   },
   {
     slug: 'identity',
-    title: 'Identity',
+    title: 'Profiles and logins',
     topic: {
-      heading: 'Personas, CAPTCHA and MFA',
+      heading: 'Profiles, logins, CAPTCHA and MFA',
       description:
-        'A persona is one identity: a fingerprint, a cookie jar and a proxy, bound together. How to create one, rotate between personas, solve CAPTCHAs and complete MFA.',
-    },
-  },
-  {
-    slug: 'anonymity',
-    title: 'Stealth and anonymity',
-    topic: {
-      heading: 'Stealth, fingerprints and proxies',
-      description:
-        'How Oya Browser gives each profile its own fingerprint, proxy and cookie store, what the stealth layer does, and how to choose a persona.',
+        'A profile is one identity: its device, its cookies and its logins. Get one by name, store a login and a second factor on it, and choose its device and proxy.',
     },
   },
   {
@@ -104,30 +68,21 @@ export const DOC_PAGES: DocPage[] = [
     topic: {
       heading: 'Self-hosting: the whole stack in your network',
       description:
-        'Install the Oya stack with Docker, connect your SDK or CLI, and check the requirements and cloud browser limit for a self-hosted deployment.',
+        'Install the Oya stack with Docker, point your SDK or CLI at it, and check the limits and updates of a self-hosted deployment.',
+    },
+  },
+  {
+    slug: 'api',
+    title: 'Reference',
+    topic: {
+      heading: 'Reference: REST API, SDKs, CLI and webhooks',
+      description:
+        'The OpenAPI document and the interactive reference, requests and errors, SDK operations for JavaScript and Python, the CLI, usage and signed webhooks.',
     },
   },
   // No topic page yet: this section says things about other vendors that Oya cannot check, which is fine in a
   // reference but not on a page built to rank. It gets one when the section is rewritten.
   { slug: 'control-plane', title: 'Control plane' },
-  {
-    slug: 'dashboard',
-    title: 'Dashboard',
-    topic: {
-      heading: 'Project dashboard, Showcase and settings',
-      description:
-        'Find your project key, watch a Showcase recording, run it live on Oya Desktop, manage browsers and assistants, and configure your project.',
-    },
-  },
-  {
-    slug: 'api',
-    title: 'REST and WebSocket API',
-    topic: {
-      heading: 'REST and WebSocket API reference',
-      description:
-        'Every Oya Browser REST route under /api, the command API with examples, and the WebSocket protocol browsers connect over.',
-    },
-  },
 ];
 
 /** A part that has its own page. */

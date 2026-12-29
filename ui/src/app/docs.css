@@ -54,8 +54,13 @@
   }
 }
 
+/* Body text is ink, not grey: on the warm page grey prose read as grey on grey. Grey is kept for the lede and labels. */
 .docs-page main {
-  color: var(--secondary);
+  color: var(--foreground);
+}
+.docs-page main :is(td, pre),
+.docs-page main :not(pre) > code {
+  color: var(--foreground);
 }
 /* Docs prose: a comfortable size and a line short enough to read without losing your place. */
 .docs-page main p,

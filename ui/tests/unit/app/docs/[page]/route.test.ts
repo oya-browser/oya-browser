@@ -26,24 +26,24 @@ describe('GET /docs/<slug>.md', () => {
     });
   }
 
-  it('carries the try-it prompts in the MCP page as fenced code', async () => {
+  it('carries the prompt to try in the coding agents page as fenced code', async () => {
     serveDocsHtml();
     const body = await (await get('mcp.md')).text();
     const fences = body.match(/```[\s\S]*?```/g) ?? [];
-    expect(fences.some((fence) => fence.includes('instead of Chrome'))).toBe(true);
-    expect(body).toContain('### Try it');
+    expect(fences.some((fence) => fence.includes('Using Oya only'))).toBe(true);
+    expect(body).toContain('### Connecting an agent on your computer');
   });
 
   it('cuts each part from its own section only', async () => {
     serveDocsHtml();
-    const sdk = await (await get('sdk.md')).text();
-    expect(sdk).toContain('## SDK');
-    expect(sdk).not.toContain('## Quickstart');
+    const reference = await (await get('api.md')).text();
+    expect(reference).toContain('## Reference');
+    expect(reference).not.toContain('## Getting started with Oya Browser');
   });
 
   it('points each twin at its own topic page as canonical, or at /docs when it has none', async () => {
     serveDocsHtml();
-    expect((await get('sdk.md')).headers.get('link')).toBe('<https://oyabrowser.com/docs/sdk>; rel="canonical"');
+    expect((await get('api.md')).headers.get('link')).toBe('<https://oyabrowser.com/docs/api>; rel="canonical"');
     expect((await get('control-plane.md')).headers.get('link')).toBe('<https://oyabrowser.com/docs>; rel="canonical"');
   });
 
@@ -56,7 +56,7 @@ describe('GET /docs/<slug>.md', () => {
 
   it('answers a path without .md with a 404', async () => {
     serveDocsHtml();
-    expect((await get('sdk')).status).toBe(404);
+    expect((await get('api')).status).toBe(404);
   });
 
   it('answers 502 when the docs page cannot be rendered', async () => {
@@ -64,6 +64,6 @@ describe('GET /docs/<slug>.md', () => {
       'fetch',
       vi.fn(async () => new Response('down', { status: 500 })),
     );
-    expect((await get('sdk.md')).status).toBe(502);
+    expect((await get('api.md')).status).toBe(502);
   });
 });

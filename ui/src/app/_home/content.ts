@@ -15,6 +15,13 @@ export const discord = 'https://discord.gg/wqSeXJPygn';
 /** A call with the founders, booked on Calendly. */
 export const foundersCall = 'https://calendly.com/d/dvrm-r65-kkx/oya-founder-call';
 
+/** The landing headline, in its two halves. The docs open with the same words, so the two cannot drift apart. */
+export const HERO_CLAIM = ['Oya completes one payer portal case.', 'You keep the steps as code.'] as const;
+
+/** The sentence under the landing headline, which the docs also open with. */
+export const HERO_LEAD =
+  'Start with a prior authorization, eligibility check or claim-status lookup, and Oya saves the successful steps as a playbook you can replay with new inputs.';
+
 /** The hero recording's poster. One name, because the hero preloads the exact file the video shows first. */
 export const HERO_POSTER = '/prior-auth-poster.webp';
 

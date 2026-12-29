@@ -44,6 +44,13 @@ describe('docsMarkdown', () => {
     ).toBe('kept\n');
   });
 
+  it('writes a screenshot as what it shows', () => {
+    const md = docsMarkdown(
+      '<main><img alt="The Browsers page." src="/docs/a.png"/><img alt="" src="/b.png"/></main>',
+    ).full;
+    expect(md).toBe('*The Browsers page.*\n');
+  });
+
   it('decodes character references', () => {
     expect(md('<p>Claude Desktop&#x27;s &quot;config&quot; &amp; more&#8230;</p>')).toBe(
       `Claude Desktop's "config" & more…\n`,

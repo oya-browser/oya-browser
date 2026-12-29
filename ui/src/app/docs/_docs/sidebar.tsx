@@ -12,23 +12,19 @@ import {
   ArrowLeft,
   ChevronRight,
   BookOpen,
-  Terminal,
   Code,
-  Globe,
-  Shield,
   Users,
   Layers,
-  Package,
   Repeat,
   Rocket,
   Server,
-  Wrench,
 } from 'lucide-react';
 import { useDocsNav } from './nav';
+import { NAV_LINKS, type NavLink } from './nav-links';
 import type { DocsSearch } from './use-docs-search';
 
 /** A sidebar link: [section id, label], or the link to the interactive API reference. */
-type NavEntry = [string, string] | 'swagger';
+type NavEntry = NavLink | 'swagger';
 
 /** A group of sidebar links. */
 interface NavGroup {
@@ -42,109 +38,22 @@ interface NavGroup {
   links: NavEntry[];
 }
 
+/** A part's group: its heading links to its page, and its links are its own headings. */
+const part = (icon: typeof Layers, label: string, topic: string, more: NavEntry[] = []): NavGroup => ({
+  icon,
+  label,
+  topic,
+  links: [...NAV_LINKS[topic], ...more],
+});
+
 /** Every sidebar group, in page order: what a developer reaches for first comes first. */
 const NAV_GROUPS: NavGroup[] = [
-  {
-    icon: Rocket,
-    label: 'Get started',
-    topic: 'getting-started',
-    links: [
-      ['quickstart', 'Quickstart'],
-      ['create-key', 'API keys'],
-      ['download', 'Desktop sign-in'],
-      ['connect', 'Connect a desktop browser'],
-    ],
-  },
-  {
-    icon: Repeat,
-    label: 'Playbooks',
-    topic: 'playbooks',
-    links: [
-      ['playbooks', 'Record and replay'],
-      ['playbook-variables', 'Variables and secrets'],
-      ['free-text-fields', 'Free-text fields'],
-      ['healing', 'When a page changes'],
-      ['replay-sign-in', 'Signing in on replay'],
-      ['playwright-code', 'The Playwright code'],
-      ['export-import', 'Export and import'],
-      ['background-runs', 'Background runs'],
-    ],
-  },
-  {
-    icon: Package,
-    label: 'SDK',
-    topic: 'sdk',
-    links: [
-      ['sdk', 'TypeScript SDK'],
-      ['sdk-playground', 'SDK Playground'],
-    ],
-  },
-  { icon: Terminal, label: 'CLI', topic: 'cli', links: [['cli', 'Commands']] },
-  {
-    icon: BookOpen,
-    label: 'MCP',
-    topic: 'mcp',
-    links: [
-      ['mcp-setup', 'Setup'],
-      ['desktop-app', 'Desktop app'],
-      ['cursor', 'Cursor'],
-      ['claude-code', 'Claude Code'],
-      ['codex', 'Codex'],
-      ['claude-ai', 'claude.ai and Claude Desktop'],
-      ['chatgpt', 'ChatGPT'],
-      ['try-it', 'Try it'],
-    ],
-  },
-  {
-    icon: Wrench,
-    label: 'MCP tools',
-    topic: 'mcp-tools',
-    links: [
-      ['analyze_page', 'analyze_page'],
-      ['navigate', 'navigate'],
-      ['click', 'click'],
-      ['type', 'type'],
-      ['press_key', 'press_key'],
-      ['screenshot', 'screenshot'],
-      ['scroll', 'scroll'],
-      ['tabs', 'Tab management'],
-      ['wait', 'wait'],
-      ['more-tools', 'More tools'],
-    ],
-  },
-  {
-    icon: Users,
-    label: 'Identity',
-    topic: 'identity',
-    links: [
-      ['personas', 'Personas'],
-      ['rotation', 'Rotation'],
-      ['captcha', 'CAPTCHA'],
-      ['mfa', 'MFA'],
-    ],
-  },
-  {
-    icon: Shield,
-    label: 'Stealth',
-    topic: 'anonymity',
-    links: [
-      ['anonymity', 'Overview'],
-      ['fingerprint', 'Fingerprint Spoofing'],
-      ['proxy-support', 'Proxy Support'],
-      ['stealth', 'Anti-Detection'],
-      ['choosing-a-persona', 'Choosing a persona'],
-    ],
-  },
-  {
-    icon: Server,
-    label: 'Self-hosting',
-    topic: 'self-hosting',
-    links: [
-      ['self-hosting', 'Install'],
-      ['self-hosting-connect', 'Point your code at it'],
-      ['self-hosting-settings', 'Settings that matter'],
-    ],
-  },
+  part(Rocket, 'Get started', 'getting-started'),
+  part(BookOpen, 'Coding agents', 'mcp'),
+  part(Repeat, 'Playbooks', 'playbooks'),
+  part(Users, 'Profiles and logins', 'identity'),
+  part(Server, 'Self-hosting', 'self-hosting'),
+  part(Code, 'Reference', 'api', ['swagger']),
   {
     icon: Layers,
     label: 'Architecture',
@@ -153,28 +62,6 @@ const NAV_GROUPS: NavGroup[] = [
       ['comparison', 'Why Oya'],
       ['routing-failover', 'Routing & Failover'],
       ['stealth-benchmarks', 'Stealth Benchmarks'],
-    ],
-  },
-  {
-    icon: Globe,
-    label: 'Console',
-    topic: 'dashboard',
-    links: [
-      ['dashboard-overview', 'Overview'],
-      ['showcase', 'Showcase'],
-      ['live-view', 'Live View'],
-      ['settings', 'Settings'],
-    ],
-  },
-  {
-    icon: Code,
-    label: 'API reference',
-    topic: 'api',
-    links: [
-      ['rest-api', 'REST API'],
-      ['command-api', 'Command Reference'],
-      'swagger',
-      ['websocket', 'WebSocket Protocol'],
     ],
   },
 ];
@@ -327,7 +214,7 @@ function SearchResults({ search }: SearchProps) {
   );
 }
 
-/** Home, console, llms.txt and the search hint. */
+/** Home, console, the benchmark site, llms.txt and the search hint. */
 function SidebarFooter() {
   return (
     <div className="mt-auto pt-5 border-t border-border space-y-1.5">
@@ -340,6 +227,12 @@ function SidebarFooter() {
       >
         <ChevronRight className="w-3 h-3" /> Open Dashboard
       </Link>
+      <a
+        href="https://browserwars.ai"
+        className="flex items-center gap-1.5 text-xs text-text-dim hover:text-text transition-colors"
+      >
+        <ChevronRight className="w-3 h-3" /> Benchmarks
+      </a>
       <a href="/llms.txt" className="block text-[11px] text-text-dim/60 hover:text-text-dim transition-colors mt-2">
         llms.txt (plain text for AI)
       </a>

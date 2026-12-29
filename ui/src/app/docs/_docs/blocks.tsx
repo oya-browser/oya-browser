@@ -5,10 +5,12 @@
 'use client';
 
 import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { Copy, Check } from 'lucide-react';
-import SyntaxCode from '@/components/ui/syntax-code';
-import { COPIED_RESET_MS } from './constants';
+import SyntaxCode, { type Language } from '@/components/ui/syntax-code';
+import { useDocsNav } from './nav';
+import { COPIED_RESET_MS, FIGURE_HEIGHT, FIGURE_WIDTH } from './constants';
 
 /** A section heading's props. */
 interface HeadingProps extends PropsWithChildren {
@@ -47,6 +49,60 @@ export function SubHeading({ id, children }: SubHeadingProps) {
   );
 }
 
+/** A topic inside a part: an h3 the sidebar links to. Larger than SubHeading, which sits under it in older parts. */
+export function TopicHeading({ id, children }: SubHeadingProps) {
+  return (
+    <h3 id={id} className="text-[19px] font-semibold mt-10 mb-3 text-text scroll-mt-28">
+      {children}
+    </h3>
+  );
+}
+
+/** A step or sub-topic under a TopicHeading: an h4 with an anchor, so a link can land on one step of a tutorial. */
+export function StepHeading({ id, children }: SubHeadingProps) {
+  return (
+    <h4 id={id} className="text-base font-semibold mt-7 mb-2 text-text scroll-mt-28">
+      {children}
+    </h4>
+  );
+}
+
+/** The title of a procedure or a list ("To get your API key", "Prerequisites"): bold, with no anchor. */
+export function Label({ children }: PropsWithChildren) {
+  return <p className="mt-5 mb-2 font-semibold text-text">{children}</p>;
+}
+
+/** A bulleted list. */
+export function Bullets({ children }: PropsWithChildren) {
+  return <ul className="mb-4 list-disc space-y-1.5 pl-6">{children}</ul>;
+}
+
+/** The numbered steps of a procedure. */
+export function Numbered({ children }: PropsWithChildren) {
+  return <ol className="mb-4 list-decimal space-y-2 pl-6">{children}</ol>;
+}
+
+/** A screenshot's props. */
+interface FigureProps {
+  /** Its path under /public. */
+  src: string;
+  /** What it shows, for a reader who cannot see it; the Markdown twin carries this in its place. */
+  alt: string;
+}
+
+/** A console screenshot, framed like a code block. Every one is saved at the same size, so nothing shifts as it loads. */
+export function Figure({ src, alt }: FigureProps) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={FIGURE_WIDTH}
+      height={FIGURE_HEIGHT}
+      className="my-5 h-auto w-full rounded-xl border border-border"
+    />
+  );
+}
+
 /** Code inside a sentence. */
 export function InlineCode({ children }: PropsWithChildren) {
   return <code className="bg-bg-elevated px-1.5 py-0.5 rounded text-sm font-mono text-text-muted">{children}</code>;
@@ -60,10 +116,12 @@ interface CodeBlockProps {
   label?: string;
   /** Prose to paste, such as a prompt: shown as written, not highlighted as code. */
   plain?: boolean;
+  /** The language, when it is one the highlighter cannot guess (Python, TOML). */
+  language?: Language;
 }
 
 /** A highlighted example with a copy button, and a manual fallback when the clipboard is refused. */
-export function CodeBlock({ children, label = 'Example', plain }: CodeBlockProps) {
+export function CodeBlock({ children, label = 'Example', plain, language }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   /** Copies the code; "Copied" shows for a moment. */
@@ -85,7 +143,7 @@ export function CodeBlock({ children, label = 'Example', plain }: CodeBlockProps
         </button>
       </div>
       <pre tabIndex={0} className="overflow-x-auto p-5 text-[13.5px] font-mono leading-[1.75]">
-        <SyntaxCode code={children} language={plain ? 'plain' : undefined} />
+        <SyntaxCode code={children} language={plain ? 'plain' : language} />
       </pre>
       {error && (
         <p role="status" className="px-5 pb-3 text-xs text-text-muted">
@@ -142,6 +200,18 @@ export function InlineAnchor({ onClick, children }: InlineAnchorProps) {
       {children}
     </button>
   );
+}
+
+/** A jump's props. */
+interface JumpProps extends PropsWithChildren {
+  /** The id of the heading it goes to, in any part of the docs. */
+  to: string;
+}
+
+/** A link to another part of the docs. On a topic page, where that part is not shown, it opens the full docs there. */
+export function Jump({ to, children }: JumpProps) {
+  const { navigate } = useDocsNav();
+  return <InlineAnchor onClick={() => navigate(to)}>{children}</InlineAnchor>;
 }
 
 /** A table's props. */

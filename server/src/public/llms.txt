@@ -46,7 +46,7 @@ Over OAuth (claude.ai, ChatGPT) it serves 10 tools on a self-starting browser: n
 `POST https://oyabrowser.com/mcp/pool` (`Authorization: Bearer $OYA_API_KEY`) serves 33 model-visible tools:
 analyze_page, navigate, click, type, screenshot, press_key, handle_dialog, scroll, wait, click_coordinates, mouse_move, double_click, keyboard_type, drag, select_option, run_script, wait_for, find, hover, go_back, go_forward, reload, solve_captcha, sign_in, complete_mfa, list_saved_logins, list_playbooks, run_playbook, run_task, show_browser, start_browser, stop_browser, pool_status.
 
-There, after browsing call show_browser once with the final browser ID. The pool and /mcp/{BROWSER_ID} use cloud browsers only. Desktop MCP is local at http://127.0.0.1:47321/mcp. Other tab tools, read_elements, read_console and read_network are per-browser tools. See https://oyabrowser.com/docs/mcp-tools
+There, after browsing call show_browser once with the final browser ID. The pool and /mcp/{BROWSER_ID} use cloud browsers only. Desktop MCP is local at http://127.0.0.1:47321/mcp. Other tab tools, read_elements, read_console and read_network are per-browser tools. See https://oyabrowser.com/docs/mcp
 
 Cloud calls require an Oya API key or supported OAuth sign-in. Tool discovery is public. Claim a signup key before starting cloud browsers. In SDK code, stop cloud browsers in finally.
 
@@ -58,18 +58,13 @@ Cookies and personas are scoped to the API key; browsers sharing a persona share
 
 - [Complete docs in one file](https://oyabrowser.com/llms-full.txt): full SDK, CLI, playbooks, MCP, personas, self-hosting and API reference
 - [All docs (Markdown)](https://oyabrowser.com/docs.md): also served from https://oyabrowser.com/docs with `Accept: text/markdown`
-- [Get started](https://oyabrowser.com/docs/getting-started.md): quickstart, API keys, desktop sign-in
-- [Playbooks](https://oyabrowser.com/docs/playbooks.md): Playwright replay, JSON exports, timed pause, step repair
-- [SDK](https://oyabrowser.com/docs/sdk.md): TypeScript and Python SDK reference
-- [CLI](https://oyabrowser.com/docs/cli.md): terminal commands and automation
-- [MCP setup](https://oyabrowser.com/docs/mcp.md): Claude Code, Cursor, Codex, Claude Desktop and OAuth connectors
-- [MCP tools](https://oyabrowser.com/docs/mcp-tools.md): every tool and parameter
-- [Identity](https://oyabrowser.com/docs/identity.md): personas, agent instructions, CAPTCHA and sealed MFA
-- [Stealth and anonymity](https://oyabrowser.com/docs/anonymity.md): fingerprints, proxies and benchmarks
-- [Self-hosting](https://oyabrowser.com/docs/self-hosting.md): Docker, Kubernetes, ECS and GKE in your own network
+- [Get started](https://oyabrowser.com/docs/getting-started.md): set up, then four tutorials: Playwright over CDP, record with the SDK, record in the browser, sign in to a portal
+- [Coding agents](https://oyabrowser.com/docs/mcp.md): MCP setup for Claude Code, Cursor, Codex, Claude Desktop and chat connectors
+- [Playbooks](https://oyabrowser.com/docs/playbooks.md): Playwright replay, variables and secrets, step repair, export, background runs
+- [Profiles and logins](https://oyabrowser.com/docs/identity.md): profiles, stored logins, CAPTCHA, sealed MFA, device and proxy
+- [Self-hosting](https://oyabrowser.com/docs/self-hosting.md): install the stack in your own network
+- [Reference](https://oyabrowser.com/docs/api.md): REST API, SDK operations, Python SDK, CLI, usage and webhooks
 - [Control plane](https://oyabrowser.com/docs/control-plane.md): routing across Oya Cloud, Browserbase, Steel, Anchor and Browser Use
-- [Dashboard](https://oyabrowser.com/docs/dashboard.md): live view, human takeover, providers and settings
-- [REST and WebSocket API](https://oyabrowser.com/docs/api.md): endpoints, commands and WebSocket protocol
 
 ## Machine-readable
 

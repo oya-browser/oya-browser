@@ -1,400 +1,692 @@
 /**
- * Docs: get started (the quickstart, API keys, desktop sign-in and connecting),
- * and the SDK and CLI references.
+ * Docs: get started. Covers setting up an account, a key and the SDK, then four tutorials: Playwright over CDP, recording with the SDK, recording in the desktop app, and signing in to a portal.
  */
 'use client';
 
 import type { ReactNode } from 'react';
-import { browserDownloads, thanksHref } from '@/lib/browser-downloads';
 import {
   CodeBlock,
-  InlineAnchor,
   InlineCode,
   InlineLink,
   NoteBox,
-  SectionHeading,
-  Step,
-  Table,
   WarnBox,
+  SectionHeading,
+  TopicHeading,
+  StepHeading,
+  Label,
+  Bullets,
+  Numbered,
+  Figure,
+  Jump,
+  Table,
 } from '../_docs/blocks';
-import { useDocsNav } from '../_docs/nav';
 
-/** Rows of a table in the Desktop Sign-in section. */
-const DOWNLOAD_ROWS_1: ReactNode[][] = [
+/** A sample in the "Setting up" section. */
+const SETTING_UP_CODE = `export OYA_API_KEY=oya_...`;
+
+/** A sample in the "Setting up" section. */
+const SETTING_UP_CODE_2 = `npm install @oya-ai/browser`;
+
+/** The rows of a table in the "Choosing a tutorial" section. */
+const CHOOSING_A_TUTORIAL_ROWS: ReactNode[][] = [
   [
-    'macOS (Intel + Apple Silicon)',
-    <a
-      key="mac"
-      data-track="download_clicked"
-      data-track-label="macOS"
-      data-track-place="docs"
-      href={thanksHref(browserDownloads[0])}
-      className="text-accent hover:text-accent-hover transition-colors"
-    >
-      Oya Browser.dmg
-    </a>,
+    'Connect your Playwright code',
+    'Teams that already have Playwright scripts and need a browser to run them on',
+    'One changed line',
   ],
   [
-    'Windows (x64)',
-    <a
-      key="win"
-      data-track="download_clicked"
-      data-track-label="Windows"
-      data-track-place="docs"
-      href={thanksHref(browserDownloads[1])}
-      className="text-accent hover:text-accent-hover transition-colors"
-    >
-      Oya Browser.exe
-    </a>,
+    'Record a workflow with the SDK',
+    'Developers who automate a workflow from code',
+    <span key="1-2">
+      A prompt, and then <InlineCode>play()</InlineCode>
+    </span>,
   ],
+  [
+    'Record a workflow in the browser',
+    'The person who does the task today, with no code',
+    'Nothing. You do the task once.',
+  ],
+  ['Sign in to a portal', 'Any workflow that starts behind a login', 'A stored login and a prompt'],
 ];
 
-/** Rows of a table in the Connect section. */
-/** The first run: do a task once with the model, save it, replay it without. */
-const FIRST_RUN = `import { Oya } from "@oya-ai/browser";
+/** A sample in the "Tutorial: Connect your Playwright code" section. */
+const TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE = `import { chromium } from "playwright-core";
+import { Oya } from "@oya-ai/browser";
 
-const oya = new Oya();                          // reads OYA_API_KEY
-const browser = await oya.browser.start({ provider: "oya-cloud" });
-
+const browser = await new Oya().browser.start({ provider: "oya-cloud" });
 try {
-  // 1. Do the task once, in plain language. The model works it out.
-  await browser.ask(
-    "On https://httpbin.org/forms/post order a medium pizza for {{name}} and submit it.",
-    { data: { name: "Ada Lovelace" } },
-  );
+  const cdp = await chromium.connectOverCDP(browser.cdpUrl);
+  const page = await cdp.contexts()[0].newPage();
 
-  // 2. Save that run as a playbook: Playwright steps, with your values as variables.
-  const playbook = await browser.toPlaybook("pizza-order");
-  console.log(playbook.variables);              // the inputs play() takes
+  await page.goto("https://example.com"); // your existing script goes here
+  console.log(await page.title());
 
-  // 3. Replay it with new values. No model, no tokens.
-  console.log(await browser.play("pizza-order", { name: "Grace Hopper" }, { autoHeal: false }));
+  await cdp.close();
 } finally {
-  await browser.close();                        // stop paying for it, even on an error
+  await browser.stop();
 }`;
 
-/** The Quickstart section: three steps from nothing to a replayed playbook. */
-function Quickstart() {
+/** A sample in the "Tutorial: Connect your Playwright code" section. */
+const TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_2 = `from oya_browser import Oya
+from playwright.sync_api import sync_playwright
+
+with Oya().browser.start(provider="oya-cloud") as browser, sync_playwright() as playwright:
+    cdp = playwright.chromium.connect_over_cdp(browser.cdp_url)
+    page = cdp.contexts[0].new_page()
+
+    page.goto("https://example.com")  # your existing script goes here
+    print(page.title())
+
+    cdp.close()`;
+
+/** A sample in the "Tutorial: Connect your Playwright code" section. */
+const TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_3 = `node connect.mjs`;
+
+/** A sample in the "Tutorial: Connect your Playwright code" section. */
+const TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_4 = `Example Domain`;
+
+/** A sample in the "Tutorial: Connect your Playwright code" section. */
+const TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_5 = `npx @oya-ai/cli ls
+npx @oya-ai/cli rm <browser-id>`;
+
+/** A sample in the "Tutorial: Record a workflow with the SDK" section. */
+const TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE = `import { Oya } from "@oya-ai/browser";
+
+const browser = await new Oya().browser.start();
+try {
+  await browser.ask("Go to https://httpbin.org/forms/post and order a large pizza for {{name}}.", {
+    data: { name: "Ada Lovelace" },
+  });
+
+  const playbook = await browser.toPlaybook("pizza-order");
+  console.log(playbook.code);
+
+  console.log(await browser.play("pizza-order", { name: "Grace Hopper" }));
+} finally {
+  await browser.stop();
+}`;
+
+/** A sample in the "Tutorial: Record a workflow with the SDK" section. */
+const TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_2 = `from oya_browser import Oya
+
+with Oya().browser.start() as browser:
+    browser.ask(
+        "Go to https://httpbin.org/forms/post and order a large pizza for {{name}}.",
+        data={"name": "Ada Lovelace"},
+    )
+
+    playbook = browser.to_playbook("pizza-order")
+    print(playbook["code"])
+
+    print(browser.play("pizza-order", {"name": "Grace Hopper"}))`;
+
+/** A sample in the "Tutorial: Record a workflow with the SDK" section. */
+const TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_3 = `node record.mjs`;
+
+/** A sample in the "Tutorial: Record a workflow with the SDK" section. */
+const TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_4 = `// Playbook "pizza-order", generated by Oya. browser.play("pizza-order") runs this file.
+export default async function run(page, vars = {}, oya, from = 1) {
+  vars = { ...{"size":"Large"}, ...vars };
+  ...
+      await page.goto("https://httpbin.org/forms/post");
+      await page.locator("input[name=\\"custname\\"]").first().fill(\`\${vars["name"]}\`);
+      await page.getByText(\`\${vars["size"]}\`, { exact: true }).first().click();
+      await page.getByText("Submit order", { exact: true })...click();
+  ...
+}
+
+{ steps: 4, total: 4, fellBack: false }`;
+
+/** A sample in the "Tutorial: Record a workflow in the browser" section. */
+const TUTORIAL_RECORD_A_WORKFLOW_IN_THE_BROWSER_CODE = `await browser.play("my-workflow", { memberId: "W2847-1193" });`;
+
+/** A sample in the "Tutorial: Sign in to a portal" section. */
+const TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE = `import { Oya } from "@oya-ai/browser";
+
+const oya = new Oya();
+
+const profile = await oya.profiles.use("payer-portal");
+
+await profile.setCredentials({
+  domain: "authenticationtest.com",
+  username: "simpleForm@authenticationtest.com",
+  password: "pa$$w0rd",
+});
+
+const browser = await oya.browser.start({ profile });
+try {
+  console.log(await browser.ask("Go to https://authenticationtest.com/simpleFormAuth/ and sign in. What page are you on?"));
+} finally {
+  await browser.stop();
+}`;
+
+/** A sample in the "Tutorial: Sign in to a portal" section. */
+const TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_2 = `node portal-login.mjs`;
+
+/** A sample in the "Tutorial: Sign in to a portal" section. */
+const TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_3 = `DONE: You are on the "Login Success" page (URL: https://authenticationtest.com/loginSuccess/).`;
+
+/** A sample in the "Tutorial: Sign in to a portal" section. */
+const TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_4 = `password: process.env.PORTAL_PASSWORD,`;
+
+/** The "Getting started with Oya Browser" section. */
+function GettingStartedWithOyaBrowser() {
   return (
     <>
       <SectionHeading id="quickstart" first>
-        Quickstart
+        Getting started with Oya Browser
       </SectionHeading>
-      <p className="mb-6">
-        To try the SDK in the browser, open <InlineLink href="/dashboard?tab=playground">SDK Playground</InlineLink>,
-        choose <strong>Getting started</strong> and press <strong>Play</strong>. To record and replay a task from your
-        terminal, follow the steps below with an AI model configured in <strong>Settings → AI model</strong>.
+      <p className="mb-3">
+        Oya Browser gives your code a real browser in Oya Cloud, on your desktop, or in your own network. You can run a
+        task once, keep it as Playwright code, and replay it with no model. This topic shows how to set up Oya, and then
+        takes you through four tutorials.
       </p>
-      <Step n={1} title="Get an API key">
-        <p className="mb-3">
-          Sign in to the <InlineLink href="/dashboard">console</InlineLink> as the project owner. Choose your project,
-          open <strong>Home → Project API key</strong>, and select <strong>Show and copy API key</strong>. In your
-          terminal, export the copied value.
+      <NoteBox>
+        <strong>Note</strong> If you use Claude Code, Codex or Cursor, you can have your agent do the setup. Paste the
+        following prompt into the agent.
+        <p className="mt-2">
+          <InlineCode>Read https://oyabrowser.com/llms.txt to set up Oya Browser</InlineCode>
         </p>
-        <CodeBlock label="Terminal">{'export OYA_API_KEY=oya_...'}</CodeBlock>
-      </Step>
-      <Step n={2} title="Install the SDK">
-        <CodeBlock label="Terminal">{'npm i @oya-ai/browser'}</CodeBlock>
-      </Step>
-      <Step n={3} title="Run a task, save it, replay it">
-        <CodeBlock label="first-run.mjs">{FIRST_RUN}</CodeBlock>
-      </Step>
-      <QuickstartNext />
+      </NoteBox>
     </>
   );
 }
 
-/** Where to go after the first run, and the CLI route for people who would rather not write code yet. */
-function QuickstartNext() {
-  const { navigate } = useDocsNav();
+/** The "Getting started with Oya Browser" section, continued. */
+function GettingStartedWithOyaBrowserPart2() {
+  return (
+    <>
+      <Label>Topics</Label>
+      <Bullets>
+        <li>
+          <InlineLink href="#setting-up">Setting up</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#choosing-a-tutorial">Choosing a tutorial</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#tutorial-connect-your-playwright-code">Tutorial: Connect your Playwright code</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#tutorial-record-a-workflow-with-the-sdk">
+            Tutorial: Record a workflow with the SDK
+          </InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#tutorial-record-a-workflow-in-the-browser">
+            Tutorial: Record a workflow in the browser
+          </InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#tutorial-sign-in-to-a-portal">Tutorial: Sign in to a portal</InlineLink>
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The "Setting up" section. */
+function SettingUp() {
+  return (
+    <>
+      <TopicHeading id="setting-up">Setting up</TopicHeading>
+      <p className="mb-3">Before you use Oya for the first time, complete the following tasks.</p>
+      <Label>To sign up for an Oya account</Label>
+      <Numbered>
+        <li>
+          Open <InlineLink href="https://oyabrowser.com/dashboard">https://oyabrowser.com/dashboard</InlineLink>.
+        </li>
+        <li>Follow the instructions to create an account. Oya creates your first project.</li>
+      </Numbered>
+      <p className="mb-3">The Free plan includes the following:</p>
+    </>
+  );
+}
+
+/** The "Setting up" section, continued. */
+function SettingUpPart2() {
+  return (
+    <>
+      <Bullets>
+        <li>One cloud browser running at a time.</li>
+        <li>1 hour of cloud browser time each month.</li>
+        <li>500 agent steps each month, on the model that Oya provides. You do not need a model API key.</li>
+      </Bullets>
+      <Label>To get your API key</Label>
+      <Numbered>
+        <li>
+          In the navigation pane of the console, choose <strong>Home</strong>.
+        </li>
+        <li>
+          On the <strong>Project API key</strong> card, choose <strong>Show and copy API key</strong>.
+        </li>
+        <li>
+          Set the key where your code runs.<CodeBlock label="Terminal">{SETTING_UP_CODE}</CodeBlock>
+        </li>
+      </Numbered>
+    </>
+  );
+}
+
+/** The "Setting up" section, continued. */
+function SettingUpPart3() {
+  return (
+    <>
+      <Figure
+        src="/docs/console-home.png"
+        alt={
+          'The Home page of the Oya console. The Project API key card on the right has the Show and copy API key button.'
+        }
+      />
+      <NoteBox>
+        <strong>Note</strong> The key is the only setting that you need. Oya finds the project from the key.
+      </NoteBox>
+      <Label>To install the SDK</Label>
+      <p className="mb-3">The tutorials require Node.js 20 or later.</p>
+      <CodeBlock label="Terminal">{SETTING_UP_CODE_2}</CodeBlock>
+    </>
+  );
+}
+
+/** The "Choosing a tutorial" section. */
+function ChoosingATutorial() {
+  return (
+    <>
+      <TopicHeading id="choosing-a-tutorial">Choosing a tutorial</TopicHeading>
+      <Table headers={['Tutorial', 'Recommended for', 'You write']} rows={CHOOSING_A_TUTORIAL_ROWS} />
+      <p className="mb-3">
+        If you have scripts, start with Playwright. If you have a task and no script, record it. To see how Oya compares
+        with other hosts, see <InlineLink href="https://browserwars.ai">BrowserWars</InlineLink>.
+      </p>
+    </>
+  );
+}
+
+/** The "Tutorial: Connect your Playwright code" section. */
+function TutorialConnectYourPlaywrightCode() {
+  return (
+    <>
+      <TopicHeading id="tutorial-connect-your-playwright-code">Tutorial: Connect your Playwright code</TopicHeading>
+      <p className="mb-3">
+        In this tutorial, you connect Playwright code that you already have to an Oya cloud browser. You change one
+        line: the line where Playwright connects.
+      </p>
+      <StepHeading id="getting-started-prerequisites">Prerequisites</StepHeading>
+      <Bullets>
+        <li>
+          The tasks in <InlineLink href="#setting-up">Setting up</InlineLink>.
+        </li>
+        <li>
+          Playwright, installed with <InlineCode>npm install playwright-core</InlineCode>.
+        </li>
+      </Bullets>
+      <StepHeading id="getting-started-step-1-write-the-script">Step 1: Write the script</StepHeading>
+      <p className="mb-3">
+        The following code example shows how to start a cloud browser, connect Playwright to it over CDP, and stop the
+        browser. Save the code as <InlineCode>connect.mjs</InlineCode>.
+      </p>
+      <CodeBlock label="JavaScript">{TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE}</CodeBlock>
+    </>
+  );
+}
+
+/** The "Tutorial: Connect your Playwright code" section, continued. */
+function TutorialConnectYourPlaywrightCodePart2() {
+  return (
+    <>
+      <NoteBox>
+        <strong>Note</strong> <InlineCode>contexts()[0]</InlineCode> is the context of the browser itself, with its
+        cookies and logins. A new cloud browser has no open tab, so the example opens one with{' '}
+        <InlineCode>newPage()</InlineCode>.
+      </NoteBox>
+      <p className="mb-3">
+        The following code example shows the same script in Python. It requires{' '}
+        <InlineCode>pip install oya-browser playwright</InlineCode>.
+      </p>
+      <CodeBlock label="Python" language="python">
+        {TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_2}
+      </CodeBlock>
+      <StepHeading id="getting-started-step-2-run-the-script">Step 2: Run the script</StepHeading>
+      <CodeBlock label="Terminal">{TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_3}</CodeBlock>
+      <p className="mb-3">The output is the following.</p>
+      <CodeBlock label="Output" plain>
+        {TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_4}
+      </CodeBlock>
+      <StepHeading id="step-3-view-the-browser-in-the-console">Step 3: View the browser in the console</StepHeading>
+      <p className="mb-3">
+        While the script runs, choose <strong>Browsers</strong> in the navigation pane of the console. Choose the
+        browser to open its live view.
+      </p>
+      <Figure
+        src="/docs/console-browsers.png"
+        alt={
+          'The Browsers page of the Oya console with one running browser selected. The panel on the right shows its live view, its status and its activity log.'
+        }
+      />
+      <StepHeading id="getting-started-step-4-clean-up">Step 4: Clean up</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Connect your Playwright code" section, continued. */
+function TutorialConnectYourPlaywrightCodePart3() {
   return (
     <>
       <p className="mb-3">
-        Read <InlineAnchor onClick={() => navigate('playbooks')}>Playbooks</InlineAnchor> for variables, free-text
-        fields and healing, or <InlineAnchor onClick={() => navigate('mcp-setup')}>MCP</InlineAnchor> to hand the
-        browser to Claude or Cursor.
-      </p>
-      <h3 className="text-base font-semibold mt-6 mb-2 text-text">From a terminal instead</h3>
-      <CodeBlock label="Terminal">{`npm i -g @oya-ai/cli
-oya login && oya start
-oya ask "find the pricing page on example.com"`}</CodeBlock>
-      <NoteBox>
-        Everything belongs to the API key: browsers, personas, cookies, playbooks, settings and usage. One key never
-        sees another&apos;s. Choose the default browser provider in <strong>Settings → Browsers</strong>. To connect Oya
-        Desktop, choose <strong>Open desktop</strong> in <strong>Settings → Browsers</strong>. Set the model for Ask in{' '}
-        <strong>Settings → AI model</strong>.
-      </NoteBox>
-    </>
-  );
-}
-
-/** Point readers to the runnable programs and explain the Play and Copy actions. */
-function PlaygroundGuide() {
-  return (
-    <>
-      <h3 id="sdk-playground" className="text-base font-semibold mt-6 mb-2 text-text">
-        SDK Playground
-      </h3>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Open <InlineLink href="/dashboard?tab=playground">SDK Playground</InlineLink> in your project. Choose{' '}
-        <strong>Getting started</strong> to read a page title, <strong>CDP</strong> to inspect the browser’s protocol
-        version, <strong>Playbook</strong> to replay a navigation step, or <strong>Full example</strong> to combine
-        navigation, tab inspection and CDP in one run.
-      </p>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Other examples ask a page questions, fill in a form, sign in with a password or a one-time code, solve a
-        CAPTCHA, save and replay a playbook, and report on your project.
-      </p>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Change the lines marked <strong>Editable code</strong> and press <strong>Play</strong>. Oya starts a fresh cloud
-        browser, runs your edits and closes it. Follow the browser in <strong>Live view</strong> and read the result in{' '}
-        <strong>Output</strong>. Each example keeps its own edits while you switch. <strong>Stop</strong>, or leaving
-        the page, ends the run and closes its browser. Runs use their own <strong>SDK Playground</strong> profile, not
-        the logins saved in your other profiles.
-      </p>
-      <p className="mb-4 text-[15px] leading-relaxed">
-        <strong>Copy example</strong> copies the complete file shown in the editor, including your edits, SDK setup and
-        cleanup. Expand <strong>Run locally</strong> for the install command and instructions for running the file with
-        your project key on Node.js 22 or newer.
-      </p>
-    </>
-  );
-}
-
-/** The SDK section. */
-function Sdk() {
-  return (
-    <>
-      {/* ============ SDK ============ */}
-      <SectionHeading id="sdk">SDK</SectionHeading>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        <InlineCode>@oya-ai/browser</InlineCode> is TypeScript with no runtime dependencies, shipped as ESM, CJS and
-        types. Element IDs come from <InlineCode>analyze()</InlineCode> and are only valid until the page changes, after
-        a navigation or a click that redraws, analyze again.
-      </p>
-      <PlaygroundGuide />
-      <h3 className="text-base font-semibold mt-6 mb-2 text-text">Start a cloud browser from Node.js</h3>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Install <InlineCode>@oya-ai/browser</InlineCode> and set <InlineCode>OYA_API_KEY</InlineCode> as in the
-        quickstart. Save this example as <InlineCode>first-page.mjs</InlineCode> and run{' '}
-        <InlineCode>node first-page.mjs</InlineCode>.
-      </p>
-      <CodeBlock label="first-page.mjs">{`import { Oya } from "@oya-ai/browser";
-
-const oya = new Oya();
-const browser = await oya.browser.start({ provider: "oya-cloud" });
-try {
-  await browser.goto("https://oyabrowser.com/docs");
-  for (const tab of await browser.tabs()) {
-    console.log(tab.title, tab.url);
-  }
-} finally {
-  await browser.close();
-}`}</CodeBlock>
-
-      <h3 className="text-base font-semibold mt-6 mb-2 text-text">Bring your own tools</h3>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        <InlineCode>browser.cdpUrl</InlineCode> is our gateway URL, not the vendor&apos;s, point Playwright, Puppeteer,
-        Stagehand or browser-use at it and you get routing, profile capture and session recording without any of them
-        knowing this exists.
-      </p>
-      <CodeBlock>{`const browser = await oya.browser.start();
-const pw = await chromium.connectOverCDP(browser.cdpUrl);`}</CodeBlock>
-      <SdkPart2 />
-    </>
-  );
-}
-
-/** The SDK section, continued. */
-function SdkPart2() {
-  return (
-    <>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        The gateway also answers <InlineCode>/json/version</InlineCode> and <InlineCode>/json/list</InlineCode>, which
-        is what lets those clients treat it as an ordinary browser.
-      </p>
-    </>
-  );
-}
-
-/** The CLI section. */
-function Cli() {
-  return (
-    <>
-      {/* ============ CLI ============ */}
-      <SectionHeading id="cli">CLI</SectionHeading>
-      <CodeBlock>{`oya login                       Save an API key for this machine
-oya init                        Model, browser provider, solver, desktop sign-in
-oya start [--persona auto]      Start a browser and print its id
-oya goto <url>                  Navigate (defaults to the newest browser)
-oya ask "<prompt>"              Drive it in plain language
-oya ls                          What is running
-oya rm <id> | --all             Stop browsers
-oya personas [new|rm <id>]      Identities and their concurrency
-oya open                        Watch a browser work
-oya playbooks                   Saved playbooks
-oya playbooks export <name>     One playbook as JSON [--out <file>]
-oya playbooks import <file>     Save an export here [--name <n>] [--replace]
-oya config [key=value ...]      This key's settings
-oya usage                       What this key has spent
-oya stealth-test [--live]       Score this deployment against bot detectors`}</CodeBlock>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Flags and <InlineCode>OYA_API_KEY</InlineCode> / <InlineCode>OYA_BASE_URL</InlineCode> beat the saved file, so
-        CI never needs <InlineCode>oya login</InlineCode>. The key is stored at{' '}
-        <InlineCode>~/.oya/config.json</InlineCode>, mode 600.
-      </p>
-    </>
-  );
-}
-
-/** The Create API Key section. */
-function CreateKey() {
-  return (
-    <>
-      {/* ============ CREATE KEY ============ */}
-      <SectionHeading id="create-key">API keys</SectionHeading>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Sign in with the project owner account and select your project in the{' '}
-        <InlineLink href="/dashboard">dashboard</InlineLink>. Choose <strong>Show and copy API key</strong> on Home, or
-        open <strong>Settings → API key</strong>.
-      </p>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Set <InlineCode>OYA_API_KEY</InlineCode> in the environment where your SDK or CLI runs. The key can start
-        browsers and access resources in that project. Keep it out of source control and shared examples.
-      </p>
-    </>
-  );
-}
-
-/** The Desktop Sign-in section. */
-function Download() {
-  return (
-    <>
-      {/* ============ DOWNLOAD ============ */}
-      <SectionHeading id="download">Desktop sign-in</SectionHeading>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        For browsers on Oya infrastructure, the desktop app is a one-time step: log into the sites your agents need, and
-        those cookies move to the remote browsers, which run the same fingerprint as that identity. The agent arrives
-        already signed in, and the site sees one device returning rather than a fleet sharing an account.
-      </p>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        In <strong>Settings → Browsers</strong>, choose <strong>Open desktop</strong>. Oya builds an{' '}
-        <InlineCode>oya://</InlineCode> link carrying a single-use pairing code, never your API key, because a protocol
-        URL is reachable by any page you visit and lands in OS logs on the way. The app exchanges that code over HTTPS
-        with the server the link names.
+        <InlineCode>browser.stop()</InlineCode> ends the cloud browser and its billing. The{' '}
+        <InlineCode>finally</InlineCode> block runs it even when your script fails.
       </p>
       <WarnBox>
-        The desktop app asks before connecting, naming the destination host, with Cancel as the default. Connecting
-        shares that browser&apos;s cookies and logged-in sessions with the control plane it dials, so if a web page
-        opened the dialog rather than your own dashboard, cancel it.
+        <strong>Important</strong> If the process is killed, the browser keeps running and is billed until it has been
+        idle for 60 minutes. Stop it from a terminal.
       </WarnBox>
-      <Table headers={['Platform', 'Download']} rows={DOWNLOAD_ROWS_1} />
-      <p className="mb-3 text-[15px] leading-relaxed">
-        <strong>macOS:</strong> Open the .dmg and drag the app to Applications. The build is signed and notarized, so it
-        opens normally. If an older download is blocked, right-click the app → Open → Open.
-      </p>
-      <DownloadPart2 />
+      <CodeBlock label="Terminal">{TUTORIAL_CONNECT_YOUR_PLAYWRIGHT_CODE_CODE_5}</CodeBlock>
+      <StepHeading id="getting-started-next-steps">Next steps</StepHeading>
+      <Bullets>
+        <li>
+          To keep a site signed in between runs, see <Jump to="personas">Working with profiles</Jump>.
+        </li>
+        <li>To turn a task into a playbook that replays with no model, see the next tutorial.</li>
+      </Bullets>
     </>
   );
 }
 
-/** The Desktop Sign-in section, continued. */
-function DownloadPart2() {
+/** The "Tutorial: Record a workflow with the SDK" section. */
+function TutorialRecordAWorkflowWithTheSdk() {
   return (
     <>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        <strong>Windows:</strong> Run the .exe installer and follow the setup prompts.
+      <TopicHeading id="tutorial-record-a-workflow-with-the-sdk">Tutorial: Record a workflow with the SDK</TopicHeading>
+      <p className="mb-3">
+        In this tutorial, an agent does a task once, Oya saves the task as Playwright code, and you replay it with new
+        inputs and no model.
       </p>
-
-      <h3 className="text-base font-semibold mt-6 mb-2 text-text">Running multiple instances</h3>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        To open multiple browser windows (e.g. different accounts or different API keys):
+      <StepHeading id="getting-started-prerequisites-2">Prerequisites</StepHeading>
+      <Bullets>
+        <li>
+          The tasks in <InlineLink href="#setting-up">Setting up</InlineLink>.
+        </li>
+      </Bullets>
+      <StepHeading id="getting-started-step-1-write-the-script-2">Step 1: Write the script</StepHeading>
+      <p className="mb-3">
+        The following code example shows how to run a task with a prompt, save it as a playbook, and replay the playbook
+        with a different input. Save the code as <InlineCode>record.mjs</InlineCode>.
       </p>
-      <CodeBlock>{`# macOS, open another instance
-open -n "/Applications/Oya Browser.app"
-
-# With separate sessions (own cookies, own config)
-open -n "/Applications/Oya Browser.app" --args --user-data-dir=/tmp/oya-2
-open -n "/Applications/Oya Browser.app" --args --user-data-dir=/tmp/oya-3`}</CodeBlock>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Each <InlineCode>--user-data-dir</InlineCode> gets its own cookies, logins, and config, fully isolated sessions.
-      </p>
+      <CodeBlock label="JavaScript">{TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE}</CodeBlock>
+      <p className="mb-3">The following code example shows the same script in Python.</p>
+      <CodeBlock label="Python" language="python">
+        {TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_2}
+      </CodeBlock>
+      <StepHeading id="getting-started-step-2-run-the-script-2">Step 2: Run the script</StepHeading>
+      <CodeBlock label="Terminal">{TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_3}</CodeBlock>
     </>
   );
 }
 
-/** The Connect section. */
-function Connect() {
+/** The "Tutorial: Record a workflow with the SDK" section, continued. */
+function TutorialRecordAWorkflowWithTheSdkPart2() {
   return (
     <>
-      {/* ============ CONNECT ============ */}
-      <SectionHeading id="connect">Connect a desktop browser</SectionHeading>
-      <p className="mb-3 text-[15px] leading-relaxed">
-        Open Oya Browser. The first screen asks how you want to connect it.
+      <p className="mb-3">
+        The output is the generated Playwright code, followed by the result of the replay. The code is shortened here.
       </p>
-      <Step n={1} title="Pick a way to connect">
-        <p className="mb-3 text-[15px] leading-relaxed">
-          Every way is on that one screen. <strong>Continue with Oya</strong> signs in with your Oya account. Under it,
-          click another way if you prefer: ChatGPT, or the AI app on this computer you want Oya in (Claude Code, Codex,
-          Cursor or VS Code). <strong>Your AI key</strong> takes a key from Gemini, Claude or OpenRouter.{' '}
-          <strong>Just browse</strong>, at the bottom, skips setup.
-        </p>
-      </Step>
-      <ConnectSteps />
+      <CodeBlock label="Output" plain>
+        {TUTORIAL_RECORD_A_WORKFLOW_WITH_THE_SDK_CODE_4}
+      </CodeBlock>
+      <p className="mb-3">
+        Each value that you wrote as <InlineCode>{'{{name}}'}</InlineCode> becomes a variable. Values that the agent
+        chose, such as <InlineCode>size</InlineCode>, also become variables, with the recorded value as the default.
+      </p>
+      <StepHeading id="step-3-view-the-playbook-in-the-console">Step 3: View the playbook in the console</StepHeading>
+      <p className="mb-3">
+        In the navigation pane of the console, choose <strong>Recorded workflows (Playbooks)</strong>. The page lists{' '}
+        <InlineCode>pizza-order</InlineCode> with its variables and steps.
+      </p>
+      <Figure
+        src="/docs/console-playbooks.png"
+        alt={
+          'The Recorded workflows (Playbooks) page of the Oya console, listing the pizza-order playbook with its two variables, name and size, and four steps.'
+        }
+      />
+      <StepHeading id="getting-started-step-4-clean-up-2">Step 4: Clean up</StepHeading>
+      <p className="mb-3">
+        <InlineCode>browser.stop()</InlineCode> ends the cloud browser. The playbook stays in your project until you
+        delete it. To delete it, call <InlineCode>{'oya.playbooks.remove("pizza-order")'}</InlineCode>.
+      </p>
     </>
   );
 }
 
-/** The Connect section's remaining steps: the footer button, logins, a new session. */
-function ConnectSteps() {
+/** The "Tutorial: Record a workflow with the SDK" section, continued. */
+function TutorialRecordAWorkflowWithTheSdkPart3() {
   return (
     <>
-      <Step n={2} title="Connect your agent from the footer">
-        <p className="mb-3 text-[15px] leading-relaxed">
-          Every coding agent installed on this computer gets a <strong>Connect</strong> button in the Oya window footer.
-          One click writes an MCP server named <InlineCode>oya-browser</InlineCode> at{' '}
-          <InlineCode>http://127.0.0.1:47321/mcp</InlineCode> into that agent&apos;s config, with the token kept in the
-          OS keychain. Click again to remove it.
-        </p>
-      </Step>
-      <Step n={3} title="Bring your logins">
-        <p className="mb-3 text-[15px] leading-relaxed">
-          Accept <strong>Bring your logins</strong> to import saved logins from Chrome, Arc, Brave, Edge, Firefox or
-          Safari, so sites are already signed in. Bookmarks and history are a separate, optional step you can skip.
-        </p>
-      </Step>
-      <Step n={4} title="Start a new session">
-        <p className="mb-3 text-[15px] leading-relaxed">
-          Restart your agent&apos;s session so the <InlineCode>oya-browser</InlineCode> tools appear. Each session
-          drives its own tab, marked in the tab strip; you keep every other tab and can take control at any time.
-        </p>
-      </Step>
-      <NoteBox>
-        If you signed in with Oya, the browser also appears in the <InlineLink href="/dashboard">dashboard</InlineLink>.
-        Local agents connected from the footer need no account and no key.
-      </NoteBox>
+      <StepHeading id="getting-started-next-steps-2">Next steps</StepHeading>
+      <Bullets>
+        <li>
+          For variables, secrets, and what happens when the page changes, see{' '}
+          <Jump to="playbooks">Working with playbooks</Jump>.
+        </li>
+        <li>
+          To start behind a login, see <Jump to="tutorial-sign-in-to-a-portal">Tutorial: Sign in to a portal</Jump>.
+        </li>
+      </Bullets>
     </>
   );
 }
 
-/** Get started: the quickstart, then the key, the desktop app and connecting it. */
+/** The "Tutorial: Record a workflow in the browser" section. */
+function TutorialRecordAWorkflowInTheBrowser() {
+  return (
+    <>
+      <TopicHeading id="tutorial-record-a-workflow-in-the-browser">
+        Tutorial: Record a workflow in the browser
+      </TopicHeading>
+      <p className="mb-3">
+        In this tutorial, you do a task yourself once in Oya Desktop, and save it as a playbook. You write no code.
+      </p>
+      <StepHeading id="getting-started-prerequisites-3">Prerequisites</StepHeading>
+      <Bullets>
+        <li>A Mac or a Windows PC.</li>
+        <li>An Oya account.</li>
+      </Bullets>
+      <StepHeading id="download">Step 1: Install Oya Desktop</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Record a workflow in the browser" section, continued. */
+function TutorialRecordAWorkflowInTheBrowserPart2() {
+  return (
+    <>
+      <Numbered>
+        <li>
+          <InlineLink href="https://oyabrowser.com/#download">Download</InlineLink> Oya Desktop for macOS or Windows,
+          and install it.
+        </li>
+        <li>
+          On the welcome screen, choose <strong>Continue with Oya</strong>, and sign in. Oya then saves the playbook to
+          your project.
+        </li>
+      </Numbered>
+      <StepHeading id="step-2-record-the-task">Step 2: Record the task</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Record a workflow in the browser" section, continued. */
+function TutorialRecordAWorkflowInTheBrowserPart3() {
+  return (
+    <>
+      <Numbered>
+        <li>Open the page where the task starts.</li>
+        <li>
+          Open the <strong>Record</strong> pane, and choose <strong>Start recording</strong>. The shortcut is
+          Command+Option+R on macOS and Ctrl+Alt+R on Windows.
+        </li>
+        <li>Do the task.</li>
+        <li>
+          Choose <strong>Stop recording</strong>.
+        </li>
+      </Numbered>
+      <StepHeading id="step-3-save-the-playbook">Step 3: Save the playbook</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Record a workflow in the browser" section, continued. */
+function TutorialRecordAWorkflowInTheBrowserPart4() {
+  return (
+    <>
+      <Numbered>
+        <li>
+          Enter a name for the playbook. A name can contain letters, numbers, hyphens and underscores, and can be up to
+          64 characters long.
+        </li>
+        <li>
+          Choose <strong>Save playbook</strong>.
+        </li>
+      </Numbered>
+      <StepHeading id="step-4-replay-the-playbook">Step 4: Replay the playbook</StepHeading>
+      <p className="mb-3">
+        To replay the playbook in the app, open <strong>Playbooks</strong> and run it.
+      </p>
+      <p className="mb-3">The following code example shows how to replay the playbook from code with a new input.</p>
+      <CodeBlock label="JavaScript">{TUTORIAL_RECORD_A_WORKFLOW_IN_THE_BROWSER_CODE}</CodeBlock>
+      <StepHeading id="getting-started-next-steps-3">Next steps</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Record a workflow in the browser" section, continued. */
+function TutorialRecordAWorkflowInTheBrowserPart5() {
+  return (
+    <>
+      <Bullets>
+        <li>
+          To run the playbook on a schedule, choose <strong>Scheduled tasks</strong> in the console.
+        </li>
+        <li>
+          To review a repair that the app suggests when a page changes, see{' '}
+          <Jump to="playbooks">Working with playbooks</Jump>.
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The "Tutorial: Sign in to a portal" section. */
+function TutorialSignInToAPortal() {
+  return (
+    <>
+      <TopicHeading id="tutorial-sign-in-to-a-portal">Tutorial: Sign in to a portal</TopicHeading>
+      <p className="mb-3">
+        In this tutorial, you store the login of a portal once. The agent then signs in with it and reaches the page
+        behind the login. The login is sealed, and the model never sees it.
+      </p>
+      <StepHeading id="getting-started-prerequisites-4">Prerequisites</StepHeading>
+      <Bullets>
+        <li>
+          The tasks in <InlineLink href="#setting-up">Setting up</InlineLink>.
+        </li>
+      </Bullets>
+      <StepHeading id="getting-started-step-1-write-the-script-3">Step 1: Write the script</StepHeading>
+      <p className="mb-3">
+        The following code example shows how to get a profile by name, store a login on it, start a browser as that
+        profile, and ask the agent to sign in. The example uses a public test account, so you can run it as it is. Save
+        the code as <InlineCode>portal-login.mjs</InlineCode>.
+      </p>
+      <CodeBlock label="JavaScript">{TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE}</CodeBlock>
+      <p className="mb-3">
+        A profile is one identity: its device, its cookies and its logins. The same name returns the same profile on
+        every run.
+      </p>
+      <StepHeading id="getting-started-step-2-run-the-script-3">Step 2: Run the script</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Sign in to a portal" section, continued. */
+function TutorialSignInToAPortalPart2() {
+  return (
+    <>
+      <CodeBlock label="Terminal">{TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_2}</CodeBlock>
+      <p className="mb-3">
+        The output is similar to the following. The wording comes from the model and differs between runs.
+      </p>
+      <CodeBlock label="Output" plain>
+        {TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_3}
+      </CodeBlock>
+      <StepHeading id="step-3-use-your-own-portal">Step 3: Use your own portal</StepHeading>
+      <p className="mb-3">Change the domain, the username, and the address in the prompt.</p>
+      <WarnBox>
+        <strong>Important</strong> Read the password from the environment. Do not write it in the file.
+      </WarnBox>
+      <CodeBlock label="JavaScript">{TUTORIAL_SIGN_IN_TO_A_PORTAL_CODE_4}</CodeBlock>
+      <StepHeading id="step-4-view-the-profile-in-the-console">Step 4: View the profile in the console</StepHeading>
+      <p className="mb-3">
+        In the navigation pane of the console, choose <strong>Profiles</strong>. The <strong>Saved sites</strong> column
+        of the profile shows the site that it can sign in to.
+      </p>
+      <Figure
+        src="/docs/console-profiles.png"
+        alt={
+          'The Profiles page of the Oya console, listing the Default profile and a named profile, each with its saved sites, running browsers, device and exit.'
+        }
+      />
+      <StepHeading id="step-5-clean-up">Step 5: Clean up</StepHeading>
+    </>
+  );
+}
+
+/** The "Tutorial: Sign in to a portal" section, continued. */
+function TutorialSignInToAPortalPart3() {
+  return (
+    <>
+      <p className="mb-3">
+        <InlineCode>browser.stop()</InlineCode> ends the cloud browser. The login stays stored on the{' '}
+        <InlineCode>payer-portal</InlineCode> profile, so later runs and replays sign in without it being passed again.
+        To delete the profile and everything stored on it, call <InlineCode>profile.remove()</InlineCode>.
+      </p>
+      <StepHeading id="getting-started-next-steps-4">Next steps</StepHeading>
+      <Bullets>
+        <li>
+          For one-time codes, store the authenticator seed with <InlineCode>profile.setMfa()</InlineCode>. See{' '}
+          <Jump to="personas">Working with profiles</Jump>.
+        </li>
+        <li>
+          To record the work that follows the sign-in, see{' '}
+          <Jump to="tutorial-record-a-workflow-with-the-sdk">Tutorial: Record a workflow with the SDK</Jump>.
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The Get started part of the docs. */
 export function GetStartedDocs() {
   return (
     <>
-      <Quickstart />
-      <CreateKey />
-      <Download />
-      <Connect />
+      <GettingStartedWithOyaBrowser />
+      <GettingStartedWithOyaBrowserPart2 />
+      <SettingUp />
+      <SettingUpPart2 />
+      <SettingUpPart3 />
+      <ChoosingATutorial />
+      <TutorialConnectYourPlaywrightCode />
+      <TutorialConnectYourPlaywrightCodePart2 />
+      <TutorialConnectYourPlaywrightCodePart3 />
+      <TutorialRecordAWorkflowWithTheSdk />
+      <TutorialRecordAWorkflowWithTheSdkPart2 />
+      <TutorialRecordAWorkflowWithTheSdkPart3 />
+      <TutorialRecordAWorkflowInTheBrowser />
+      <TutorialRecordAWorkflowInTheBrowserPart2 />
+      <TutorialRecordAWorkflowInTheBrowserPart3 />
+      <TutorialRecordAWorkflowInTheBrowserPart4 />
+      <TutorialRecordAWorkflowInTheBrowserPart5 />
+      <TutorialSignInToAPortal />
+      <TutorialSignInToAPortalPart2 />
+      <TutorialSignInToAPortalPart3 />
     </>
   );
-}
-
-/** The SDK reference. */
-export function SdkDocs() {
-  return <Sdk />;
-}
-
-/** The CLI reference. */
-export function CliDocs() {
-  return <Cli />;
 }

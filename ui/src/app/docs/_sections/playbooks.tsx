@@ -1,263 +1,456 @@
 /**
- * Docs: playbooks. A task done once by the agent, saved as Playwright steps,
- * and replayed with no model: variables and secrets, free-text fields, healing,
- * signing in on the way, the generated code, moving between environments and
- * background runs.
+ * Docs: playbooks. Covers replaying a saved task with no model, variables and secrets, repair when a page changes, export and background runs.
  */
 'use client';
 
 import type { ReactNode } from 'react';
-import { CodeBlock, InlineAnchor, InlineCode, NoteBox, SectionHeading, Table } from '../_docs/blocks';
-import { useDocsNav } from '../_docs/nav';
+import {
+  CodeBlock,
+  InlineCode,
+  InlineLink,
+  NoteBox,
+  WarnBox,
+  SectionHeading,
+  TopicHeading,
+  StepHeading,
+  Label,
+  Bullets,
+  Numbered,
+  Figure,
+  Jump,
+  Table,
+} from '../_docs/blocks';
 
-/** A sub-heading's props. */
-interface SubProps {
-  /** The anchor the sidebar and search jump to. */
-  id: string;
-  /** The heading's text. */
-  children: ReactNode;
-}
+/** A sample in the "Step 1: Replay a playbook" section. */
+const STEP_1_REPLAY_A_PLAYBOOK_CODE = `import { Oya } from "@oya-ai/browser";
 
-/** An h3 inside the playbooks section, with the anchor the sidebar jumps to. */
-function Sub({ id, children }: SubProps) {
-  return (
-    <h3 id={id} className="text-[19px] font-semibold mt-10 mb-3 text-text">
-      {children}
-    </h3>
-  );
-}
+const oya = new Oya();
+const browser = await oya.browser.start();
+try {
+  console.log(await browser.play("pizza-order", { name: "Katherine Johnson", size: "Medium" }));
+} finally {
+  await browser.stop();
+}`;
 
-/** The playbook endpoints, for callers without the SDK. */
-const REST_ROWS: ReactNode[][] = [
+/** A sample in the "Step 1: Replay a playbook" section. */
+const STEP_1_REPLAY_A_PLAYBOOK_CODE_2 = `{ steps: 4, total: 4, fellBack: false }`;
+
+/** The rows of a table in the "Step 1: Replay a playbook" section. */
+const STEP_1_REPLAY_A_PLAYBOOK_ROWS: ReactNode[][] = [
+  [<InlineCode key="0-0">steps</InlineCode>, 'The number of recorded steps that ran.'],
+  [<InlineCode key="1-0">total</InlineCode>, 'The number of steps in the playbook.'],
   [
-    'POST',
-    <InlineCode key="a">/api/browsers/:id/playbooks</InlineCode>,
-    'Save the browser’s last run: { name }. Overwrites a playbook of the same name',
+    <InlineCode key="2-0">fellBack</InlineCode>,
+    <span key="2-1">
+      <InlineCode>false</InlineCode> when no step needed repair.
+    </span>,
   ],
-  ['POST', <InlineCode key="b">/api/browsers/:id/playbooks/:name/play</InlineCode>, 'Replay: { variables, autoHeal }'],
-  ['GET', <InlineCode key="c">/api/playbooks</InlineCode>, 'Every saved playbook'],
-  [
-    'PATCH',
-    <InlineCode key="g">/api/playbooks/:name</InlineCode>,
-    'Rename: { name }. 409 if the name is taken, 404 if there is none; its healed draft moves too',
-  ],
-  ['GET', <InlineCode key="d">/api/playbooks/:name/export</InlineCode>, 'One playbook as a JSON document'],
-  ['POST', <InlineCode key="e">/api/playbooks/import</InlineCode>, 'Save an export: { playbook, name?, overwrite? }'],
-  ['DELETE', <InlineCode key="f">/api/playbooks/:name</InlineCode>, 'Delete a playbook'],
 ];
 
-/** What a playbook is, and the record-then-replay loop. */
-function Overview() {
-  return (
-    <>
-      <SectionHeading id="playbooks">Playbooks</SectionHeading>
-      <p className="mb-3">
-        A playbook is a task the agent did once, kept as Playwright steps. Replaying it runs those steps with no model
-        in the loop, so it is fast, costs no tokens and does the same thing every time.
-      </p>
-      <CodeBlock label="TypeScript">{`await browser.ask("Check eligibility for member {{memberId}}", {
-  data: { memberId: "W2847-1193" },
-});
-const playbook = await browser.toPlaybook("eligibility-check");
+/** A sample in the "Step 3: Clean up" section. */
+const STEP_3_CLEAN_UP_CODE = `await oya.playbooks.remove("pizza-order");`;
 
-// Later, on every case:
-const result = await browser.play("eligibility-check", { memberId: "W5512-0042" });
-// { steps: 7, total: 7, fellBack: false }`}</CodeBlock>
-      <p className="mb-3">
-        In the console the same loop is a button: run a prompt, then press <strong>Save as playbook</strong>.
-      </p>
-    </>
-  );
-}
-
-/** Variables, defaults and secrets. */
-function Variables() {
-  return (
-    <>
-      <Sub id="playbook-variables">Variables and secrets</Sub>
-      <p className="mb-3">
-        Put values in the prompt as <InlineCode>{'{{name}}'}</InlineCode>. Anything in <InlineCode>data</InlineCode> the
-        agent can read; anything in <InlineCode>secrets</InlineCode> it never sees. Either way it types them through the
-        placeholder, so the saved playbook keeps names, not values.
-      </p>
-      <CodeBlock label="TypeScript">{`await browser.ask("Sign in as {{user}} with {{password}}, then open claims", {
+/** A sample in the "Using variables and secrets" section. */
+const USING_VARIABLES_AND_SECRETS_CODE = `await browser.ask("Sign in as {{user}} with {{password}}, then open claims", {
   data: { user: "ops@clinic.example" },
   secrets: { password: process.env.PORTAL_PASSWORD },
-});`}</CodeBlock>
-      <p className="mb-3">
-        <InlineCode>playbook.variables</InlineCode> lists the inputs and <InlineCode>playbook.defaults</InlineCode> what
-        the run used, so <InlineCode>play(name)</InlineCode> with nothing repeats it and you pass only what changes. A
-        secret has no default: it never left the page.
-      </p>
-    </>
-  );
-}
+});`;
 
-/** Free-text fields the model writes fresh each run. */
-function FreeText() {
-  return (
-    <>
-      <Sub id="free-text-fields">Free-text fields</Sub>
-      <p className="mb-3">
-        A comment box or a question to answer should not be the same text every run. Oya spots these fields and leaves
-        them to your model, one short call per field, listed in <InlineCode>playbook.answers</InlineCode>. The generated
-        code reads:
-      </p>
-      <CodeBlock label="eligibility-check.js">{`await page.getByLabel("Reason for visit").fill(
-  vars["reason"] ?? (await oya.llm.answer("Reason for visit", vars)),
-);`}</CodeBlock>
-      <p className="mb-3">
-        Pass the field&apos;s key in <InlineCode>play()</InlineCode> to type fixed text instead. A playbook without such
-        a field makes no model call at all.
-      </p>
-    </>
-  );
-}
+/** The rows of a table in the "Using variables and secrets" section. */
+const USING_VARIABLES_AND_SECRETS_ROWS: ReactNode[][] = [
+  [<InlineCode key="0-0">data</InlineCode>, 'Yes', 'Yes'],
+  [<InlineCode key="1-0">secrets</InlineCode>, 'No', 'No'],
+];
 
-/** Healing, and signing in on the way. */
-function Healing() {
-  const { navigate } = useDocsNav();
-  return (
-    <>
-      <Sub id="healing">When a page changes</Sub>
-      <p className="mb-3">
-        On server replay, if a step no longer fits the page, the agent finishes the task from there and its fix replaces
-        the broken steps, so the next replay runs clean. The result says <InlineCode>healed: true</InlineCode>. Pass{' '}
-        <InlineCode>{'{ autoHeal: false }'}</InlineCode> to throw the step&apos;s error instead.
-      </p>
-      <p className="mb-3">
-        On desktop, alternative-locator repairs are saved as separate paused drafts for review. The original workflow
-        stays unchanged; assertions are never auto-repaired.
-      </p>
-      <Sub id="replay-sign-in">Signing in on replay</Sub>
-      <p className="mb-3">
-        A replay that lands on a login page signs in with the persona&apos;s stored login and second factor, then
-        carries on. Store them once; they are sealed at rest and never read back. See{' '}
-        <InlineAnchor onClick={() => navigate('mfa')}>MFA</InlineAnchor> for the code types.
-      </p>
-      <CodeBlock label="TypeScript">{`await oya.personas.setCredentials(personaId, {
-  domain: "portal.payer.example",
-  username: "ops@clinic.example",
-  password: process.env.PORTAL_PASSWORD,
-});
-await oya.personas.setMfa(personaId, { type: "totp", secret: process.env.PORTAL_TOTP });`}</CodeBlock>
-    </>
-  );
-}
+/** A sample in the "How Oya repairs a playbook" section. */
+const HOW_OYA_REPAIRS_A_PLAYBOOK_CODE = `await browser.play("pizza-order", { name: "Ada Lovelace" }, { autoHeal: false });`;
 
-/** The generated Playwright module. */
-function PlaywrightCode() {
-  return (
-    <>
-      <Sub id="playwright-code">The Playwright code</Sub>
-      <p className="mb-3">
-        <InlineCode>playbook.code</InlineCode> is the same flow as a Playwright module you own. Read it in review, keep
-        it in git, or run it on any Playwright page:
-      </p>
-      <CodeBlock label="TypeScript">{`// playbook.code, saved as eligibility-check.js:
-// export default async function run(page, vars, oya) { ... }
-import run from "./eligibility-check.js";
+/** A sample in the "Running the generated code" section. */
+const RUNNING_THE_GENERATED_CODE_CODE = `import run from "./pizza-order.js";
 
-await run(page, { memberId: "W5512-0042" }, oya);`}</CodeBlock>
-    </>
-  );
-}
+await run(page, { name: "Grace Hopper", size: "Large" });`;
 
-/** Examples sit with file transfer so editors and imported JSON share the same step vocabulary. */
-function TimedPause() {
-  return (
-    <>
-      <h4 className="mt-6 mb-2 text-base font-medium">Pause for an animation</h4>
-      <p className="mb-3">
-        An option can be visible while its dialog is still sliding into place. In Studio, choose Add step → Timed pause
-        after the visibility check and before the click. The default is 500 ms. In the dashboard, select the pause in
-        Visual to change Duration (ms). Use a whole number from 1 to 10,000.
-      </p>
-      <p className="mb-3">
-        A <InlineCode>wait</InlineCode> can finish as soon as the element appears. Its timeout limits how long to look.
-        A <InlineCode>pause</InlineCode> waits the full duration at either replay speed. Match the duration to the
-        animation. Oya still checks for movement before clicking.
-      </p>
-      <p className="mb-3">
-        In an <InlineCode>oya-playbook</InlineCode> version 1 export, edit <InlineCode>playbook.steps</InlineCode>. In
-        the JSON editor, edit <InlineCode>steps</InlineCode> directly. These examples assume the dialog has just opened.
-        Keep your recorded selectors and insert only the pause.
-      </p>
-      <CodeBlock label="Classic · exported JSON">{`{
-  "format": "oya-playbook",
-  "version": 1,
-  "playbook": {
-    "name": "pick-period",
-    "steps": [
-      { "action": "wait", "selector": "#option" },
-      { "action": "pause", "ms": 500 },
-      { "action": "click", "el": { "domId": "option" } }
-    ]
-  }
-}`}</CodeBlock>
-      <CodeBlock label="Studio workflow · JSON editor">{`{
-  "schemaVersion": 2,
-  "steps": [
-    { "action": "assert_visible", "candidates": [{ "kind": "css", "value": "#option" }] },
-    { "action": "pause", "ms": 500 },
-    { "action": "click", "candidates": [{ "kind": "css", "value": "#option" }] }
-  ]
-}`}</CodeBlock>
-      <p>Classic playbooks generate JavaScript and Python. Studio workflows generate JavaScript only.</p>
-    </>
-  );
-}
+/** A sample in the "Moving a playbook between projects" section. */
+const MOVING_A_PLAYBOOK_BETWEEN_PROJECTS_CODE = `const doc = await staging.playbooks.export("pizza-order");
+await production.playbooks.import(doc, { overwrite: true });`;
 
-/** Moving playbooks between environments. */
-function ExportImport() {
-  return (
-    <>
-      <Sub id="export-import">Export and import</Sub>
-      <p className="mb-3">
-        Move a playbook from staging to production, or from the cloud to your own deployment. Secrets travel by name
-        only; set their values where it lands.
-      </p>
-      <CodeBlock label="TypeScript">{`const doc = await staging.playbooks.export("eligibility-check");
-await production.playbooks.import(doc, { overwrite: true });`}</CodeBlock>
-      <CodeBlock label="Terminal">{`oya playbooks export eligibility-check --out eligibility-check.json
-oya playbooks import eligibility-check.json --replace`}</CodeBlock>
-    </>
-  );
-}
+/** A sample in the "Moving a playbook between projects" section. */
+const MOVING_A_PLAYBOOK_BETWEEN_PROJECTS_CODE_2 = `oya playbooks export pizza-order --out pizza-order.json
+oya playbooks import pizza-order.json --replace`;
 
-/** Background runs with callbacks, and the REST endpoints. */
-function BackgroundRuns() {
-  return (
-    <>
-      <Sub id="background-runs">Background runs</Sub>
-      <p className="mb-3">
-        For long queues, submit a replay and hear back. <InlineCode>onHumanAttention</InlineCode> fires for a CAPTCHA or
-        code nobody could solve; the run waits until you <InlineCode>respond()</InlineCode>.
-      </p>
-      <CodeBlock label="TypeScript">{`await browser.submit({ playbook: "eligibility-check" }, {
-  data: { memberId: "W5512-0042" },
+/** A sample in the "Running a playbook in the background" section. */
+const RUNNING_A_PLAYBOOK_IN_THE_BACKGROUND_CODE = `await browser.submit({ playbook: "pizza-order" }, {
+  data: { name: "Ada Lovelace" },
   onSuccess: (result) => save(result),
-  onHealed: (result) => notify("the portal changed; the playbook was fixed"),
-  onHumanAttention: async (request) => { /* finish by hand */ await request.respond("done"); },
-});`}</CodeBlock>
-      <Table headers={['Method', 'Endpoint', 'What it does']} rows={REST_ROWS} />
-      <NoteBox>Every endpoint takes the API key as a bearer token, like the rest of the REST API.</NoteBox>
+  onHealed: () => notify("the page changed; the playbook was fixed"),
+  onHumanAttention: async (request) => { await request.respond("done"); },
+});`;
+
+/** A sample in the "API reference" section. */
+const API_REFERENCE_CODE = `const result = await browser.play("string", { name: value }, { autoHeal: true | false });`;
+
+/** The rows of a table in the "API reference" section. */
+const API_REFERENCE_ROWS: ReactNode[][] = [
+  [
+    <InlineCode key="0-0">name</InlineCode>,
+    'string',
+    'Yes',
+    <span key="0-3">
+      The playbook to replay. Use <InlineCode>{'"<name>:draft"'}</InlineCode> to try a draft.
+    </span>,
+  ],
+  [
+    <InlineCode key="1-0">data</InlineCode>,
+    'object',
+    'No',
+    'Values for the variables. A variable that you leave out uses its recorded value.',
+  ],
+  [
+    <InlineCode key="2-0">options.autoHeal</InlineCode>,
+    'boolean',
+    'No',
+    <span key="2-3">
+      When <InlineCode>false</InlineCode>, a step that fails throws its error and the agent does not repair it. Default:{' '}
+      <InlineCode>true</InlineCode>.
+    </span>,
+  ],
+];
+
+/** The rows of a table in the "API reference" section. */
+const API_REFERENCE_ROWS_2: ReactNode[][] = [
+  [<InlineCode key="0-0">steps</InlineCode>, 'number', 'The recorded steps that ran.'],
+  [<InlineCode key="1-0">total</InlineCode>, 'number', 'The steps in the playbook.'],
+  [
+    <InlineCode key="2-0">fellBack</InlineCode>,
+    'boolean',
+    <span key="2-2">
+      <InlineCode>true</InlineCode> when the agent had to take over.
+    </span>,
+  ],
+  [
+    <InlineCode key="3-0">healed</InlineCode>,
+    'boolean',
+    <span key="3-2">
+      <InlineCode>true</InlineCode> when a repair replaced broken steps.
+    </span>,
+  ],
+];
+
+/** The "Working with playbooks" section. */
+function WorkingWithPlaybooks() {
+  return (
+    <>
+      <SectionHeading id="playbooks">Working with playbooks</SectionHeading>
+      <p className="mb-3">
+        A playbook is a task that was done once and saved as Playwright steps. Replaying a playbook runs those steps
+        with no model, so a replay is fast, uses no tokens, and does the same thing every time. This topic shows how to
+        replay a playbook with new inputs, and describes variables, secrets, repair, and moving a playbook between
+        projects.
+      </p>
     </>
   );
 }
 
-/** The playbooks section. */
+/** The "Working with playbooks" section, continued. */
+function WorkingWithPlaybooksPart2() {
+  return (
+    <>
+      <Label>Topics</Label>
+      <Bullets>
+        <li>
+          <InlineLink href="#playbooks-prerequisites">Prerequisites</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#step-1-replay-a-playbook">Step 1: Replay a playbook</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#step-2-view-the-playbook-in-the-console">
+            Step 2: View the playbook in the console
+          </InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#playbooks-step-3-clean-up">Step 3: Clean up</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#using-variables-and-secrets">Using variables and secrets</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#healing">How Oya repairs a playbook</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#running-the-generated-code">Running the generated code</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#moving-a-playbook-between-projects">Moving a playbook between projects</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#running-a-playbook-in-the-background">Running a playbook in the background</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#playbooks-api-reference">API reference</InlineLink>
+        </li>
+        <li>
+          <InlineLink href="#playbooks-next-steps">Next steps</InlineLink>
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The "Prerequisites" section. */
+function Prerequisites() {
+  return (
+    <>
+      <TopicHeading id="playbooks-prerequisites">Prerequisites</TopicHeading>
+      <p className="mb-3">Before you begin, you must have the following:</p>
+      <Bullets>
+        <li>
+          The project API key in the <InlineCode>OYA_API_KEY</InlineCode> environment variable, and the SDK installed
+          with <InlineCode>npm install @oya-ai/browser</InlineCode>.
+        </li>
+        <li>
+          A saved playbook. The examples use <InlineCode>pizza-order</InlineCode>, which you create in Quickstart:
+          Record a workflow with the SDK.
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The "Step 1: Replay a playbook" section. */
+function Step1ReplayAPlaybook() {
+  return (
+    <>
+      <TopicHeading id="step-1-replay-a-playbook">Step 1: Replay a playbook</TopicHeading>
+      <p className="mb-3">The following code example shows how to replay a saved playbook with new inputs.</p>
+      <CodeBlock label="JavaScript">{STEP_1_REPLAY_A_PLAYBOOK_CODE}</CodeBlock>
+      <Label>To run the example</Label>
+      <Numbered>
+        <li>
+          Save the code as <InlineCode>playbooks.mjs</InlineCode>.
+        </li>
+        <li>
+          Run <InlineCode>node playbooks.mjs</InlineCode>.
+        </li>
+      </Numbered>
+      <p className="mb-3">The output is similar to the following.</p>
+      <CodeBlock label="Output" plain>
+        {STEP_1_REPLAY_A_PLAYBOOK_CODE_2}
+      </CodeBlock>
+      <Table headers={['Field', 'Description']} rows={STEP_1_REPLAY_A_PLAYBOOK_ROWS} />
+      <p className="mb-3">
+        For replay pass rates measured against other hosts, see{' '}
+        <InlineLink href="https://browserwars.ai/#native">BrowserWars</InlineLink>.
+      </p>
+    </>
+  );
+}
+
+/** The "Step 2: View the playbook in the console" section. */
+function Step2ViewThePlaybookInTheConsole() {
+  return (
+    <>
+      <TopicHeading id="step-2-view-the-playbook-in-the-console">Step 2: View the playbook in the console</TopicHeading>
+      <Label>To view a playbook (console)</Label>
+      <Numbered>
+        <li>
+          Open the Oya console at{' '}
+          <InlineLink href="https://oyabrowser.com/dashboard">https://oyabrowser.com/dashboard</InlineLink>.
+        </li>
+        <li>
+          In the navigation pane, choose <strong>Recorded workflows (Playbooks)</strong>.
+        </li>
+        <li>Choose the playbook to see its variables and steps.</li>
+      </Numbered>
+      <Figure
+        src="/docs/console-playbooks.png"
+        alt={
+          'The Recorded workflows (Playbooks) page of the Oya console, listing the pizza-order playbook with its two variables, name and size, and four steps.'
+        }
+      />
+    </>
+  );
+}
+
+/** The "Step 3: Clean up" section. */
+function Step3CleanUp() {
+  return (
+    <>
+      <TopicHeading id="playbooks-step-3-clean-up">Step 3: Clean up</TopicHeading>
+      <p className="mb-3">If you no longer need the playbook, delete it.</p>
+      <Label>To delete a playbook (console)</Label>
+      <Numbered>
+        <li>
+          In the navigation pane, choose <strong>Recorded workflows (Playbooks)</strong>.
+        </li>
+        <li>Choose the playbook, and then delete it.</li>
+      </Numbered>
+      <Label>To delete a playbook (SDK)</Label>
+      <CodeBlock label="JavaScript">{STEP_3_CLEAN_UP_CODE}</CodeBlock>
+    </>
+  );
+}
+
+/** The "Using variables and secrets" section. */
+function UsingVariablesAndSecrets() {
+  return (
+    <>
+      <TopicHeading id="using-variables-and-secrets">Using variables and secrets</TopicHeading>
+      <p className="mb-3">
+        To make a value an input, write it in the prompt as <InlineCode>{'{{name}}'}</InlineCode> and pass it in{' '}
+        <InlineCode>data</InlineCode> or <InlineCode>secrets</InlineCode>. The agent types the value through the
+        placeholder, so the playbook keeps the name and not the value.
+      </p>
+      <p className="mb-3">The following code example shows how to record a task that takes one input and one secret.</p>
+      <CodeBlock label="JavaScript">{USING_VARIABLES_AND_SECRETS_CODE}</CodeBlock>
+      <Table
+        headers={['Passed in', 'The model sees it', 'Saved as a default']}
+        rows={USING_VARIABLES_AND_SECRETS_ROWS}
+      />
+      <p className="mb-3">
+        <InlineCode>play(name)</InlineCode> with no values repeats the recording. Pass only the values that change.
+        Values that the agent chose by itself, such as the pizza size, also become variables.
+      </p>
+      <NoteBox>
+        <strong>Note</strong> A free-text field, such as a comment box, should not hold the same text on every run. Oya
+        leaves such a field to your model, with one short call for each field, and lists these fields in{' '}
+        <InlineCode>playbook.answers</InlineCode>. To type fixed text instead, pass the field&apos;s key to{' '}
+        <InlineCode>play</InlineCode>. A playbook with no such field makes no model call.
+      </NoteBox>
+    </>
+  );
+}
+
+/** The "How Oya repairs a playbook" section. */
+function HowOyaRepairsAPlaybook() {
+  return (
+    <>
+      <TopicHeading id="healing">How Oya repairs a playbook</TopicHeading>
+      <p className="mb-3">
+        If a step no longer fits the page, the agent finishes the task from that step, and its fix replaces the broken
+        steps. The next replay then runs without a model. The result contains <InlineCode>healed: true</InlineCode>.
+      </p>
+      <p className="mb-3">
+        The following code example shows how to turn repair off, so that the replay throws the error of the step
+        instead.
+      </p>
+      <CodeBlock label="JavaScript">{HOW_OYA_REPAIRS_A_PLAYBOOK_CODE}</CodeBlock>
+      <NoteBox>
+        <strong>Note</strong> In Oya Desktop, a repair is saved as a separate paused draft for you to review. The
+        original stays unchanged. Checks that you recorded are never repaired automatically.
+      </NoteBox>
+      <p className="mb-3">
+        A replay that reaches a sign-in page signs in with the login and second factor stored on the profile of the
+        browser, and then carries on. For more information, see <Jump to="personas">Working with profiles</Jump>.
+      </p>
+    </>
+  );
+}
+
+/** The "Running the generated code" section. */
+function RunningTheGeneratedCode() {
+  return (
+    <>
+      <TopicHeading id="running-the-generated-code">Running the generated code</TopicHeading>
+      <p className="mb-3">
+        <InlineCode>playbook.code</InlineCode> is the same flow as a Playwright module that you own. You can keep it in
+        source control and run it on any Playwright page.
+      </p>
+      <p className="mb-3">The following code example shows how to run the generated module.</p>
+      <CodeBlock label="JavaScript">{RUNNING_THE_GENERATED_CODE_CODE}</CodeBlock>
+    </>
+  );
+}
+
+/** The "Moving a playbook between projects" section. */
+function MovingAPlaybookBetweenProjects() {
+  return (
+    <>
+      <TopicHeading id="moving-a-playbook-between-projects">Moving a playbook between projects</TopicHeading>
+      <p className="mb-3">The following code example shows how to copy a playbook from one project to another.</p>
+      <CodeBlock label="JavaScript">{MOVING_A_PLAYBOOK_BETWEEN_PROJECTS_CODE}</CodeBlock>
+      <Label>To move a playbook (CLI)</Label>
+      <CodeBlock label="Terminal">{MOVING_A_PLAYBOOK_BETWEEN_PROJECTS_CODE_2}</CodeBlock>
+      <WarnBox>
+        <strong>Important</strong> Secrets travel by name only. Set their values in the project that receives the
+        playbook.
+      </WarnBox>
+    </>
+  );
+}
+
+/** The "Running a playbook in the background" section. */
+function RunningAPlaybookInTheBackground() {
+  return (
+    <>
+      <TopicHeading id="running-a-playbook-in-the-background">Running a playbook in the background</TopicHeading>
+      <p className="mb-3">
+        The following code example shows how to submit a replay and receive the result through callbacks.{' '}
+        <InlineCode>onHumanAttention</InlineCode> is called for a CAPTCHA or a code that nothing could solve, and the
+        run waits until you respond.
+      </p>
+      <CodeBlock label="JavaScript">{RUNNING_A_PLAYBOOK_IN_THE_BACKGROUND_CODE}</CodeBlock>
+      <p className="mb-3">
+        To be told about failed runs without a callback, see <Jump to="api-reference">Reference</Jump>.
+      </p>
+    </>
+  );
+}
+
+/** The "API reference" section. */
+function ApiReference() {
+  return (
+    <>
+      <TopicHeading id="playbooks-api-reference">API reference</TopicHeading>
+      <StepHeading id="play">play</StepHeading>
+      <p className="mb-3">Replays a playbook with no model.</p>
+      <Label>Request syntax</Label>
+      <CodeBlock label="JavaScript">{API_REFERENCE_CODE}</CodeBlock>
+      <Label>Parameters</Label>
+      <Table headers={['Name', 'Type', 'Required', 'Description']} rows={API_REFERENCE_ROWS} />
+      <Label>Returns</Label>
+      <Table headers={['Property', 'Type', 'Description']} rows={API_REFERENCE_ROWS_2} />
+    </>
+  );
+}
+
+/** The "Next steps" section. */
+function NextSteps() {
+  return (
+    <>
+      <TopicHeading id="playbooks-next-steps">Next steps</TopicHeading>
+      <Bullets>
+        <li>
+          To run a playbook on a schedule, choose <strong>Scheduled tasks</strong> in the console.
+        </li>
+        <li>
+          To store what a replay signs in with, see <Jump to="personas">Working with profiles</Jump>.
+        </li>
+        <li>
+          To call the playbook routes without the SDK, see <Jump to="api-reference">Reference</Jump>.
+        </li>
+      </Bullets>
+    </>
+  );
+}
+
+/** The Playbooks part of the docs. */
 export function PlaybooksDocs() {
   return (
     <>
-      <Overview />
-      <Variables />
-      <FreeText />
-      <Healing />
-      <PlaywrightCode />
-      <ExportImport />
-      <TimedPause />
-      <BackgroundRuns />
+      <WorkingWithPlaybooks />
+      <WorkingWithPlaybooksPart2 />
+      <Prerequisites />
+      <Step1ReplayAPlaybook />
+      <Step2ViewThePlaybookInTheConsole />
+      <Step3CleanUp />
+      <UsingVariablesAndSecrets />
+      <HowOyaRepairsAPlaybook />
+      <RunningTheGeneratedCode />
+      <MovingAPlaybookBetweenProjects />
+      <RunningAPlaybookInTheBackground />
+      <ApiReference />
+      <NextSteps />
     </>
   );
 }

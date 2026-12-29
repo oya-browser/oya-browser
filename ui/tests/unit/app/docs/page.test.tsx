@@ -3,7 +3,6 @@
  * finds and jumps, Escape clears it, "/" focuses it, and the sidebar and
  * in-page links navigate.
  */
-import { STACK_HEADING, STACK_LINES } from '@/app/_home/stack-content';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,24 +27,19 @@ afterEach(() => {
 /** Every section the sidebar links to. */
 const SECTIONS = [
   'quickstart',
-  'playbooks',
-  'free-text-fields',
-  'sdk',
-  'sdk-playground',
-  'showcase',
-  'cli',
+  'setting-up',
   'download',
   'mcp-setup',
   'desktop-app',
-  'cursor',
-  'codex',
-  'claude-ai',
-  'chatgpt',
-  'try-it',
-  'more-tools',
-  'tabs',
+  'cloud-mcp',
+  'chat',
+  'playbooks',
+  'healing',
   'personas',
   'self-hosting',
+  'api-reference',
+  'sdk-operations',
+  'oya-cli',
   'control-plane',
 ];
 
@@ -53,14 +47,14 @@ const SECTIONS = [
 const REFERENCE = '/docs/api/reference';
 
 describe('DocsPage', () => {
-  it('leads with local Connect and recovery before presenting cloud authentication', () => {
+  it('leads with local Connect before presenting cloud authentication', () => {
     render(<DocsPage />);
     const desktop = document.getElementById('desktop-app')!;
     const cloud = document.getElementById('cloud-mcp')!;
     expect(desktop.compareDocumentPosition(cloud) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(desktop.parentElement!.textContent).toContain('start a new agent session');
-    expect(desktop.parentElement!.textContent).toContain('Browser not ready');
-    expect(cloud.parentElement!.textContent).toContain('Listing tools does not grant browser access');
+    const part = document.querySelector('[data-doc-page="mcp"]')!;
+    expect(part.textContent).toContain('Start a new session in your agent');
+    expect(part.textContent).toContain('http://127.0.0.1:47321/mcp');
     expect(screen.getByRole('link', { name: 'Oya for coding agents' }).getAttribute('href')).toBe(
       '/browser-for-claude-code',
     );
@@ -88,43 +82,59 @@ describe('DocsPage', () => {
 
   it('puts no topic-page link inside <main>, which the Markdown twins are cut from', () => {
     render(<DocsPage />);
-    expect(document.querySelectorAll('main a[href^="/docs/"]:not([href$=".md"])')).toHaveLength(0);
+    expect(
+      document.querySelectorAll(`main a[href^="/docs/"]:not([href$=".md"]):not([href="${REFERENCE}"])`),
+    ).toHaveLength(0);
   });
 
   it('renders every section anchor once', () => {
     render(<DocsPage />);
-    for (const id of [...SECTIONS, 'rotation', 'command-api', 'websocket']) {
+    for (const id of SECTIONS) {
       expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
     }
   });
 
-  it('states what the pool serves a chat connector and an API key, and lists them without a key', () => {
+  it('says how many tools a chat connector gets, and keeps the full tool and operator lists off the site', () => {
     render(<DocsPage />);
-    const setup = document.getElementById('mcp-setup')!.parentElement!;
-    expect(setup.textContent).toContain('the endpoint offers 10 tools');
-    expect(setup.textContent).toContain('With an API key it offers 33 tools');
-    expect(setup.textContent).toContain('without a key');
-    expect(setup.textContent).toContain('http://127.0.0.1:47321/mcp');
+    expect(document.querySelector('[data-doc-page="mcp"]')!.textContent).toContain('The connector offers 10 tools');
+    const main = document.querySelector('main')!.textContent!;
+    for (const kept of ['oya_commands_total', 'OYA_OPERATOR_TOKEN', 'read_network', 'Signs of automation'])
+      expect(main).not.toContain(kept);
   });
 
-  it('shows three prompts to try, each with its expected result', () => {
+  it('shows the prompt to try as prose, not highlighted as code', () => {
     render(<DocsPage />);
-    const tryIt = document.getElementById('try-it')!;
-    const section = tryIt.parentElement!;
-    const prompts = [...section.querySelectorAll('pre')].filter(
-      (pre) => tryIt.compareDocumentPosition(pre) & Node.DOCUMENT_POSITION_FOLLOWING,
+    const prompts = [...document.querySelectorAll('[data-doc-page="mcp"] pre')].filter((pre) =>
+      pre.textContent?.includes('Using Oya only'),
     );
-    expect(prompts).toHaveLength(3);
+    expect(prompts.length).toBeGreaterThan(0);
     for (const pre of prompts) expect(pre.querySelector('code')?.getAttribute('data-language')).toBe('plain');
-    expect(prompts[0].textContent).toContain('instead of Chrome');
-    expect(prompts[2].textContent).toContain('hand the tab back');
-    expect(section.textContent).toContain('Expected: all 10 tools listed without signing in');
   });
 
-  it("leads with the one line each existing stack changes, without taking the quickstart's place", () => {
+  it('highlights the Python samples as Python, not as prose or TypeScript', () => {
     render(<DocsPage />);
-    const stack = screen.getByRole('region', { name: STACK_HEADING });
-    for (const { line } of STACK_LINES) expect(stack.textContent).toContain(line);
+    const python = [...document.querySelectorAll('[data-doc-page="api"] pre code[data-language="python"]')];
+    expect(python.length).toBeGreaterThan(0);
+    expect(python[0].querySelector('.token.keyword')?.textContent).toBe('from');
+  });
+
+  it('gives every screenshot a description, which is what its Markdown twin carries', () => {
+    render(<DocsPage />);
+    const shots = [...document.querySelectorAll('main img')];
+    expect(shots.length).toBeGreaterThan(0);
+    for (const img of shots) expect(img.getAttribute('alt')!.length).toBeGreaterThan(20);
+  });
+
+  it('links the benchmark site from the sidebar', () => {
+    render(<DocsPage />);
+    expect(document.querySelector('aside a[href="https://browserwars.ai"]')?.textContent).toContain('Benchmarks');
+  });
+
+  it('goes from the intro straight to the quickstart, with no block between them', () => {
+    render(<DocsPage />);
+    expect(screen.queryByText(/Already have a stack/)).toBeNull();
+    const cards = [...document.querySelectorAll('main a[href^="#"]')].map((a) => a.getAttribute('href')!.slice(1));
+    for (const id of cards) expect(document.getElementById(id), id).toBeTruthy();
   });
 
   it('opens on the quickstart, ahead of the architecture', () => {
@@ -137,12 +147,12 @@ describe('DocsPage', () => {
   it('searches after a pause and jumps to a result', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<DocsPage />);
-    await user.type(screen.getByRole('textbox', { name: 'Search documentation' }), 'MCP Setup');
-    expect(screen.queryByRole('button', { name: 'MCP Setup' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Search documentation' }), 'Errors');
+    expect(screen.queryByRole('button', { name: 'Errors' })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS));
-    await user.click(screen.getByRole('button', { name: 'MCP Setup' }));
+    await user.click(screen.getByRole('button', { name: 'Errors' }));
     await act(() => vi.advanceTimersByTimeAsync(NAV_SCROLL_DELAY_MS));
-    expect(scrolled).toHaveBeenCalledWith('mcp-setup');
+    expect(scrolled).toHaveBeenCalledWith('errors');
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('');
   });
 
@@ -151,10 +161,10 @@ describe('DocsPage', () => {
     render(<DocsPage />);
     expect(document.getElementById('chat')).toBeTruthy();
     const box = screen.getByRole('textbox', { name: 'Search documentation' });
-    await user.type(box, 'MCP Setup');
+    await user.type(box, 'Errors');
     await user.keyboard('{Escape}');
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS));
-    expect(screen.queryByRole('button', { name: 'MCP Setup' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Errors' })).toBeNull();
   });
 
   it('says so when nothing matches, and Escape clears and leaves the box', async () => {
@@ -173,7 +183,7 @@ describe('DocsPage', () => {
   it('a sidebar link marks its section, updates the URL and scrolls there', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<DocsPage />);
-    const link = screen.getAllByRole('link', { name: 'Quickstart' })[0];
+    const link = screen.getAllByRole('link', { name: 'Overview' })[0];
     await user.click(link);
     expect(link.getAttribute('aria-current')).toBe('location');
     expect(window.location.hash).toBe('#quickstart');
@@ -186,7 +196,7 @@ describe('DocsPage', () => {
     render(<DocsPage />);
     await user.click(screen.getByRole('button', { name: 'Open documentation menu' }));
     const dialog = screen.getByRole('dialog', { name: 'Documentation' });
-    const inMenu = [...dialog.querySelectorAll('a')].find((a) => a.textContent === 'TypeScript SDK')!;
+    const inMenu = [...dialog.querySelectorAll('a')].find((a) => a.textContent === 'Setting up')!;
     await user.click(inMenu);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

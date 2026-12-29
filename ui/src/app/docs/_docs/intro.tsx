@@ -1,31 +1,31 @@
 /**
- * The top of the docs: what Oya is in one line, the one line each existing stack changes to run on Oya (most
- * readers arrive with an agent already written), and cards into the sections a developer needs first.
+ * The top of the docs: what Oya is in one paragraph, and a card for each way a reader arrives: with Playwright
+ * code, with a workflow to record from the SDK or in the browser, behind a login, with a coding agent, or self-hosting.
  */
 'use client';
 
 import { ArrowUpRight } from 'lucide-react';
+import { HERO_CLAIM, HERO_LEAD } from '../../_home/content';
 import { useDocsNav } from './nav';
-import { DocsStack } from './stack';
 import { InlineLink } from './blocks';
 
 /** [section id, title, description] for each card. */
 const CARDS = [
-  ['quickstart', 'Quickstart', 'Run your first task with the SDK'],
-  ['playbooks', 'Playbooks', 'Record once, replay with no model'],
-  ['mcp-setup', 'MCP', 'Claude, Cursor and any MCP client'],
-  ['sdk-playground', 'SDK Playground', 'Edit and run cloud browser examples'],
-  ['cli', 'CLI', 'The same, from a terminal'],
+  ['tutorial-connect-your-playwright-code', 'Bring your Playwright code', 'One changed line: connect over CDP'],
+  ['tutorial-record-a-workflow-with-the-sdk', 'Record with the SDK', 'Run a task once, replay it with no model'],
+  ['tutorial-record-a-workflow-in-the-browser', 'Record in the browser', 'Do the task yourself. No code.'],
+  ['tutorial-sign-in-to-a-portal', 'Sign in to a portal', 'Store a login once, start behind it'],
+  ['mcp-setup', 'Coding agents', 'Claude Code, Codex, Cursor and chat apps'],
   ['self-hosting', 'Self-hosting', 'Your network, one command'],
 ];
 
-/** Give coding-agent readers a local setup path before the API-oriented quickstart. */
+/** Give coding-agent readers a local setup path before the SDK tutorials. */
 function AgentEntryLinks() {
   return (
     <p className="text-[15px] leading-relaxed text-text-muted mb-5">
-      Using Claude Code, Codex or Cursor? Start with{' '}
-      <InlineLink href="/browser-for-claude-code">Oya for coding agents</InlineLink> or{' '}
-      <InlineLink href="#mcp-setup">MCP setup</InlineLink> to connect your desktop app without a cloud key.
+      Using Claude Code, Codex or Cursor? Read{' '}
+      <InlineLink href="/browser-for-claude-code">Oya for coding agents</InlineLink>, or{' '}
+      <InlineLink href="#mcp-setup">connect your agent</InlineLink> to Oya Desktop with no account and no key.
     </p>
   );
 }
@@ -47,16 +47,12 @@ export function DocsIntro() {
         </a>
       </div>
       <h1 className="text-[38px] sm:text-[48px] leading-[1.1] font-medium tracking-[-.045em] text-text mb-5">
-        A real browser for your agents.
+        HIPAA compliant agentic browser
       </h1>
       <p className="docs-lede max-w-xl text-text-muted mb-8">
-        Your agent does a task once in plain language. Oya saves it as Playwright code and replays it with no model,
-        using signed-in sessions. Sites can still require verification or block automation. Start with the quickstart to
-        record and replay a task, or open <InlineLink href="/dashboard?tab=demos">Showcase</InlineLink> to watch a
-        recorded workflow first.
+        {HERO_CLAIM.join(' ')} {HERO_LEAD}
       </p>
       <AgentEntryLinks />
-      <DocsStack />
       <div data-md="skip" className="mb-14 grid gap-3 grid-cols-2 lg:grid-cols-3">
         {CARDS.map(([id, title, description]) => (
           <a

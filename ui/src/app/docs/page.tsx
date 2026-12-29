@@ -14,31 +14,23 @@ import { DocsNav, useDocsNavState, useSlashToSearch } from './_docs/nav';
 import { DOC_PAGES } from './_docs/pages';
 import { Sidebar } from './_docs/sidebar';
 import { useDocsSearch } from './_docs/use-docs-search';
-import { ControlPlaneDocs } from './_sections/control-plane';
-import { CliDocs, GetStartedDocs, SdkDocs } from './_sections/getting-started';
-import { PlaybooksDocs } from './_sections/playbooks';
-import { SelfHostingDocs } from './_sections/self-hosting';
-import { AiIntegrationDocs } from './_sections/ai-integration';
-import { McpToolsDocs } from './_sections/mcp-tools';
-import { IdentityDocs } from './_sections/identity';
-import { AnonymityDocs } from './_sections/anonymity';
-import { DashboardDocs } from './_sections/dashboard';
 import { ApiDocs } from './_sections/api';
+import { CodingAgentsDocs } from './_sections/coding-agents';
+import { ControlPlaneDocs } from './_sections/control-plane';
+import { GetStartedDocs } from './_sections/getting-started';
+import { PlaybooksDocs } from './_sections/playbooks';
+import { ProfilesDocs } from './_sections/profiles';
+import { SelfHostingDocs } from './_sections/self-hosting';
 
 /** Each part of the docs (see _docs/pages.ts) by its slug. */
 const SECTIONS: Record<string, ComponentType> = {
   'getting-started': GetStartedDocs,
+  mcp: CodingAgentsDocs,
   playbooks: PlaybooksDocs,
-  sdk: SdkDocs,
-  cli: CliDocs,
-  mcp: AiIntegrationDocs,
-  'mcp-tools': McpToolsDocs,
-  identity: IdentityDocs,
-  anonymity: AnonymityDocs,
+  identity: ProfilesDocs,
   'self-hosting': SelfHostingDocs,
-  'control-plane': ControlPlaneDocs,
-  dashboard: DashboardDocs,
   api: ApiDocs,
+  'control-plane': ControlPlaneDocs,
 };
 
 /** Every part in page order, each in the <section> its Markdown twin (/docs/<slug>.md) is cut from. */

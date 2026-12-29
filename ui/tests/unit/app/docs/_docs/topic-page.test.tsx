@@ -10,15 +10,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GetStarted, { metadata as getStartedMetadata } from '@/app/docs/getting-started/page';
-import Playbooks, { metadata as playbooksMetadata } from '@/app/docs/playbooks/page';
-import Sdk, { metadata as sdkMetadata } from '@/app/docs/sdk/page';
-import Cli, { metadata as cliMetadata } from '@/app/docs/cli/page';
 import Mcp, { metadata as mcpMetadata } from '@/app/docs/mcp/page';
-import McpTools, { metadata as mcpToolsMetadata } from '@/app/docs/mcp-tools/page';
+import Playbooks, { metadata as playbooksMetadata } from '@/app/docs/playbooks/page';
 import Identity, { metadata as identityMetadata } from '@/app/docs/identity/page';
-import Anonymity, { metadata as anonymityMetadata } from '@/app/docs/anonymity/page';
 import SelfHosting, { metadata as selfHostingMetadata } from '@/app/docs/self-hosting/page';
-import Dashboard, { metadata as dashboardMetadata } from '@/app/docs/dashboard/page';
 import Api, { metadata as apiMetadata } from '@/app/docs/api/page';
 import { DOC_TOPICS, docTopic } from '@/app/docs/_docs/pages';
 import { topicMetadata } from '@/app/docs/_docs/topic-page';
@@ -45,16 +40,11 @@ interface Row {
 
 const PAGES: Row[] = [
   { slug: 'getting-started', Page: GetStarted, metadata: getStartedMetadata, anchor: 'quickstart' },
-  { slug: 'playbooks', Page: Playbooks, metadata: playbooksMetadata, anchor: 'playbooks' },
-  { slug: 'sdk', Page: Sdk, metadata: sdkMetadata, anchor: 'sdk' },
-  { slug: 'cli', Page: Cli, metadata: cliMetadata, anchor: 'cli' },
   { slug: 'mcp', Page: Mcp, metadata: mcpMetadata, anchor: 'mcp-setup' },
-  { slug: 'mcp-tools', Page: McpTools, metadata: mcpToolsMetadata, anchor: 'analyze_page' },
+  { slug: 'playbooks', Page: Playbooks, metadata: playbooksMetadata, anchor: 'healing' },
   { slug: 'identity', Page: Identity, metadata: identityMetadata, anchor: 'personas' },
-  { slug: 'anonymity', Page: Anonymity, metadata: anonymityMetadata, anchor: 'anonymity' },
   { slug: 'self-hosting', Page: SelfHosting, metadata: selfHostingMetadata, anchor: 'self-hosting' },
-  { slug: 'dashboard', Page: Dashboard, metadata: dashboardMetadata, anchor: 'dashboard-overview' },
-  { slug: 'api', Page: Api, metadata: apiMetadata, anchor: 'rest-api' },
+  { slug: 'api', Page: Api, metadata: apiMetadata, anchor: 'sdk-operations' },
 ];
 
 /** The topic a row is for. */
@@ -124,8 +114,8 @@ describe('the topic page list', () => {
   });
 
   it('never pages through the part that has no page of its own', () => {
-    render(<SelfHosting />);
-    expect(pagerHref('Next')).toBe('/docs/dashboard');
+    render(<Api />);
+    expect(pagerHref('Next')).toBeNull();
   });
 
   it('refuses to build a page for a part with no topic', () => {
@@ -136,7 +126,7 @@ describe('the topic page list', () => {
 describe('an in-text jump on a topic page', () => {
   it('goes to the full docs when its target is on another page', async () => {
     render(<GetStarted />);
-    await userEvent.click(screen.getByRole('button', { name: 'Playbooks' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Working with playbooks' })[0]);
     expect(push).toHaveBeenCalledWith('/docs#playbooks');
   });
 });

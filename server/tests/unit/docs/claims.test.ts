@@ -62,10 +62,8 @@ describe('public documents', () => {
     const llms = read('server/src/public/llms.txt');
     assert.ok(llms.includes(`serves ${chat} tools`), `llms.txt does not say ${chat} connector tools`);
     assert.ok(llms.includes(`serves ${keyed} model-visible tools`), `llms.txt does not say ${keyed} pool tools`);
-    const docs = read('ui/src/app/docs/_sections/ai-integration.tsx');
-    assert.ok(docs.includes(`the endpoint offers ${chat} tools`), `the docs do not say ${chat} connector tools`);
-    assert.ok(docs.includes(`it offers ${keyed} tools`), `the docs do not say ${keyed} pool tools`);
-    assert.ok(docs.includes(`all ${chat} tools listed without signing in`), 'the try-it prompt has a stale count');
+    const agents = read('ui/src/app/docs/_sections/coding-agents.tsx');
+    assert.ok(agents.includes(`The connector offers ${chat} tools`), `the docs do not say ${chat} connector tools`);
   });
 
   it('every tool name in llms.txt is a tool that exists', () => {
@@ -75,15 +73,16 @@ describe('public documents', () => {
     assert.deepEqual(phantom, [], `llms.txt documents ${phantom.join(', ')}`);
   });
 
-  it('the docs site names every MCP tool the code serves', () => {
-    const sections = join(ROOT, 'ui/src/app/docs/_sections');
-    const source = readdirSync(sections)
-      .filter((f) => f.startsWith('mcp-tools'))
-      .map((f) => read(`ui/src/app/docs/_sections/${f}`))
-      .join('\n');
-    const every = [...new Set([...BROWSER_TOOL_NAMES, ...POOL_TOOL_NAMES])];
-    const missing = every.filter((name) => !new RegExp(`\\b${name}\\b`).test(source));
-    assert.deepEqual(missing, [], `the docs site omits ${missing.join(', ')}`);
+  it('the docs site names only MCP tools that exist', () => {
+    const known = new Set([...BROWSER_TOOL_NAMES, ...POOL_TOOL_NAMES, ...CONNECTOR_TOOL_NAMES]);
+    const agents = read('ui/src/app/docs/_sections/coding-agents.tsx');
+    const table = agents.slice(agents.indexOf('WHAT_THE_AGENT_CAN_DO_ROWS'));
+    const named = [...table.matchAll(/<InlineCode[^>]*>([a-z_]+)<\/InlineCode>/g)].map((m) => m[1]);
+    assert.ok(named.length > 0, 'the coding agents page names no tools');
+    assert.deepEqual(
+      named.filter((name) => name.includes('_') && !known.has(name)),
+      [],
+    );
   });
 
   it('the documents carry no em-dashes', () => {

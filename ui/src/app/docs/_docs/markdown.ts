@@ -163,6 +163,8 @@ const RENDERERS: Record<string, (node: HtmlNode) => string> = {
   ol: (node) => list(node, true),
   table,
   svg: () => '',
+  // A screenshot becomes what it shows: an agent reading the Markdown cannot see the image.
+  img: (node) => block(`*${attr(node, 'alt') ?? ''}*`.replace('**', '')),
 };
 
 /** Whether a node is decoration or chrome that has no place in the Markdown. */

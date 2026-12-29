@@ -1,8 +1,8 @@
 /** Configure the console build and the headers served by Next.js behind Express. */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { NextConfig } from "next";
-import { TRUST_CENTER_URL } from "./src/lib/site";
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { NextConfig } from 'next';
+import { TRUST_CENTER_URL } from './src/lib/site';
 
 /**
  * Headers that do not vary per request. The Content-Security-Policy is NOT
@@ -11,18 +11,18 @@ import { TRUST_CENTER_URL } from "./src/lib/site";
 const SECURITY_HEADERS = [
   // frame-ancestors in the CSP is the modern form; X-Frame-Options is kept for
   // the proxies and scanners that still only read this one.
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   // Nothing in the console asks for any of these.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
 ];
 
 /**
  * The desktop install scripts are read as text by `curl | sh` and PowerShell's `irm`. Left to its
  * extension, the .ps1 would go out as a download, and `irm` would hand back bytes, not a script.
  */
-const INSTALL_SCRIPT_HEADERS = [{ key: "Content-Type", value: "text/plain; charset=utf-8" }];
+const INSTALL_SCRIPT_HEADERS = [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }];
 
 /**
  * Dev-only: Next blocks cross-origin requests to /_next dev assets, which a tunnel
@@ -31,7 +31,7 @@ const INSTALL_SCRIPT_HEADERS = [{ key: "Content-Type", value: "text/plain; chars
  * wildcard, free tunnel hostnames rotate, and pinning one means editing this file
  * every restart. Ignored entirely by `next build`.
  */
-const DEV_TUNNEL_ORIGINS = ["*.ngrok-free.app", "*.ngrok.app", "*.trycloudflare.com", "host.docker.internal"];
+const DEV_TUNNEL_ORIGINS = ['*.ngrok-free.app', '*.ngrok.app', '*.trycloudflare.com', 'host.docker.internal'];
 
 /**
  * Short addresses buyers and assistants guess for the healthcare and comparison pages. Each one
@@ -39,15 +39,24 @@ const DEV_TUNNEL_ORIGINS = ["*.ngrok-free.app", "*.ngrok.app", "*.trycloudflare.
  * competes with the first for the same search.
  */
 const ALIASES: [string, string][] = [
-  ["/security", TRUST_CENTER_URL],
-  ["/trust", TRUST_CENTER_URL],
-  ["/hipaa", "/baa"],
-  ["/healthcare", "/browser-for-healthcare"],
-  ["/use-cases/payer-portal-automation", "/payer-portal-automation"],
-  ["/use-cases/eligibility-verification", "/eligibility-verification-automation"],
-  ["/use-cases/prior-authorization", "/prior-authorization-automation"],
-  ["/use-cases/claim-status", "/claim-status-automation"],
-  ["/compare/:vendor", "/vs/:vendor"],
+  ['/security', TRUST_CENTER_URL],
+  ['/trust', TRUST_CENTER_URL],
+  ['/hipaa', '/baa'],
+  ['/healthcare', '/browser-for-healthcare'],
+  ['/use-cases/payer-portal-automation', '/payer-portal-automation'],
+  ['/use-cases/eligibility-verification', '/eligibility-verification-automation'],
+  ['/use-cases/prior-authorization', '/prior-authorization-automation'],
+  ['/use-cases/claim-status', '/claim-status-automation'],
+  ['/compare/:vendor', '/vs/:vendor'],
+  // Docs pages folded into the six that remain: each old address lands on the page that now holds its subject.
+  ['/docs/sdk', '/docs/api#sdk-operations'],
+  ['/docs/cli', '/docs/api#oya-cli'],
+  ['/docs/python', '/docs/api#oya-sdk-for-python'],
+  ['/docs/monitoring', '/docs/api#checking-usage-and-limits'],
+  ['/docs/browsers', '/docs/api#choosing-where-a-browser-runs'],
+  ['/docs/mcp-tools', '/docs/mcp#what-the-agent-can-do'],
+  ['/docs/anonymity', '/docs/identity#choosing-the-device-of-a-profile'],
+  ['/docs/dashboard', '/docs/getting-started'],
 ];
 
 const nextConfig: NextConfig = {
@@ -56,11 +65,20 @@ const nextConfig: NextConfig = {
   },
   // Copy the readable helper source alongside the same module the hosted runner imports.
   env: {
-    NEXT_PUBLIC_PROTOCOL_EXAMPLE: readFileSync(join(__dirname, "src/components/dashboard/playground/protocol.example.mjs"), "utf8"),
-    NEXT_PUBLIC_REPLAY_EXAMPLE: readFileSync(join(__dirname, "src/components/dashboard/playground/replay.example.mjs"), "utf8"),
-    NEXT_PUBLIC_PROJECT_EXAMPLE: readFileSync(join(__dirname, "src/components/dashboard/playground/project.example.mjs"), "utf8"),
+    NEXT_PUBLIC_PROTOCOL_EXAMPLE: readFileSync(
+      join(__dirname, 'src/components/dashboard/playground/protocol.example.mjs'),
+      'utf8',
+    ),
+    NEXT_PUBLIC_REPLAY_EXAMPLE: readFileSync(
+      join(__dirname, 'src/components/dashboard/playground/replay.example.mjs'),
+      'utf8',
+    ),
+    NEXT_PUBLIC_PROJECT_EXAMPLE: readFileSync(
+      join(__dirname, 'src/components/dashboard/playground/project.example.mjs'),
+      'utf8',
+    ),
   },
-  output: "standalone",
+  output: 'standalone',
   poweredByHeader: false,
   devIndicators: false,
   allowedDevOrigins: DEV_TUNNEL_ORIGINS,
@@ -70,8 +88,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: __dirname },
   async headers() {
     return [
-      { source: "/:path*", headers: SECURITY_HEADERS },
-      { source: "/install-desktop.:shell(sh|ps1)", headers: INSTALL_SCRIPT_HEADERS },
+      { source: '/:path*', headers: SECURITY_HEADERS },
+      { source: '/install-desktop.:shell(sh|ps1)', headers: INSTALL_SCRIPT_HEADERS },
     ];
   },
 };

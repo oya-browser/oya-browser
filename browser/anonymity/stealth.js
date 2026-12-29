@@ -293,10 +293,20 @@ function buildStealthBody() {
   }
 
   // ── outerWidth / outerHeight ──
-  // A headless window can report 0, which no real window does.
+  // A headless window can report 0, which no real window does. The desktop app reports 0 too, but
+  // only until the frame is attached, so the browser's own value is read on every call and the
+  // stand-in is used only while that is still 0. Freezing it at document start told every
+  // cross-site frame that its window was 0 wide and 88 tall.
+  const _liveOuter = (prop, fallback) => {
+    const d = _getDesc(window, prop);
+    if (!d || !d.get) return;
+    // A function, not an arrow: the browser's getter must receive the page's own \`this\`.
+    const get = _nativeLike('get ' + prop, function () { return _apply(d.get, this, []) || fallback(); }, 0);
+    try { _defProp(window, prop, { ...d, get }); } catch {}
+  };
   if (!window.outerWidth || !window.outerHeight) {
-    _defineGetter(window, 'outerWidth', window.innerWidth);
-    _defineGetter(window, 'outerHeight', window.innerHeight + 88);
+    _liveOuter('outerWidth', () => window.innerWidth);
+    _liveOuter('outerHeight', () => window.innerHeight + 88);
   }
 
   // navigator.permissions is deliberately NOT patched: modern headless answers

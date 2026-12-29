@@ -340,6 +340,58 @@ describe('window.chrome stand-in', () => {
   });
 });
 
+/** The sizes a test window's browser reports; a test changes them after the stealth body ran. */
+interface Sizes {
+  /** What the browser's own outerWidth and outerHeight getters return. */
+  outer: number;
+  /** What innerWidth and innerHeight return. */
+  inner: number;
+}
+
+/** A page whose outer size is a browser accessor over `sizes`, as a real window's is, after the stealth body ran. */
+function sizedPage(sizes: Sizes) {
+  const window: Record<string, unknown> = { navigator: { webdriver: false, plugins: { length: 1 } } };
+  for (const prop of ['outerWidth', 'outerHeight']) {
+    Object.defineProperty(window, prop, { get: () => sizes.outer, set() {}, enumerable: true, configurable: true });
+  }
+  for (const prop of ['innerWidth', 'innerHeight']) Object.defineProperty(window, prop, { get: () => sizes.inner });
+  window.window = window;
+  window.Navigator = class Navigator {};
+  vm.createContext(window);
+  vm.runInContext(`(function(){'use strict';${buildMaskPreamble()}${buildStealthBody()}})();`, window);
+  return (code: string) => vm.runInContext(code, window);
+}
+
+describe('window outer size', () => {
+  it("reports the browser's own value once it is no longer 0, as on the desktop app", () => {
+    const sizes = { outer: 0, inner: 0 };
+    const run = sizedPage(sizes);
+    Object.assign(sizes, { outer: 1032, inner: 200 });
+    assert.equal(run('[outerWidth, outerHeight].join()'), '1032,1032');
+  });
+
+  it('stands in the inner size, read when asked, while the browser still reports 0', () => {
+    const sizes = { outer: 0, inner: 0 };
+    const run = sizedPage(sizes);
+    sizes.inner = 200;
+    assert.equal(run('[outerWidth, outerHeight].join()'), '200,288');
+  });
+
+  it('keeps the shape of the native accessor: its setter, its flags and a native-looking getter', () => {
+    const run = sizedPage({ outer: 0, inner: 0 });
+    const d = 'Object.getOwnPropertyDescriptor(window, "outerWidth")';
+    assert.equal(run(`[typeof ${d}.set, ${d}.enumerable, ${d}.configurable].join()`), 'function,true,true');
+    assert.equal(run(`Function.prototype.toString.call(${d}.get)`), 'function get outerWidth() { [native code] }');
+    assert.equal(run(`Reflect.ownKeys(${d}.get).join()`), 'length,name');
+  });
+
+  it('leaves the property alone when the browser already reports a size', () => {
+    const run = sizedPage({ outer: 1032, inner: 200 });
+    const getter = 'Object.getOwnPropertyDescriptor(window, "outerWidth").get';
+    assert.doesNotMatch(run(`Function.prototype.toString.call(${getter})`), /native code/);
+  });
+});
+
 /** Whether the permissions body gives a realm with this platform a navigator.share. */
 function sharesOn(platform: string): boolean {
   /** Stands in for the browser's Navigator, which Electron ships without share. */

@@ -109,7 +109,14 @@ async function load() {
   });
   await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-  return win.webContents.executeJavaScript('window.__result');
+  const out = await win.webContents.executeJavaScript('window.__result');
+  const cross = win.webContents.mainFrame.frames.find((frame) => frame.url.includes('localhost'));
+  const size = '[outerWidth, outerHeight].join()';
+  return {
+    ...out,
+    outer: await win.webContents.executeJavaScript(size),
+    crossOuter: await cross.executeJavaScript(size),
+  };
 }
 
 /** Every child realm reads as the top page does. */
@@ -131,6 +138,8 @@ async function run() {
   }
   assert.equal(out.top.ownMask, native, 'the mask reads as native in its own realm');
   assert.equal(out.srcdoc, 'function', 'a srcdoc frame read on append has chrome.loadTimes (HEADCHR_IFRAME)');
+  assert.doesNotMatch(out.outer, /^0,|,0$/, 'the top page reports a window with a size');
+  assert.equal(out.crossOuter, out.outer, 'a cross-site frame reports the same window size as its top page');
   assert.equal(out.violations, 0, 'patching a child frame never trips the page’s CSP');
 }
 

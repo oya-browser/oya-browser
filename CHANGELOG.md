@@ -9,6 +9,7 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 ### Fixed
 
 - On macOS, an agent working through Keel can click a page in its own tab while you have another tab showing. The click was refused before, so the agent could read the page and never press anything on it.
+- In the desktop app, an embedded frame from another site now reports the real size of the browser window. It reported a window 0 pixels wide and 88 tall before, which a verification widget such as Cloudflare Turnstile could read as an automated browser, and the top page reported a window shorter than the real one.
 
 ## [1.0.415](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.415) · 2026-12-29
 

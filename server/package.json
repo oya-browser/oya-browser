@@ -44,7 +44,7 @@
   "overrides": {
     "qs": "6.16.1",
     "minimatch": "11.0.10",
-    "tar": "8.0.5",
+    "tar": "8.2.3",
     "ws": "$ws",
     "glob": "14.0.6",
     "@hono/node-server": "2.1.11",

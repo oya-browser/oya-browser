@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.413](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.413) · 2026-12-29
+
 ### Added
 
 - SDK: `oya.profiles.use("name")` returns the profile with that name, and creates it the first time. The profile it returns stores its own login and second factor (`profile.setCredentials`, `profile.setMfa`), and you pass it to `oya.browser.start({ profile })`. In Python it is `oya.profiles.use("name")` too, in `oya-browser` 0.3.3. `oya.personas` and the calls that take a profile ID work as before.

@@ -5,7 +5,8 @@
  */
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { DesktopControl, drivenElsewhere } from '../../../../src/main/control/control-state.ts';
+import { DesktopControl, PasswordLockError, drivenElsewhere } from '../../../../src/main/control/control-state.ts';
+import { PASSWORD_LOCK_MESSAGE } from '../../../../src/main/control/constants.ts';
 import { flush } from '../../support/fakes.cjs';
 import {
   CONTROL_REQUEST_TIMEOUT_MS,
@@ -110,11 +111,26 @@ describe('DesktopControl', () => {
     assert.equal(ctx.control.snapshot().interactive, true, 'ending twice counts once');
   });
 
+  it('refuses automation with its own error while a saved password is filled in', async () => {
+    let filled = true;
+    const control = new DesktopControl({ changed: () => {}, send: () => false, automationPaused: () => filled });
+    await assert.rejects(control.beginLocalCommand(), (error) => {
+      assert.ok(error instanceof PasswordLockError);
+      assert.equal(error.message, PASSWORD_LOCK_MESSAGE);
+      return true;
+    });
+    filled = false;
+    (await control.beginLocalCommand())();
+  });
+
   it('takes local control, pausing new automation until it is returned', async () => {
     ctx.control.localClient(1);
     const state = await ctx.control.change('acquire');
     assert.deepEqual([state.mode, state.mine, state.interactive], ['human', true, true]);
-    await assert.rejects(ctx.control.beginLocalCommand(), /paused for human control/);
+    await assert.rejects(
+      ctx.control.beginLocalCommand(),
+      (error) => !(error instanceof PasswordLockError) && /paused for human control/.test(String(error)),
+    );
     const back = await ctx.control.change('return');
     assert.deepEqual([back.mode, back.interactive], ['agent', false]);
   });

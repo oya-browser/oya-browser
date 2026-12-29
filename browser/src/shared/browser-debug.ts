@@ -37,16 +37,20 @@ export interface DebugRequest {
   /** Checked operation input. */ params?: Record<string, unknown>;
 }
 
-/** Only the isolated evaluator can verify these rejections independently of page output. */
-export type EvalReason = 'invalid_expression' | 'json_result_too_large';
+/**
+ * Only the isolated evaluator can establish these. The first two are verified independently of page output;
+ * `expression_failed` says only that the caller's expression did not return a value (it threw, or gave a promise or
+ * a value with no JSON form), so an agent's own mistake is not counted as a browser failure.
+ */
+export type EvalReason = 'invalid_expression' | 'json_result_too_large' | 'expression_failed';
 
 /** Check the IPC value even when the sender has the expected frame and document. */
 export const isEvalReason = (value: unknown): value is EvalReason =>
-  value === 'invalid_expression' || value === 'json_result_too_large';
+  value === 'invalid_expression' || value === 'json_result_too_large' || value === 'expression_failed';
 
 /** Keep the caller's diagnostic separate from the fixed reason allowed in a report. */
 export class EvalRejection extends Error {
-  /** Never inferred from a page exception or a result object's properties. */
+  /** A fixed category chosen by the evaluator, never read from a page exception's or a result object's properties. */
   readonly reason: EvalReason;
 
   constructor(reason: EvalReason, message: string) {

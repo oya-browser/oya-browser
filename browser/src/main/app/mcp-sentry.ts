@@ -9,6 +9,9 @@ const LABELS: Record<ToolReason | 'refused', string> = {
   invalid_expression: 'Invalid expression',
   json_result_too_large: 'JSON result too large',
   control_refused: 'Control refused',
+  password_lock: 'Password lock',
+  expression_failed: 'Expression failed',
+  load_failed: 'Page failed to load',
   refused: 'Refused',
   command_timeout: 'Command timeout',
   viewport_mismatch: 'Viewport exceeds capture area',
@@ -40,6 +43,9 @@ const EXPECTED = new Set([
   'invalid_expression',
   'json_result_too_large',
   'control_refused',
+  'password_lock',
+  'expression_failed',
+  'load_failed',
   'refused',
 ]);
 

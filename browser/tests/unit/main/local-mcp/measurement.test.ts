@@ -42,6 +42,27 @@ for (const [name, reason] of [
   }
 }
 
+/** One tool call's reported outcome and reason, given the marks the port set for it. */
+function reported(t: TestContext, name: string, ...marks: Parameters<NonNullable<ReturnType<typeof measure>>>) {
+  const activity = new LocalActivity(async () => {});
+  const finish = t.mock.fn();
+  t.mock.method(activity, 'begin', () => finish);
+  measure(activity, 'fixture', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name } })!(...marks);
+  return finish.mock.calls[0].arguments;
+}
+
+it('counts a password lock apart from a person holding control', (t) => {
+  assert.deepEqual(reported(t, 'click', null, 'refused', 'password_lock'), ['refused', 'password_lock']);
+  assert.deepEqual(reported(t, 'click', null, 'refused'), ['refused', 'control_refused']);
+});
+
+it('names a failed load only for navigate', (t) => {
+  const failed = { result: { isError: true } };
+  assert.deepEqual(reported(t, 'navigate', failed, 'error', 'load_failed'), ['error', 'load_failed']);
+  assert.deepEqual(reported(t, 'navigate', failed), ['error', 'unknown']);
+  assert.deepEqual(reported(t, 'click', failed, 'error', 'load_failed'), ['error', 'unknown']);
+});
+
 /** Supply only the document metadata the preload needs, without running the page analyzer. */
 async function preload(t: TestContext) {
   const globals = {
@@ -114,14 +135,14 @@ it('reports each verified rejection once without changing MCP JSON or trusting p
       ['error', 'invalid_expression'],
       ['error', 'json_result_too_large'],
       ['error', 'json_result_too_large'],
-      ['error', 'browser_error'],
+      ['error', 'expression_failed'],
       ['ok', undefined],
     ],
   );
   const issues = events.map(mcpIssue).filter(Boolean);
   assert.deepEqual(
     issues.map((issue) => issue?.level),
-    ['info', 'info', 'info', 'error'],
+    ['info', 'info', 'info', 'info'],
   );
   assert.doesNotMatch(JSON.stringify({ events, issues }), /private|evalReason|expression ran/);
 });

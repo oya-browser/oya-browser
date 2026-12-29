@@ -247,7 +247,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, PageHandler>> = {
     const tab = await readyTab(driver, view);
     await driver.deps.pullCookiesFor(params.url);
     const lastErr = await loadWithRetries(driver, tab, params.url);
-    if (lastErr) return driver.deps.sendResult(id, false, null, lastErr.message);
+    if (lastErr) return driver.deps.sendResult(id, false, null, lastErr.message, 'load_failed');
     await driver.deps.injectScripts(view);
     driver.deps.sendResult(id, true, { url: view.webContents.getURL(), title: view.webContents.getTitle() });
   },

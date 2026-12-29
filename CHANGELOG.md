@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.419](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.419) · 2026-12-29
+
 ### Fixed
 
 - Desktop: Cloudflare Turnstile passes again on a computer set to more than one language. The fix was tagged as 1.0.418, which did not build, so this is the release that carries it.

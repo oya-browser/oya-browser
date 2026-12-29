@@ -16,7 +16,13 @@ import { localPlugin, baseRules, designRules, docRules, MAX_COMPONENT_LINES } fr
  * functions' source and shape, so restructuring them changes what anti-bot
  * checks see; they keep their form on purpose.
  */
-const PAGE_SIDE = ['scripts/analyzer.js', 'anonymity/stealth.js', 'anonymity/fingerprint.js', 'anonymity/inject.js'];
+const PAGE_SIDE = [
+  'scripts/analyzer.js',
+  'anonymity/stealth.js',
+  'anonymity/fingerprint.js',
+  'anonymity/inject.js',
+  'anonymity/worker-cover.js',
+];
 
 /**
  * The managed browser's host matcher: a byte-for-byte copy of the one in

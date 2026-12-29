@@ -25,7 +25,7 @@ What the run does still show is that nothing the detectors score caught the pers
 
 - 🧩 **Native first.** Chrome emulates the webdriver flag, platform, core count, locale, timezone and screen itself over CDP. There is no patched value to catch.
 - 🎭 **Native-shaped patches.** What emulation can't reach is patched to look native from every realm: not constructible, no `prototype`, `[native code]` in every frame, "Illegal invocation" off the prototype, including CreepJS's phantom iframe.
-- 🧵 **Workers and iframes too.** Dedicated, shared and service workers plus cross-site iframes, where CAPTCHA widgets live. Each is held paused until covered, so page and workers report one machine.
+- 🧵 **Workers and iframes too.** Service workers and cross-site iframes, where CAPTCHA widgets live, report the same machine as the page. In the cloud browser so does every dedicated and shared worker. In the desktop app, dedicated and shared workers are covered when a page starts them from a `blob:` URL, which is how detectors start theirs; a worker loaded from a file on the site or from a `data:` URL, a worklet, and the modules a blob worker imports still report the real computer.
 
 Of the remaining like-headless signals, two are headless-only rendering defaults; the other three are Android-only APIs real desktop Chrome lacks as well. Don't take our word for it:
 

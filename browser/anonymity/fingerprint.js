@@ -178,6 +178,22 @@ function unmaskedWebgl(profile) {
   return chrome ? { vendor: gl.vendor, renderer: gl.renderer } : { vendor: gl.unmaskedVendor, renderer: gl.unmaskedRenderer };
 }
 
+/** The time zone the persona reports where the engine did not set it; a page and its covered workers run the same text. */
+const TIMEZONE_BODY = `  // ── Timezone ──
+  // Emulation.setTimezoneOverride is primary and native. This backup fires
+  // only where it did not apply.
+  try {
+    if (new Intl.DateTimeFormat().resolvedOptions().timeZone !== __fp.timezone) {
+      const tz = __fp.timezone;
+      _patch(Intl.DateTimeFormat.prototype, 'resolvedOptions', (orig) => function resolvedOptions() {
+        const opts = _apply(orig, this, arguments);
+        opts.timeZone = tz;
+        return opts;
+      });
+    }
+  } catch {}
+`;
+
 function buildWebGLBody(profile) {
   const gl = unmaskedWebgl(profile);
   return `
@@ -213,7 +229,7 @@ function buildFingerprintBody(profile, { nativeWebRTC = false } = {}) {
   if ('deviceMemory' in Navigator.prototype) {
     _ensure(Navigator.prototype, navigator, 'deviceMemory', __fp.navigator.deviceMemory);
   }
-  if (navigator.language !== __fp.navigator.languages[0]) {
+  if (String(navigator.languages) !== String(__fp.navigator.languages)) {
     _defineGetter(Navigator.prototype, 'languages', Object.freeze(__fp.navigator.languages.slice()));
     _defineGetter(Navigator.prototype, 'language', __fp.navigator.languages[0]);
   }
@@ -360,20 +376,7 @@ function buildFingerprintBody(profile, { nativeWebRTC = false } = {}) {
     if (typeof webkitRTCPeerConnection !== 'undefined') window.webkitRTCPeerConnection = RTC;
   }
 
-  // ── Timezone ──
-  // Emulation.setTimezoneOverride is primary and native. This backup fires
-  // only where it did not apply.
-  try {
-    if (new Intl.DateTimeFormat().resolvedOptions().timeZone !== __fp.timezone) {
-      const tz = __fp.timezone;
-      _patch(Intl.DateTimeFormat.prototype, 'resolvedOptions', (orig) => function resolvedOptions() {
-        const opts = _apply(orig, this, arguments);
-        opts.timeZone = tz;
-        return opts;
-      });
-    }
-  } catch {}
-`;
+${TIMEZONE_BODY}`;
 }
 
 /**
@@ -397,7 +400,7 @@ function buildWorkerBody(profile, { userAgent = null } = {}) {
     _ensure(_wn, navigator, 'platform', __fp.navigator.platform);
     _ensure(_wn, navigator, 'hardwareConcurrency', __fp.navigator.hardwareConcurrency);
     if ('deviceMemory' in _wn) _ensure(_wn, navigator, 'deviceMemory', __fp.navigator.deviceMemory);
-    if (navigator.language !== __fp.navigator.languages[0]) {
+    if (String(navigator.languages) !== String(__fp.navigator.languages)) {
       _defineGetter(_wn, 'languages', Object.freeze(__fp.navigator.languages.slice()));
       _defineGetter(_wn, 'language', __fp.navigator.languages[0]);
     }
@@ -412,4 +415,11 @@ function buildFingerprintInjectScript(profile) {
   return `(function() {\n'use strict';\n${buildMaskPreamble()}\n${buildFingerprintBody(profile)}\n})();`;
 }
 
-module.exports = { generateProfile, buildFingerprintInjectScript, buildFingerprintBody, buildWorkerBody, unmaskedWebgl };
+module.exports = {
+  generateProfile,
+  buildFingerprintInjectScript,
+  buildFingerprintBody,
+  buildWorkerBody,
+  unmaskedWebgl,
+  TIMEZONE_BODY,
+};

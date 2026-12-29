@@ -229,6 +229,10 @@ engine are separate concerns; this requirement governs the control architecture.
   readback. `nativePolicyForPersona` now derives coherent UA, metadata and legacy
   platform from the existing deterministic persona identity and the actual engine
   version. Scalar installation alone is not a full protection verdict.
+- Stock desktop workers: stock Electron has no pre-script hook for dedicated or shared workers, so
+  the page source covers the ones started from a `blob:` URL (`anonymity/worker-cover.js`) and the
+  service-worker preload takes the same worker source. URL-loaded and `data:` workers and worklets
+  stay uncovered; `test:worker-persona` pins the covered kinds on real Electron.
 - Page protection: production installs the existing page and worker scripts through
   the immutable native session pre-script API before any renderer starts. Native
   readback verifies both exact sources; missing capabilities or partial failures

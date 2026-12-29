@@ -80,6 +80,8 @@ interface Injection extends NativeInjection {
   userAgentMetadata?: NativePolicy['userAgentMetadata'];
   /** Stock Electron only: the tab preload patches child frames' initial documents through this parameter. */
   childFramesParam?: string;
+  /** Stock Electron only, which has no worker hook: the page and its workers cover the blob workers they start. */
+  coverWorkers?: boolean;
 }
 /** Semantic inputs shared by the document and worker source builders. */
 interface NativeSourceInput {
@@ -104,14 +106,17 @@ interface ProtectionSources {
  * service worker sampled by a detector answers the same Google Chrome its page does whether or not
  * the engine sets userAgentData on workers natively.
  */
-function buildNativeSources(
-  profile: object | null,
-  injection: Injection,
-  userAgent: string,
-  metadata: NativePolicy['userAgentMetadata'],
-): PreScriptPolicy {
-  const worker = profile ? buildWorkerScript(profile, { ...injection, userAgent, userAgentMetadata: metadata }) : '';
-  return { page: buildInjectionScript(profile, injection), worker };
+function buildNativeSources(input: NativeSourceInput): PreScriptPolicy {
+  const { profile, injection, userAgent, metadata } = input;
+  const worker = profile
+    ? buildWorkerScript(profile, { ...injection, userAgent, userAgentMetadata: metadata })
+    : stockWorkerSource(injection, metadata);
+  const options = injection.coverWorkers ? { ...injection, workerSource: worker } : injection;
+  return { page: buildInjectionScript(profile, options), worker };
+}
+/** With no persona a stock page still says Google Chrome, so its workers get the brands; the patched engine sets them itself. */
+function stockWorkerSource(injection: Injection, metadata: NativePolicy['userAgentMetadata']): string {
+  return injection.coverWorkers ? buildStockWorkerScript(metadata, { coverWorkers: true }) : '';
 }
 /** Install the exact original persona scripts through native engine pre-script hooks. */
 export class Protection {
@@ -125,7 +130,7 @@ export class Protection {
   private readonly regions = new WeakMap<Session, Pick<NativePolicy, 'locale' | 'timeZone'>>();
   /** Stock service-worker preload file writer and session registration, reused across configureSession calls. */
   private readonly swPreload: StockSwPreload;
-  /** Stock-engine (desktop) sessions and the page source their tab preload runs; workers stay uncovered. */
+  /** Stock-engine (desktop) sessions and the page source their tab preload runs; it covers blob workers only. */
   private readonly stock = new WeakMap<Session, string>();
   /** Share one owner across all application surfaces. */
   constructor(deps: Deps) {
@@ -156,7 +161,7 @@ export class Protection {
     const policy = builder(profile, session.getUserAgent());
     const sources = this.sessionSources(session, this.sourceInput(session, policy, profile));
     if (isNativeEngine(session)) this.sessions.configure(session as ProtectedSession, policy, sources);
-    else this.configureStock(session, policy, sources.page);
+    else this.configureStock(session, policy, sources);
     this.regions.set(session, Object.freeze({ locale: policy.locale, timeZone: policy.timeZone }));
   }
   /** Revalidate protection before acknowledging any client request for existing settings. */
@@ -177,7 +182,8 @@ export class Protection {
   private injectionFor(session: Session, policy: NativePolicy): Injection {
     const injection = this.injection(session);
     if (isNativeEngine(session)) return injection;
-    return { ...injection, userAgentMetadata: policy.userAgentMetadata, childFramesParam: STOCK_PERSONA.FRAME_RUNNER };
+    const stock = { userAgentMetadata: policy.userAgentMetadata, childFramesParam: STOCK_PERSONA.FRAME_RUNNER };
+    return { ...injection, ...stock, coverWorkers: true };
   }
   /** Unmanaged, unproxied browsers keep native WebRTC; anything with an egress rule masks it. Stock macOS dismisses roaming passkey requests. */
   private injection(session: Session): typeof NATIVE_INJECTION {
@@ -187,15 +193,15 @@ export class Protection {
   }
   /**
    * Stock Electron: the user agent through its own API, Chrome's client-hint headers (Electron sends none) through
-   * webRequest, and the page source through the tab preload.
+   * webRequest, the page source through the tab preload, and the worker source through the service-worker preload.
    */
-  private configureStock(session: Session, policy: NativePolicy, page: string): void {
+  private configureStock(session: Session, policy: NativePolicy, sources: PreScriptPolicy): void {
     session.setUserAgent(policy.userAgent, policy.languages.join(','));
     new ClientHints(hintHeaders(policy.userAgentMetadata)).install(session);
     // Cross-origin iframe renderers read the app-wide fallback, not the session's; one persona per process.
     this.deps.electron.app.userAgentFallback = policy.userAgent;
-    this.stock.set(session, page);
-    this.swPreload.install(session, buildStockWorkerScript(policy.userAgentMetadata));
+    this.stock.set(session, sources.page);
+    this.swPreload.install(session, sources.worker);
   }
   /** What the tab preload runs in the main world; empty when the engine installs it natively. */
   stockSource(session: Session): string {
@@ -207,7 +213,7 @@ export class Protection {
     const key = JSON.stringify({ profile, injection, userAgent, metadata });
     const cached = this.sources.get(session);
     if (cached?.key === key) return cached.scripts;
-    const scripts = buildNativeSources(profile, injection, userAgent, metadata);
+    const scripts = buildNativeSources(input);
     this.sources.set(session, { key, scripts });
     return scripts;
   }

@@ -69,7 +69,7 @@ server, CLI and package suites.
   `browser/src/main/identity/host-rules.ts` share a host matcher that must
   stay byte-identical. A test compares the two.
 - Scripts injected into web pages (`browser/scripts/analyzer.js`,
-  `browser/anonymity/{stealth,fingerprint,inject}.js`, and the page-script
+  `browser/anonymity/{stealth,fingerprint,inject,worker-cover}.js`, and the page-script
   strings in `browser/src/main/actions/scripts.ts`, `src/main/tabs/` and
   `src/page/`) are visible to the pages they run in, including
   their source text and shape. Change them only on purpose, and re-run the

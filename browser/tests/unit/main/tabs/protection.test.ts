@@ -7,6 +7,7 @@ import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
 import { nativeProtectionFixture } from '../../support/native-protection.ts';
 import { STOCK_PERSONA } from '../../../../src/shared/stock-persona.ts';
 import { readFileSync } from 'node:fs';
+import { generateProfile } from '../../../../anonymity/fingerprint.js';
 /** Compose a native engine session with ordinary application services. */
 function fixture(fail = '') {
   const engine = nativeProtectionFixture(fail);
@@ -126,6 +127,44 @@ test("a stock engine registers a service-worker preload whose source carries Chr
   const written = readFileSync(hooks.preloads[0].filePath, 'utf8');
   assert.match(written, /contextBridge/);
   assert.match(written, /Google Chrome/);
+});
+
+/** The source the stock service-worker preload was last given. */
+function swSource(hooks: Record<string, any>): string {
+  return readFileSync(hooks.preloads.at(-1).filePath, 'utf8');
+}
+
+test("a stock engine's page source covers the blob workers a page starts", () => {
+  const { ctx, session } = fixture();
+  stockSession(session);
+  ctx.protection.configureSession(session);
+  assert.match(ctx.protection.stockSource(session), /Blob workers/);
+});
+
+test('with no persona a stock service worker gets the brands and no fingerprint', () => {
+  const { ctx, session } = fixture();
+  const hooks = stockSession(session);
+  ctx.protection.configureSession(session);
+  assert.doesNotMatch(swSource(hooks), /__fp/);
+});
+
+test('with a persona a stock service worker and blob workers get the persona, not only the brands', () => {
+  const { ctx, session } = fixture();
+  const hooks = stockSession(session);
+  ctx.persona.active = generateProfile({ seed: 'protection-test' });
+  ctx.protection.configureSession(session);
+  const renderer = JSON.stringify(ctx.persona.active.webgl.renderer).slice(1, -1);
+  assert.ok(swSource(hooks).includes('__fp'), 'the service worker source carries the fingerprint');
+  assert.ok(ctx.protection.stockSource(session).includes(renderer), "the page hands its workers the persona's GPU");
+});
+
+test('a native engine gets sources that cover no workers from the page', () => {
+  const { ctx, session, state } = fixture();
+  ctx.persona.active = generateProfile({ seed: 'protection-test' });
+  ctx.protection.configureSession(session);
+  const sources = state.preScriptPolicy as Record<'page' | 'worker', string>;
+  assert.doesNotMatch(sources.page + sources.worker, /Blob workers/);
+  assert.match(sources.worker, /^\(function\(\) \{/);
 });
 
 test('a native engine leaves nothing for the tab preload to run', () => {

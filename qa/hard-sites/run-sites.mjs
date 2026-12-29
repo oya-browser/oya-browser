@@ -13,12 +13,12 @@ const cases = JSON.parse(await readFile(casesFile, 'utf8'));
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 
 /** Words a block or challenge page uses. */
-const BLOCKED = /access denied|just a moment|verify(ing)? (that )?you are (a )?human|are you a robot|unusual traffic|pardon our interruption|press (and|&) hold|attention required|request blocked|been blocked|whoa there|403 forbidden|enable javascript and cookies|checking your browser|captcha-delivery|px-captcha/i;
+const BLOCKED = /click the .continue shopping. button|access denied|just a moment|verify(ing)? (that )?you are (a )?human|are you a robot|unusual traffic|pardon our interruption|press (and|&) hold|attention required|request blocked|been blocked|whoa there|403 forbidden|enable javascript and cookies|checking your browser|captcha-delivery|px-captcha/i;
 
 /** The page as the agent reads it. */
 async function read(browserId) {
   const r = await command(browserId, 'analyze', {});
-  return { title: r.data?.title || '', url: r.data?.url || '', text: String(r.data?.markdown || ''), elements: r.data?.elements?.length || 0 };
+  return { title: r.data?.title || '', url: r.data?.url || '', text: String(r.data?.page || r.data?.markdown || ''), elements: r.data?.elements?.length || 0 };
 }
 
 /** Blocked when it reads like a challenge; thin when there is almost nothing to read. */

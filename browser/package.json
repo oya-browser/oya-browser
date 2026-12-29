@@ -54,6 +54,7 @@
     "test:frames": "node tests/integration/frame-read.mjs",
     "test:persona-frames": "node tests/integration/persona-frames.mjs",
     "test:sw-brands": "node tests/integration/sw-brands.mjs",
+    "test:worker-persona": "node tests/integration/worker-persona.mjs",
     "test:recorder": "node tests/integration/recorder-dom.mjs",
     "build": "node build/owned-pointer.cjs && electron-vite build",
     "typecheck": "tsc --noEmit",

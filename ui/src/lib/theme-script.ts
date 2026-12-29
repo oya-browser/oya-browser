@@ -14,7 +14,7 @@
  * and 'dark' count as saved; anything else in storage is treated as nothing.
  */
 
-/** The script source. Rendered verbatim into the nonced <script> in app/layout.tsx. */
+/** Rendered verbatim once per document by the nonced server insertion in ThemeBootstrap. */
 export const THEME_SCRIPT =
   "try{var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)')," +
   "g=function(){try{return localStorage.getItem('oya_theme')}catch{return null}}," +

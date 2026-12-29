@@ -18,7 +18,7 @@ import { validRb2bId } from '@/lib/rb2b';
 import { validMetaPixelId } from '@/lib/meta-pixel';
 import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, SITE_ALTERNATE_TYPES } from '@/lib/site';
 import { jsonLd, siteStructuredData } from '@/lib/structured-data';
-import { THEME_SCRIPT } from '@/lib/theme-script';
+import { ThemeBootstrap } from './theme-bootstrap';
 import './globals.css';
 
 /** The body font. */
@@ -110,12 +110,7 @@ export default async function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${dmSans.variable} ${anton.variable}`}>
       <head>
-        <script
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: THEME_SCRIPT,
-          }}
-        />
+        <ThemeBootstrap nonce={nonce} />
         <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />
       </head>
       <body className="antialiased">

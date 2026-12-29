@@ -21,10 +21,34 @@ export interface ProfileState {
   savedName: string;
   /** What the last rename said ('' for nothing). */
   nameStatus: string;
+  /** The setting at launch, absent where the engine cannot send the signal. */
+  privacyAtLaunch?: boolean;
+  /** The value confirmed on disk, shared by all local windows. */
+  privacySaved?: boolean;
+  /** A proposed choice stays visible until the save finishes. */
+  privacyPending?: boolean;
+  /** Report a failed save without changing the confirmed preference. */
+  privacyFailed?: boolean;
 }
 
 /** The parts of the bridge the profile groups use. */
-export type ProfileBridge = Pick<OyaBrowser, 'getFingerprint' | 'onFingerprintChanged' | 'saveConfig' | 'onWsStatus'>;
+export type ProfileBridge = Pick<
+  OyaBrowser,
+  | 'getFingerprint'
+  | 'onFingerprintChanged'
+  | 'saveConfig'
+  | 'onWsStatus'
+  | 'getUiPreferences'
+  | 'saveUiPreferences'
+  | 'onPrivacyPreference'
+>;
+
+/** Keep restart feedback tied to the running process, even when another window saved the choice. */
+export function privacyStatus(s: ProfileState): string {
+  if (s.privacyPending !== undefined) return 'Saving…';
+  const restart = s.privacySaved !== s.privacyAtLaunch ? 'Restart Oya Browser to apply this change.' : '';
+  return s.privacyFailed ? 'Couldn’t save this setting. Try again.' : restart;
+}
 
 /** The persona in words. */
 export interface PersonaText {
@@ -64,10 +88,35 @@ export class ProfileViewModel extends ViewModel<ProfileState> {
     this.bridge = bridge;
     this.own(bridge.onFingerprintChanged((device) => this.set({ device: shapeOrNull<Device>(device) })));
     this.own(bridge.onWsStatus((status) => this.onStatus(status)));
-    bridge.getFingerprint().then(
+    this.own(bridge.onPrivacyPreference((privacySaved) => this.set({ privacySaved, privacyFailed: false })));
+    void this.restorePrivacy();
+    this.readDevice();
+  }
+
+  /** Keep a late device response independent of changes to local settings. */
+  private readDevice(): void {
+    this.bridge.getFingerprint().then(
       (device) => this.set({ device: shapeOrNull<Device>(device) }),
       () => this.set({ device: null }),
     );
+  }
+
+  /** Preserve a newer update broadcast while the initial preferences were in flight. */
+  private async restorePrivacy(): Promise<void> {
+    const prefs = await this.bridge.getUiPreferences().catch(() => null);
+    if (typeof prefs?.privacyAtLaunch !== 'boolean') return;
+    const privacySaved = this.state.privacySaved ?? prefs.globalPrivacyControl === true;
+    this.set({ privacyAtLaunch: prefs.privacyAtLaunch, privacySaved });
+  }
+
+  /** Ignore repeat input during a save and keep the last confirmed choice on failure. */
+  async choosePrivacy(value: boolean): Promise<void> {
+    const { privacyAtLaunch, privacyPending, privacySaved } = this.state;
+    if (privacyAtLaunch === undefined || privacyPending !== undefined || privacySaved === value) return;
+    this.set({ privacyPending: value, privacyFailed: false });
+    const saved = await this.bridge.saveUiPreferences({ globalPrivacyControl: value }).catch(() => false);
+    if (saved && this.state.privacySaved === privacySaved) this.set({ privacySaved: value });
+    this.set({ privacyPending: undefined, privacyFailed: !saved });
   }
 
   /** The saved name. */

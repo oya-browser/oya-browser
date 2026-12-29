@@ -170,7 +170,11 @@
   font-weight: 500;
   color: var(--text);
 }
-.settings-preference select {
+#global-privacy-control {
+  min-width: 150px;
+}
+.settings-preference select,
+#global-privacy-control {
   width: 100%;
   min-height: 34px;
   padding: 5px 10px;

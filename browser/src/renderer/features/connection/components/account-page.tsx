@@ -12,7 +12,7 @@ import type { SettingsPage } from '../view-models/shell-dialog-view-model.ts';
 import { useViewModel } from '../../../hooks/index.ts';
 import { TEXT } from '../model/constants.ts';
 import type { AccountModels } from './shell-dialog.tsx';
-import { AccountCardView, DeviceRow, PersonaRow, SyncRow } from './account-groups.tsx';
+import { AccountCardView, DeviceRow, PersonaRow, PrivacyRow, SyncRow } from './account-groups.tsx';
 import { DefaultBrowserRow, ImportGroup, ImportRows } from './import-group.tsx';
 import { SettingsRow, SettingsSection } from './settings-list.tsx';
 import { accountCard } from '../view-models/account-view-model.ts';
@@ -100,6 +100,7 @@ function General({
       {m.setup && <SettingsSetupGuide openConsole={() => m.setup?.onboarding.openConsole()} />}
       <SettingsSection id="browser-label" label="Browser">
         <DefaultBrowserRow vm={m.imports} />
+        <PrivacyRow vm={m.profile} />
         <PersonaRow vm={m.profile} />
         <DeviceRow vm={m.profile} />
       </SettingsSection>

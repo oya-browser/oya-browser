@@ -6,6 +6,15 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Added
+
+- Added a [browser profile lab](https://oyabrowser.com/tools) with 22 local tests for browser capabilities, privacy, graphics and performance. Inspect benchmark charts, compare browsers with a saved JSON file and download a PDF or JSON report.
+- On supported macOS builds, you can turn on Global Privacy Control in Settings → General. Restart Oya Browser to send the privacy opt-out signal to websites across all profiles.
+
+### Fixed
+
+- The theme script now runs once when a document loads, avoiding a React script warning on client navigation.
+
 ## [1.0.414](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.414) · 2026-12-29
 
 ### Added

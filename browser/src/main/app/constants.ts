@@ -12,6 +12,10 @@
 export const PRIVATE_FILE_MODE = 0o600;
 /** Spaces per indent level in JSON written for people to read. */
 export const JSON_INDENT = 2;
+/** Native preference with both renderer and request support on the verified stock build. */
+export const GPC_FEATURE = 'GlobalPrivacyControlForce';
+/** Check both signals in the desktop HTTPS test before accepting a new engine. */
+export const GPC_CHROMIUM = '152.0.7977.169';
 /** Where a fresh install looks for its workspace. A self-hoster edits the field. */
 export const DEFAULT_SERVER_URL = 'wss://oyabrowser.com/ws';
 /** Decimal places a fingerprint's noise seeds are shown with. */

@@ -7,10 +7,63 @@ import assert from 'node:assert/strict';
 import {
   deviceText,
   personaText,
+  privacyStatus,
 } from '../../../../../../src/renderer/features/connection/view-models/profile-view-model.ts';
 import { build, settle } from '../harness.ts';
 
 const DEVICE = { id: 'p-1', platform: 'Win32', timezone: 'Europe/London', locale: 'en-GB', screen: '1920x1080' };
+
+describe('Global Privacy Control', () => {
+  const getUiPreferences = { privacyAtLaunch: false };
+
+  it('keeps unavailable preferences hidden and refuses writes', async () => {
+    const app = build({ getUiPreferences: { globalPrivacyControl: true } });
+    await settle();
+    await app.profile.choosePrivacy(false);
+    assert.equal(app.profile.state.privacyAtLaunch, undefined);
+    assert.deepEqual(app.fake.called('saveUiPreferences'), []);
+  });
+
+  it('shows restart feedback until reverted, with one save at a time', async () => {
+    const app = build({ getUiPreferences, saveUiPreferences: true });
+    await settle();
+    const changing = app.profile.choosePrivacy(true);
+    assert.equal(privacyStatus(app.profile.state), 'Saving…');
+    void app.profile.choosePrivacy(false);
+    await changing;
+    assert.deepEqual(app.fake.called('saveUiPreferences'), [[{ globalPrivacyControl: true }]]);
+    assert.equal(privacyStatus(app.profile.state), 'Restart Oya Browser to apply this change.');
+    await app.profile.choosePrivacy(false);
+    assert.equal(privacyStatus(app.profile.state), '');
+  });
+
+  it('returns to the saved choice after a failed write and lets the person retry', async () => {
+    let success = false;
+    const app = build({
+      getUiPreferences: { privacyAtLaunch: true, globalPrivacyControl: true },
+      saveUiPreferences: () => success,
+    });
+    await settle();
+    await app.profile.choosePrivacy(false);
+    assert.equal(privacyStatus(app.profile.state), 'Couldn’t save this setting. Try again.');
+    assert.equal(app.profile.state.privacyPending, undefined);
+    assert.equal(app.profile.state.privacySaved, true);
+    success = true;
+    await app.profile.choosePrivacy(false);
+    assert.equal(app.profile.state.privacySaved, false);
+    assert.match(privacyStatus(app.profile.state), /Restart/);
+  });
+
+  it('accepts a newer change from another window even before initial preferences resolve', async () => {
+    const app = build({ getUiPreferences });
+    app.fake.emit('onPrivacyPreference', true);
+    await settle();
+    assert.equal(app.profile.state.privacySaved, true);
+    assert.match(privacyStatus(app.profile.state), /Restart/);
+    app.fake.emit('onPrivacyPreference', false);
+    assert.equal(privacyStatus(app.profile.state), '');
+  });
+});
 
 describe('browsing as', () => {
   it('names the profile whose cookies Oya uses, in plain words', async () => {

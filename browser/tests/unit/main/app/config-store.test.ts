@@ -77,6 +77,17 @@ describe('ConfigStore', () => {
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).apiKey, 'k');
   });
 
+  it('keeps the workspace key sealed when saving the privacy signal', () => {
+    const store = new ConfigStore({ dir: () => dir, env: {}, safe: fakeSafe() });
+    store.load();
+    store.merge({ apiKey: 'test-value' });
+    assert.equal(store.saveGlobalPrivacyControl(true), true);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+    assert.equal(saved.apiKey, '');
+    assert.ok(saved.apiKeySealed);
+    assert.equal(saved.ui.globalPrivacyControl, true);
+  });
+
   it('does not throw when it cannot write', () => {
     const store = new ConfigStore({ dir: () => path.join(dir, 'missing'), env: {} });
     store.load();
@@ -98,6 +109,20 @@ describe('ConfigStore', () => {
       t.mock.method(fs, 'renameSync', () => {
         throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
       });
+
+    it('keeps a failed privacy change out of memory, disk and later saves', (t) => {
+      const store = new ConfigStore({ dir: () => dir, env: {} });
+      assert.equal(store.saveGlobalPrivacyControl(true), false);
+      store.load();
+      assert.equal(store.saveGlobalPrivacyControl(false), true);
+      renameRefused(t);
+      assert.equal(store.saveGlobalPrivacyControl(true), false);
+      assert.equal(store.values.ui?.globalPrivacyControl, false);
+      assert.equal(store.privacyAtStartup(), false);
+      t.mock.restoreAll();
+      store.save();
+      assert.equal(store.privacyAtStartup(), false);
+    });
     /** A signed-in browser with bookmarks and history in two profiles, saved once. */
     const savedBrowser = () => {
       const store = new ConfigStore({ dir: () => dir, env: {}, safe: fakeSafe() });

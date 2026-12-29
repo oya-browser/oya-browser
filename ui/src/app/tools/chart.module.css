@@ -1,0 +1,96 @@
+/** Keep the plot and scrubber compact even when comparing two reports. */
+.chart {
+  max-width: 44rem;
+  margin-block: var(--gap);
+  background: var(--night);
+  color: var(--ivory);
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+  font-variant-numeric: tabular-nums;
+}
+.chart figcaption {
+  font-weight: 600;
+  font-size: var(--heading);
+  margin-bottom: 1rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+}
+.grid div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.chart svg {
+  width: 100%;
+  overflow: visible;
+  margin-block: auto;
+}
+.chart label,
+.chart p,
+.chart span {
+  display: flex;
+  align-items: center;
+  gap: var(--step);
+  flex-wrap: wrap;
+}
+.chart label {
+  margin-block: 0.5rem;
+}
+.chart input {
+  width: 100%;
+  flex: 1 1 12rem;
+  min-height: var(--target);
+  accent-color: var(--accent-fill);
+  cursor: pointer;
+}
+.chart :is(input, summary):focus-visible {
+  outline: 2px solid var(--accent-fill);
+}
+.chart span::before {
+  content: '';
+  width: 1.5rem;
+  border-top: 2px solid var(--accent-fill);
+}
+.chart span + span::before {
+  border-top: 2px dashed currentColor;
+}
+.grid span::before {
+  display: none;
+}
+.chart p {
+  gap: var(--step) var(--gap);
+}
+.chart summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  min-height: var(--target);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.chart table {
+  width: 100%;
+  text-align: right;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.chart th,
+.chart td {
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--dark-control-edge);
+}
+.chart th:first-child {
+  text-align: left;
+}
+@media (max-width: 37.5rem) {
+  .chart {
+    margin-inline: 0;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid div {
+    flex-direction: row-reverse;
+  }
+}

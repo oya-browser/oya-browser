@@ -334,6 +334,51 @@ describe('IPC handlers', () => {
     assert.equal(answer.state.newTabInteractive, true);
   });
 
+  it('refuses generic config writes to UI preferences, including a privacy change', () => {
+    assert.equal(call('save-config', { ui: { globalPrivacyControl: true } }), false);
+    assert.equal(ctx.config.saves, 0);
+    assert.equal(ctx.config.values.ui, undefined);
+  });
+
+  it('rejects unsupported or malformed privacy changes and never advertises them to hosted browsers', () => {
+    const change = { globalPrivacyControl: true };
+    ctx.config.saveGlobalPrivacyControl = () => assert.fail('unexpected privacy write');
+    assert.equal(call('save-ui-preferences', change), false);
+    ctx.privacyAtLaunch = false;
+    for (const malformed of [
+      { ...change, theme: 'dark' },
+      { globalPrivacyControl: 'true' },
+      { globalPrivacyControl: null },
+      [],
+    ])
+      assert.equal(call('save-ui-preferences', malformed), false);
+    ctx.config.values.provider = 'cloud';
+    assert.equal(call('get-ui-preferences').privacyAtLaunch, undefined);
+    assert.equal(call('save-ui-preferences', change), false);
+  });
+
+  it('broadcasts only a confirmed write across windows and keeps the running choice until restart', () => {
+    const sent: unknown[] = [];
+    ctx.privacyAtLaunch = false;
+    ctx.windows = { each: (run) => [1, 2].forEach(() => run({ shell: { send: (...args) => sent.push(args) } })) };
+    ctx.socket.connect = () => assert.fail('must not reconnect');
+    ctx.config.saveGlobalPrivacyControl = () => false;
+    const change = { globalPrivacyControl: true };
+    assert.equal(call('save-ui-preferences', change), false);
+    assert.deepEqual(sent, []);
+    ctx.config.saveGlobalPrivacyControl = (value) => {
+      ctx.config.values.ui = { globalPrivacyControl: value };
+      return true;
+    };
+    assert.equal(call('save-ui-preferences', change), true);
+    assert.equal(call('get-ui-preferences').privacyAtLaunch, false);
+    assert.equal(call('get-ui-preferences').globalPrivacyControl, true);
+    assert.deepEqual(sent, [
+      ['privacy-preference', true],
+      ['privacy-preference', true],
+    ]);
+  });
+
   it('keeps only known themes, and no pane: launch always opens on Ask', () => {
     assert.equal(call('save-ui-preferences', null), false);
     call('save-ui-preferences', { theme: 'dark', pane: 'record', pageFormat: 'xml' });

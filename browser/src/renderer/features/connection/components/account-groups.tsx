@@ -6,7 +6,7 @@
 import { useViewModel } from '../../../hooks/index.ts';
 import { accountCard, type AccountViewModel } from '../view-models/account-view-model.ts';
 import { canSync, syncLine, type SyncViewModel } from '../view-models/sync-view-model.ts';
-import { deviceText, personaText, type ProfileViewModel } from '../view-models/profile-view-model.ts';
+import { deviceText, personaText, privacyStatus, type ProfileViewModel } from '../view-models/profile-view-model.ts';
 import type { ViewProps } from '../model/models.ts';
 import { Button, StatusLine, TimeAgo } from '../../../ui/index.ts';
 import { NAME_MAX_LENGTH } from '../model/constants.ts';
@@ -67,6 +67,38 @@ export function SyncRow({ vm }: ViewProps<SyncViewModel>) {
       </p>
       <StatusLine className="quiet profile-note" id="profile-save-status">
         {s.note}
+      </StatusLine>
+    </SettingsRow>
+  );
+}
+
+/** Only show the choice where the native network and navigator implementations agree. */
+export function PrivacyRow({ vm }: ViewProps<ProfileViewModel>) {
+  const s = useViewModel(vm);
+  if (s.privacyAtLaunch === undefined) return null;
+  const send = s.privacyPending ?? s.privacySaved;
+  const control = (
+    <select
+      id="global-privacy-control"
+      aria-describedby="privacy-detail privacy-status"
+      value={send ? 'send' : 'default'}
+      aria-disabled={s.privacyPending !== undefined}
+      onChange={(event) => void vm.choosePrivacy(event.currentTarget.value === 'send')}
+    >
+      <option value="default">Browser default</option>
+      <option value="send">Send signal</option>
+    </select>
+  );
+  return (
+    <SettingsRow control={control}>
+      <label className="row-title" htmlFor="global-privacy-control">
+        Global Privacy Control
+      </label>
+      <p className="quiet" id="privacy-detail">
+        Ask websites to opt out of selling or sharing your personal data. Applies to all profiles on this device.
+      </p>
+      <StatusLine className="quiet profile-note" id="privacy-status">
+        {privacyStatus(s)}
       </StatusLine>
     </SettingsRow>
   );

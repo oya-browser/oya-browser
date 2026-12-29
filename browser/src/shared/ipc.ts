@@ -662,6 +662,8 @@ export interface ShellEvents {
   onProfileSaved: Payload;
   /** The project's settings changed on the server. */
   onSettingsChanged: Payload;
+  /** Another local settings window saved a desktop privacy choice. */
+  onPrivacyPreference: boolean;
   /** The persona changed. */
   onFingerprintChanged: FingerprintSummary;
   /** The updater moved on. */
@@ -918,6 +920,8 @@ export const EVENT_CHANNELS = {
   onProfileSaved: 'profile-saved',
   /** The project's settings changed on the server. */
   onSettingsChanged: 'settings-changed',
+  /** Native startup preferences are local to the app, independent of account synchronization. */
+  onPrivacyPreference: 'privacy-preference',
   /** The persona changed. */
   onFingerprintChanged: 'fingerprint-changed',
   /** The updater moved on. */

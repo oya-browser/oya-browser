@@ -8,6 +8,7 @@ import { SITE_URL } from '@/lib/site';
 import { DOC_TOPICS } from './docs/_docs/pages';
 import { ANSWER_PAGES } from './_answers/content';
 import { RESEARCH_POSTS } from './research/posts';
+import { TOOLS, HUB } from './tools/catalog';
 
 /** One canonical HTML page in the sitemap. */
 interface Entry {
@@ -39,6 +40,8 @@ const PAGES: Entry[] = [
     priority: PRIORITY.SECTION,
   })),
   { path: '/vs', changeFrequency: 'monthly', priority: PRIORITY.SECTION },
+  { path: HUB.path, changeFrequency: 'monthly', priority: PRIORITY.SECTION },
+  ...TOOLS.map(({ path }): Entry => ({ path, changeFrequency: 'monthly', priority: PRIORITY.DETAIL })),
   { path: '/research', changeFrequency: 'monthly', priority: PRIORITY.SECTION },
   ...RESEARCH_POSTS.map(({ path }): Entry => ({
     path,

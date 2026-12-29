@@ -433,6 +433,7 @@ describe('landing page', () => {
     for (const [name, href] of [
       ['Compare', '/vs'],
       ['Research', '/research'],
+      ['Browser tools', '/tools'],
       ['Pricing', '/pricing'],
       ['Questions', '/#faq'],
     ])

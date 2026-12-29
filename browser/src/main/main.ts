@@ -57,6 +57,7 @@ import { ExternalApps } from './app/external-apps.ts';
 import { Notifications } from './notifications/index.ts';
 import type { AppServices } from './app/services.ts';
 import { ConfigStore } from './app/config-store.ts';
+import { launchPrivacy } from './app/global-privacy.ts';
 import { Persona } from './app/persona.ts';
 import { DeepLinks } from './app/deep-links.ts';
 import { DesktopSignIn } from './connection/desktop-sign-in.ts';
@@ -191,6 +192,7 @@ const ctx = {
   validationTabs: undefined,
 } as AppServices;
 ctx.config = new ConfigStore({ dir: () => app.getPath('userData'), safe: electron.safeStorage });
+ctx.privacyAtLaunch = launchPrivacy(ctx.config, app.commandLine, !!governance.configuration || NATIVE_SIGNIN_TEST);
 ctx.incognito = new IncognitoSession(ctx);
 ctx.windows = new BrowserWindows(ctx);
 ctx.passkeys = new Passkeys(ctx);

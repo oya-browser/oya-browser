@@ -1,0 +1,58 @@
+/** Section shortcuts share the report's column and stay usable with a narrow or zoomed viewport. */
+.list {
+  margin-top: 2rem;
+}
+.find,
+.find label,
+.list nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.find label {
+  flex: 1 1 20rem;
+  font-weight: 600;
+  font-size: var(--heading);
+  letter-spacing: -0.02em;
+}
+.find input {
+  background: transparent;
+  color: inherit;
+  min-height: var(--target);
+  border: 1px solid var(--border-control);
+  padding: 0.5rem 0.875rem;
+  font-size: 1rem;
+  font-weight: 400;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.find input::placeholder {
+  color: var(--secondary);
+}
+.list nav {
+  gap: 0 var(--gap);
+  margin-top: 0.5rem;
+}
+.list a[href^='#'],
+.find button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.list a[href^='#']:hover,
+.find button:hover {
+  text-decoration-thickness: 2px;
+}
+@media (max-width: 37.5rem) {
+  .list nav {
+    gap: 0 0.875rem;
+  }
+  .find input {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}

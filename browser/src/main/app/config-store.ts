@@ -13,6 +13,8 @@ import { replaceFile } from './replace-file.ts';
 
 /** The shell's own choices, kept with the settings. */
 export interface UiPreferences {
+  /** Browser-wide privacy opt-out. Only an explicit true enables the native startup feature. */
+  globalPrivacyControl?: boolean;
   /** 'system', 'light' or 'dark'. */
   theme?: string;
   /** The page format the agent reads pages in. */
@@ -145,6 +147,36 @@ export class ConfigStore {
     this.defaults = configDefaults(platform);
   }
 
+  /** Look up the pre-ready setting without touching the keychain or changing the live configuration. */
+  privacyAtStartup(): boolean | undefined {
+    if (this.env.OYA_PROVIDER || this.env.OYA_DOCKER) return;
+    try {
+      const saved = JSON.parse(fs.readFileSync(path.join(this.dir(), 'config.json'), 'utf8'));
+      return saved?.provider ? undefined : saved?.ui?.globalPrivacyControl === true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : undefined;
+    }
+  }
+
+  /** Publish the preference only after atomic replacement so a later save cannot revive a failed change. */
+  saveGlobalPrivacyControl(enabled: boolean): boolean {
+    const ui = { ...this.values.ui, globalPrivacyControl: enabled };
+    if (!this.write(ui)) return false;
+    this.values.ui = ui;
+    return true;
+  }
+
+  /** The privacy control needs a confirmed disk write before showing restart instructions. */
+  private write(ui = this.values.ui): boolean {
+    if (!this.file) return false;
+    try {
+      replaceFile(this.file, JSON.stringify({ ...this.sealed(), ui }, null, JSON_INDENT));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Reads config.json (a missing or broken file keeps what is there) and applies the environment. */
   load(): ConfigValues {
     this.file = path.join(this.dir(), 'config.json');
@@ -208,9 +240,6 @@ export class ConfigStore {
    * writes, a log out included.
    */
   save(): void {
-    try {
-      if (!this.file) throw new Error('config.json is not loaded yet');
-      replaceFile(this.file, JSON.stringify(this.sealed(), null, JSON_INDENT));
-    } catch {}
+    this.write();
   }
 }

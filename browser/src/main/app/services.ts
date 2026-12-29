@@ -108,6 +108,8 @@ export interface AppServices {
   workspace: Workspace | null;
   /** config.json (src/main/app/config-store.ts). */
   config: ConfigStore;
+  /** Native opt-out at process start. Undefined means this deployment has no verified control. */
+  privacyAtLaunch?: boolean;
   /** The shell window (src/main/shell/window.ts). */
   shell: ShellWindow;
   /** Keyboard shortcuts (src/main/shell/shortcuts.ts). */

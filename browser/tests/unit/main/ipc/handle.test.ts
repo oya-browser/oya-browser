@@ -19,6 +19,18 @@ describe('IPC', () => {
     assert.throws(() => call({ sender: shell, senderFrame: {} }), /Only the Oya workspace/);
   });
 
+  it('rejects privacy changes from a tab or an embedded frame', () => {
+    const ctx = mainCtx();
+    registerIpc(ctx);
+    const call = ctx.electron.ipcMain.handlers.get('save-ui-preferences');
+    const shell = ctx.shell.window.webContents;
+    for (const event of [
+      { sender: {}, senderFrame: shell.mainFrame },
+      { sender: shell, senderFrame: {} },
+    ])
+      assert.throws(() => call(event, { globalPrivacyControl: true }), /Only the Oya workspace/);
+  });
+
   it('has a handler for every channel the preload exposes, and registers each once', () => {
     const ctx = mainCtx();
     const channels = Object.keys(shellHandlers(ctx));

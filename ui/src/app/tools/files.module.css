@@ -1,0 +1,42 @@
+/** Match the site’s ruled controls in either the dark lab or light single-test view. */
+.files {
+  margin-block-start: var(--gap);
+  padding-top: var(--step);
+  border-top: 1px solid var(--border-control);
+}
+.files > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--gap);
+}
+.files button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--step);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: var(--target);
+}
+.files button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.files button:disabled {
+  cursor: wait;
+}
+.files p {
+  color: var(--secondary);
+  max-width: 65ch;
+}
+.files [role='alert'] {
+  color: inherit;
+  font-weight: 600;
+  margin-top: var(--step);
+}
+@media (max-width: 37.5rem) {
+  .files > div {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

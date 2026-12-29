@@ -23,6 +23,7 @@ const COLUMNS: [string, [string, string][]][] = [
       ['Workflows', '/#workflows'],
       ['Audit trail', '/#audit'],
       ['Research', '/research'],
+      ['Browser tools', '/tools'],
     ],
   ],
   [

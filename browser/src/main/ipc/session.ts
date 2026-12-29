@@ -115,7 +115,7 @@ export class SessionHandlers {
     'get-config': () => this.deps.config.values,
     'open-billing': () => this.openBilling(),
     'open-console': (_e, serverUrl) => this.openConsole(serverUrl),
-    'save-config': (_e, changes) => this.saveConfig(checkedServer(changes)),
+    'save-config': (_e, changes) => !Object.hasOwn(changes, 'ui') && this.saveConfig(checkedServer(changes)),
     'get-status': () => this.status(),
     'save-profile': () => this.saveProfile(),
     'import-sources': () => this.deps.mirror.sources(),

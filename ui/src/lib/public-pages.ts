@@ -5,6 +5,7 @@
  * shows customers, and a claim link, an app connection and the OAuth callback
  * carry a key, a request or a token in their URL, so nothing third-party loads on any of them. (The
  * callback reports a new account to Meta itself, after clearing its URL.)
+ * The tools are publicly readable, but visitor scripts should not load on diagnostic pages.
  */
 
 /** Path prefixes of pages no third party may see. */
@@ -17,6 +18,7 @@ const PRIVATE_PREFIXES = [
   '/auth/callback',
   '/account',
   '/reviewer',
+  '/tools',
 ];
 
 /** Whether `pathname` is a public page. Matches a prefix as a whole segment, so `/dashboards` would still be public. */

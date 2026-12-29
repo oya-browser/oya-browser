@@ -88,10 +88,12 @@ function NavLinks(props: Navigation) {
 
 /** The main action stays visible beside the small-screen menu trigger. */
 function NavActions({ state, toggle }: Navigation) {
+  const path = usePathname();
+  const action = path === '/tools' || path?.startsWith('/tools/') ? 'btn--secondary' : 'btn--primary';
   return (
     <>
       <a
-        className={`btn btn--primary ${styles.demo}`}
+        className={`btn ${action} ${styles.demo}`}
         href={foundersCall}
         data-track="cta_clicked"
         data-track-label="header_founders"

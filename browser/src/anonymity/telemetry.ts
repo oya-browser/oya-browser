@@ -72,7 +72,9 @@ interface BlockAnswer {
  * `widevine` leaves the component updater on, so the Widevine module can install (see WIDEVINE_BLOCKERS).
  */
 export function applyTelemetryFlags(app: Pick<App, 'commandLine'>, crashReports = false, widevine = false): void {
-  app.commandLine.appendSwitch('disable-features', DISABLED_FEATURES.join(','));
+  // Electron replaces a switch wholesale. Keep deployment restrictions ahead of the defaults.
+  const already = app.commandLine.getSwitchValue?.('disable-features') || '';
+  app.commandLine.appendSwitch('disable-features', [already, ...DISABLED_FEATURES].filter(Boolean).join(','));
   for (const name of TELEMETRY_SWITCHES) if (keeps(name, crashReports, widevine)) app.commandLine.appendSwitch(name);
 }
 

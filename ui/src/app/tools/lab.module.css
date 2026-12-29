@@ -1,0 +1,308 @@
+/** The local lab uses progress segments for completed measurements, never a site trust score. */
+.panel {
+  --secondary: var(--night-muted);
+  --foreground: var(--ivory);
+  --button-depth: 0px;
+  --card: var(--night);
+  --border-control: var(--dark-control-edge);
+  background: var(--night);
+  color: var(--ivory);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  padding-bottom: var(--gap);
+}
+.panel button:focus-visible,
+.panel input:focus-visible {
+  outline-color: var(--accent-fill);
+}
+.panel .overview h1 {
+  font: 400 clamp(2.5rem, 5vw, 4rem)/1.1 var(--display);
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.overview > div > div:first-of-type {
+  margin-top: var(--gap);
+}
+.overview > svg {
+  width: clamp(9rem, 25%, 15rem);
+  max-width: 25%;
+}
+.segments {
+  display: flex;
+  gap: var(--step);
+  margin-top: var(--gap);
+}
+.counts {
+  margin-block-start: var(--step);
+  font-variant-numeric: tabular-nums;
+}
+.unit {
+  font-weight: 400;
+}
+.segments span {
+  flex: 1;
+  height: 0.25rem;
+  background: var(--dark-control-edge);
+}
+.segments [data-complete='true'] {
+  background: var(--accent-fill);
+}
+.panel .clear,
+.clear {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.panel .clear:hover,
+.clear:hover {
+  text-decoration-thickness: 2px;
+}
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  line-height: 1.5;
+}
+.feedback span:not(:empty) {
+  padding-top: 0.75rem;
+}
+.feedback label {
+  display: flex;
+  gap: var(--step);
+  min-height: var(--target);
+  align-items: center;
+  cursor: pointer;
+  padding-top: 0.75rem;
+}
+.feedback input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--primary);
+}
+.panel .feedback input {
+  accent-color: var(--accent-fill);
+}
+.heading {
+  scroll-margin-top: 5rem;
+  padding-block: 2rem 1rem;
+  border-bottom: 2px solid var(--ink);
+}
+.group {
+  border-bottom: var(--rule);
+}
+.summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(14rem, 28%) 1fr auto auto;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding-block: var(--step);
+}
+.summary h3 {
+  font-weight: 600;
+}
+.summary p {
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.summary strong {
+  font-weight: 600;
+  background: var(--accent-fill);
+  padding: 0.125rem var(--step);
+}
+.summary button,
+.summary a,
+.references a {
+  display: inline-flex;
+  gap: var(--step);
+  align-items: center;
+  min-height: var(--target);
+}
+.summary a:hover,
+.references a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+.summary button {
+  grid-column: 5;
+  justify-content: center;
+  width: var(--target);
+  cursor: pointer;
+}
+.summary button:hover,
+.summary button[aria-expanded='true'] {
+  background: var(--hover);
+}
+.summary button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.readings {
+  display: grid;
+  align-items: start;
+}
+.group .readings {
+  padding: 0 0 var(--gap) 2.5rem;
+}
+.readings[data-preview='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 32%);
+  gap: var(--gap);
+}
+.group .readings dl {
+  margin-top: 0;
+  border-top: var(--rule);
+}
+.group .readings dl > div:last-child {
+  border-bottom: none;
+}
+.preview {
+  margin-top: var(--gap);
+  grid-area: 1/2;
+  color: var(--ivory);
+  background: var(--night);
+  padding: 1rem;
+}
+.group .preview {
+  margin-top: 0;
+}
+.preview svg,
+.preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.preview figcaption {
+  margin-top: var(--step);
+  text-align: center;
+}
+.difference {
+  display: grid;
+  gap: var(--step);
+  overflow-wrap: anywhere;
+}
+.difference small {
+  display: block;
+  width: fit-content;
+  margin-right: var(--step);
+  font: inherit;
+  padding-inline: 0.25rem;
+}
+.difference span:first-child {
+  color: var(--secondary);
+  font-weight: 400;
+}
+@media (min-width: 37.51rem) {
+  .difference {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+[data-changed='true'] .difference span:last-child small {
+  background: var(--accent-fill);
+}
+.legend,
+.references p {
+  margin-top: 1rem;
+  max-width: 65ch;
+  color: var(--secondary);
+}
+.references {
+  margin-top: 3rem;
+}
+.references ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-block: var(--gap);
+  border-block: var(--rule);
+}
+.references ul a {
+  justify-content: space-between;
+  width: 100%;
+  padding: 1rem;
+  font-weight: 600;
+}
+.references ul a:hover {
+  background: var(--hover);
+}
+.references > a {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+@media (max-width: 56rem) {
+  .summary {
+    grid-template-columns: auto 1fr auto auto;
+    gap: 0 0.75rem;
+    padding-block: 0.75rem;
+  }
+  .summary button {
+    grid-column: 4;
+    grid-row: 1/3;
+  }
+  .summary p {
+    grid-column: 2/4;
+    grid-row: 2;
+  }
+  .summary strong {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .references ul {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .readings[data-preview='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .preview {
+    grid-area: auto;
+    max-width: 22.5rem;
+    width: 100%;
+  }
+  .group .preview {
+    margin-bottom: 1rem;
+  }
+}
+@media (max-width: 37.5rem) {
+  .panel .overview h1 {
+    font-size: 2.5rem;
+  }
+  .panel .clear {
+    padding-inline: 0;
+  }
+  .summary {
+    grid-template-columns: 1fr auto;
+  }
+  .summary h3,
+  .summary p,
+  .summary strong {
+    grid-column: 1;
+  }
+  .summary strong {
+    grid-row: 3;
+    width: fit-content;
+    margin-top: var(--step);
+  }
+  .summary button {
+    grid-column: 2;
+  }
+  .summary > svg {
+    display: none;
+  }
+  .group .readings {
+    padding-left: 0;
+  }
+  .references ul {
+    grid-template-columns: 1fr;
+  }
+  .references ul a {
+    padding-inline: 0;
+  }
+}

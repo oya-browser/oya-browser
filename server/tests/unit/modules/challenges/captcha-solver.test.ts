@@ -208,6 +208,16 @@ describe('solveExternally', () => {
     }
   });
 
+  it('sends the solver the page’s address without its query or fragment, which can hold a token', async () => {
+    const calls = stubFetch((url) =>
+      url.endsWith('/createTask') ? json({ taskId: 't' }) : json({ status: 'ready', solution: { token: 'tok' } }),
+    );
+    const solving = solveExternally('turnstile', 'k', 'https://site.example/reset?token=secret#frag', ENV);
+    await advance(CAPTCHA_POLL_MS);
+    await solving;
+    assert.equal(JSON.parse(calls[0].init.body).task.websiteURL, 'https://site.example/reset');
+  });
+
   it('names the provider and status when an error answer is not JSON at all', async () => {
     stubFetch(() => text('<html>Bad gateway</html>', 502));
     await assert.rejects(solveExternally('turnstile', 'k', PAGE, ENV), { message: 'capsolver returned 502' });

@@ -232,8 +232,9 @@ function rowToEdit(owner, updates) {
 function solverSwitch(row, updates) {
   const next = updates.captcha_solver;
   const key = updates.captcha_api_key;
-  if (typeof next !== 'string' || (key && !String(key).startsWith('•'))) return false;
-  return (next || unnamedSolver()) !== (row.captcha_solver || unnamedSolver());
+  if (next === undefined || (key && !String(key).startsWith('•'))) return false;
+  // null clears the solver exactly as '' does, so it leaves the saved one the same way.
+  return (String(next ?? '') || unnamedSolver()) !== (row.captcha_solver || unnamedSolver());
 }
 
 /** The LLM settings a request runs with. */

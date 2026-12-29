@@ -13,7 +13,7 @@
 import { metrics } from '../../platform/metrics.ts';
 import { DETECT_JS, applyTokenJS } from './captcha-page.ts';
 import { whenReady } from './page-ready.ts';
-import { isConfigured, solveExternally, NO_HCAPTCHA_CODE, NOT_THE_SOLVER } from './captcha-solver.ts';
+import { isConfigured, solveExternally, NO_HCAPTCHA_CODE, NOT_THE_SOLVER, TIMED_OUT } from './captcha-solver.ts';
 
 export { DETECT_JS, applyTokenJS } from './captcha-page.ts';
 export { isConfigured, solveExternally } from './captcha-solver.ts';
@@ -95,7 +95,7 @@ type HandleOptions = {
  * anything about the lender's solver account without its name, key or balance.
  */
 function lentFailure(err) {
-  if (err.code === NOT_THE_SOLVER) return err;
+  if (err.code === NOT_THE_SOLVER || err.code === TIMED_OUT) return err;
   return new Error(err.code === NO_HCAPTCHA_CODE ? FREE_NO_HCAPTCHA : FREE_UNAVAILABLE);
 }
 
@@ -106,7 +106,8 @@ async function token(found, env, free?: FreeSolves) {
     free?.settle(true);
     return solved.token;
   } catch (err) {
-    free?.settle(false);
+    // A solve that timed out here is counted: the solver may still finish and charge, and uncounted it could be repeated without end.
+    free?.settle(err.code === TIMED_OUT);
     throw free ? lentFailure(err) : err;
   }
 }

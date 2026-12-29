@@ -169,6 +169,15 @@ describe('captcha.handle on a lent solve', () => {
     assert.deepEqual([result.error, settled], ['No sitekey found for the challenge', [false]]);
   });
 
+  it('counts a lent solve that timed out, since the solver may still finish and charge for it', async () => {
+    stubFetch((url) => (url.endsWith('/createTask') ? json({ taskId: 't' }) : json({ status: 'processing' })));
+    const { free, settled } = lender(1);
+    const env = { ...LENT, OYA_CAPTCHA_TIMEOUT_MS: String(CAPTCHA_POLL_MS * 2) };
+    const pending = handle(scriptedPage([[DETECT_JS, [FOUND]]]), { env, free });
+    await advance(CAPTCHA_POLL_MS, 3);
+    assert.deepEqual([(await pending).error, settled], ['CAPTCHA solve timed out', [true]]);
+  });
+
   it('says a free solve does not cover hCaptcha, and does not count it', async () => {
     const calls = stubFetch(() => json({}));
     const { free, settled } = lender(1);

@@ -313,6 +313,12 @@ describe('key settings', () => {
     assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, 'cap-key', 'the default solver’s key stays');
   });
 
+  it('drops a saved solver key when the solver is cleared with null, as it does with an empty string', async () => {
+    await keyConfig.set(KEY, { captcha_solver: '2captcha', captcha_api_key: 'two-key' });
+    await keyConfig.set(KEY, { captcha_solver: null });
+    assert.equal(keyConfig.captchaEnvFor(KEY).OYA_CAPTCHA_API_KEY, undefined);
+  });
+
   it('self-hosted, a key saved with no solver belongs to the server’s solver, and leaves with it', async () => {
     const saved = process.env.OYA_CAPTCHA_PROVIDER;
     process.env.OYA_CAPTCHA_PROVIDER = '2captcha';

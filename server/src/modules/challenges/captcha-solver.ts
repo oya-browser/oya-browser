@@ -30,9 +30,19 @@ const TWOCAPTCHA_TASKS = {
 /** The task for a challenge, by the solver's own table of type names. */
 const taskOf = (tasks, fallback, type, sitekey, url) => ({
   type: Object.hasOwn(tasks, type) ? tasks[type] : fallback,
-  websiteURL: url,
+  websiteURL: pageAddress(url),
   websiteKey: sitekey,
 });
+
+/**
+ * The page's address as a solver needs it: where the challenge is, without the query or fragment.
+ * Those can hold a reset token or a person's identifiers, and the solver never opens the page.
+ */
+function pageAddress(url: string) {
+  if (!URL.canParse(url)) return url;
+  const { origin, pathname } = new URL(url);
+  return origin + pathname;
+}
 
 /**
  * 2Captcha's task. It stopped offering hCaptcha, and sending one as a reCAPTCHA would be paid for
@@ -46,6 +56,9 @@ function twoCaptchaTask(type, sitekey, url) {
 
 /** Marks a failure that is about the page or the wait, not the solver's account: true whoever's key was used. */
 export const NOT_THE_SOLVER = 'not_the_solver';
+
+/** Marks a solve given up on while the solver was still working: it may yet finish the task and charge for it. */
+export const TIMED_OUT = 'solve_timed_out';
 
 /** Marks the refusal of an hCaptcha, so a lent solve can word it without naming the lender's solver. */
 export const NO_HCAPTCHA_CODE = 'no_hcaptcha';
@@ -163,7 +176,7 @@ async function awaitToken(job, taskId) {
     const token = tokenOf(solver, await postJson(job, solver.result, { clientKey: key, taskId }));
     if (token) return { token };
   }
-  throw new HttpError(Status.GATEWAY_TIMEOUT, 'CAPTCHA solve timed out', { code: NOT_THE_SOLVER });
+  throw new HttpError(Status.GATEWAY_TIMEOUT, 'CAPTCHA solve timed out', { code: TIMED_OUT });
 }
 
 /**

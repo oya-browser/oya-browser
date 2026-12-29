@@ -89,6 +89,7 @@ async function run() {
   };
   const tabs = {
     activeTabId: 1,
+    shownTabId: 1,
     list: [{ id: 1, view }],
     getShownView: () => view,
     find: (id) => (id === 1 ? { id: 1, view } : null),
@@ -114,8 +115,9 @@ async function run() {
   );
   let shieldMouse = 0,
     personalMouse = 0;
+  // Moves are left out: the real cursor resting over this window sends them to the top view.
   shield.prepare().webContents.on('input-event', (_event, input) => {
-    if (['mouseDown', 'mouseUp', 'mouseMove', 'mouseWheel'].includes(input.type)) shieldMouse++;
+    if (['mouseDown', 'mouseUp', 'mouseWheel'].includes(input.type)) shieldMouse++;
   });
 
   useNativeMouse(
@@ -190,15 +192,17 @@ async function run() {
     const result = await call({ kind: 'click', element: id, framed: true });
     return { before, result };
   }
-  /** A native view above the page must block even when the shield also overlaps it. */
-  async function assertOccluded(frame) {
-    const { before, result: refused } = await attempt(frame);
-    assert.equal(refused.ok, false);
-    assert.equal(refused.outcome, 'native_input_unavailable', refused.text);
-    assert.equal(refused.data.reason, 'native_occlusion');
-    assert.deepEqual(refused.data.dispatched, []);
-    assert.ok(refused.identity.version);
-    assert.deepEqual(await state(), before, 'entry refusal cannot scroll, focus, move or activate');
+  /** A click lands on the owned page beneath the person's view, which gets no input and keeps its focus. */
+  async function assertCovered(frame) {
+    const mouse = personalMouse,
+      focused = electron.webContents.getFocusedWebContents()?.id;
+    await assertFrameClick(frame);
+    assert.equal(personalMouse, mouse, 'the view above receives no input');
+    // The whole window can lose focus to another app on a desktop in use; it must never move to another page.
+    assert.ok(
+      [focused, undefined].includes(electron.webContents.getFocusedWebContents()?.id),
+      'native focus stays put',
+    );
   }
   /** The parent can see a move over the iframe without the child acknowledging it. Never send buttons then. */
   async function assertUnacknowledgedMove() {
@@ -240,18 +244,18 @@ async function run() {
     [view.webContents.id, shield.view.webContents.id],
     'mounted views are ordered bottom to top',
   );
-  await call({ kind: 'eval', frame: left, expression: "document.getElementById('target').style.top='1000px',true" });
   personal = new BrowserView({ webPreferences: { sandbox: true, contextIsolation: true } });
   personal.setBounds(view.getBounds());
   win.addBrowserView(personal);
   await personal.webContents.loadURL('data:text/html,<input id="personal" value="keep">');
+  // Moves are left out: the real cursor resting over this window sends them to the top view.
   personal.webContents.on('input-event', (_event, input) => {
-    if (['mouseDown', 'mouseUp', 'mouseMove', 'mouseWheel'].includes(input.type)) personalMouse++;
+    if (['mouseDown', 'mouseUp', 'mouseWheel'].includes(input.type)) personalMouse++;
   });
   for (const top of [personal, shield.view]) {
     win.setTopBrowserView(top);
     assert.equal(win.getBrowserViews().at(-1), top);
-    await assertOccluded(left);
+    await assertCovered(parent);
   }
   win.removeBrowserView(personal);
   read = await call({ kind: 'read' });
@@ -260,7 +264,6 @@ async function run() {
     true,
     'independent DOM-value typing remains available',
   );
-  await call({ kind: 'eval', frame: left, expression: "document.getElementById('target').style.top='20px',true" });
   assert.deepEqual(win.getBrowserViews(), [view, shield.view]);
   await withOtherWindowFocused(() => assertFrameClick(parent));
   await assertUnacknowledgedMove();
@@ -297,7 +300,7 @@ async function run() {
   personal.webContents.focus();
   await pause(20);
   assert.equal(win.getBrowserViews().at(-1), personal, 'setTopBrowserView puts the native view last');
-  await assertOccluded(right);
+  await assertCovered(parent);
   assert.equal(shieldMouse, shieldBaseline);
   assert.equal(personal.webContents.isFocused(), true, 'prior native focus is restored before yielding');
   assert.equal(await personal.webContents.executeJavaScript("document.getElementById('personal').value"), 'keep');
@@ -414,7 +417,7 @@ async function run() {
   );
   await verifySemanticsOnly();
   console.log(
-    'PASS Oya diagnostics: duplicate origins, native frame IDs, eval JSON, overlays, zero-effect mixed and personal view refusals, trusted shielded background click, movement-only partial input, uncovered frame click, frame typing, same-URL staleness, CSP, shadow input, bounded IPC, nested/detached frames, uncertain timeout, default control names/options/title, canonical portal widgets, inert semantic bootstrap and private click/type routing',
+    'PASS Oya diagnostics: duplicate origins, native frame IDs, eval JSON, overlays, clicks delivered beneath mixed and personal views, trusted shielded background click, movement-only partial input, uncovered frame click, frame typing, same-URL staleness, CSP, shadow input, bounded IPC, nested/detached frames, uncertain timeout, default control names/options/title, canonical portal widgets, inert semantic bootstrap and private click/type routing',
   );
 }
 /** A different foreground window must neither receive the click nor lose focus to a shielded main page. */

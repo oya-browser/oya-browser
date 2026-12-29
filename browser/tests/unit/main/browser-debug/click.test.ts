@@ -61,33 +61,27 @@ async function fixture(t: TestContext) {
   return { win, cover, page, events, click, run: renderer(t, page) };
 }
 
-it('refuses a mixed stack before preparation, then delivers one fresh click to the first shell under its own shield', async (t) => {
-  const { win, cover, events, click, run } = await fixture(t);
+it('delivers a click to the owned page under a mixed stack without focusing the window, and again under its own shield', async (t) => {
+  const { win, cover, events, click } = await fixture(t);
   win.addBrowserView(cover);
-  const refused = await click();
-  assert.equal(refused.outcome, 'native_input_unavailable', refused.text);
-  assert.deepEqual(refused.data, { code: 'native_input_unavailable', reason: 'native_occlusion', dispatched: [] });
-  assert.deepEqual(
-    run.mock.calls.map(({ arguments: args }) => args[1]),
-    ['metadata'],
-  );
-  assert.deepEqual(events, []);
+  const covered = await click();
+  assert.equal(covered.outcome, 'completed', covered.text);
+  assert.doesNotMatch(JSON.stringify(covered.data), /native_(app|window)_focus/);
+  assert.deepEqual(events.splice(0), ['mouseMove', 'mouseDown', 'mouseUp']);
   win.removeBrowserView(cover);
   const result = await click();
   assert.equal(result.outcome, 'completed', result.text);
   assert.deepEqual(events, ['mouseMove', 'mouseDown', 'mouseUp']);
 });
 
-it('reports just the movement and releases the pointer when another view appears before button down', async (t) => {
+it('finishes the click on the owned page when another view appears before button down', async (t) => {
   const { win, cover, page, events, click, run } = await fixture(t);
   page.webContents.sendInputEvent = (event) => {
     events.push(event.type);
     if (event.type === 'mouseMove') win.addBrowserView(cover);
   };
   const result = await click();
-  assert.equal(result.outcome, 'partial_input', result.text);
-  assert.deepEqual(result.data, { dispatched: ['mousemove'] });
-  assert.match(result.text, /now obstructs/);
-  assert.deepEqual(events, ['mouseMove']);
+  assert.equal(result.outcome, 'completed', result.text);
+  assert.deepEqual(events, ['mouseMove', 'mouseDown', 'mouseUp']);
   assert.equal(run.mock.calls.at(-1).arguments[1], 'release_pointer');
 });

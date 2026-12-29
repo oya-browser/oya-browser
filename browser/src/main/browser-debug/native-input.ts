@@ -49,25 +49,19 @@ function debugMouseAdapter(): NativeMouse {
   return native;
 }
 /**
- * The control shield is mounted over the page because an agent holds control, so on macOS it is
- * always above the page the agent drives. The native addon dispatches through the window and
- * would hit the shield; `sendInputEvent` goes to the owned page's own WebContents, as on other
- * platforms, so the shield cannot catch it and no other view can receive it. Any other native
- * layer above the page is still refused.
+ * Something is mounted above the page: the control shield while an agent holds control, the
+ * person's own tab while the agent's is kept rendering beneath it, or both. The native addon
+ * dispatches through the window and would hit whatever is on top; `sendInputEvent` goes to the
+ * owned page's own WebContents, as on other platforms, so no view above can receive it.
  */
-function shieldedOnly(page: NativePage): boolean {
-  return process.platform === 'darwin' && debugMouseWindow(page).obstruction === 'browser_control_shield';
+function covered(page: NativePage): boolean {
+  return process.platform === 'darwin' && !!debugMouseWindow(page).obstruction;
 }
-/** Entry refusal precedes every page preparation and therefore can promise zero input effects. */
+/** A hidden, minimized or closed window is refused here, before the page is scrolled or focused. */
 export function requireDebugMouseAvailable(page: NativePage): void {
-  if (process.platform !== 'darwin') return;
-  const reason = debugMouseWindow(page).obstruction;
-  if (!reason || reason === 'browser_control_shield') return;
-  const text =
-    'Native mouse input is unavailable because a browser-native layer prevents verified delivery to this owned page. No scrolling, focus change or input occurred. Diagnostics remain available; native interaction cannot currently be verified in this configuration.';
-  throw Object.assign(Error(text), { code: 'native_input_unavailable', reason, dispatched: [] });
+  if (process.platform === 'darwin') debugMouseWindow(page);
 }
-/** A later native obstruction reports preparation honestly rather than reusing entry's zero-effect copy. */
+/** The addon dispatches through the window, so a view that appears above the page mid-click stops it. */
 function requireUnobstructedDebugMouse(target: NativeMouseTarget): void {
   if (target.obstruction)
     throw Error(
@@ -78,7 +72,7 @@ const ACTIVATION_WAIT_MS = 1000,
   ACTIVATION_POLL_MS = 20;
 /** Window activation may settle asynchronously; no pointer-focus provenance exists while waiting. */
 export async function prepareDebugMouse(page: NativePage, guard: () => void, sent: string[]): Promise<void> {
-  if (process.platform !== 'darwin' || shieldedOnly(page)) return;
+  if (process.platform !== 'darwin' || covered(page)) return;
   guard();
   const target = debugMouseWindow(page),
     deadline = Date.now() + ACTIVATION_WAIT_MS;
@@ -109,7 +103,7 @@ export function sendDebugMouse(page: NativePage, point: DebugPoint, type: string
   guard();
   const zoom = page.webContents.getZoomFactor();
   if (!Number.isFinite(zoom) || zoom <= 0) throw Error('Native page zoom unavailable');
-  if (process.platform !== 'darwin' || shieldedOnly(page))
+  if (process.platform !== 'darwin' || covered(page))
     return sendDebugStockMouse(page, { x: point.x * zoom, y: point.y * zoom }, type, guard);
   return withNativePointerFocus(page.webContents, () =>
     dispatchDebugResponder(page, { x: point.x * zoom, y: point.y * zoom }, type, guard),
@@ -184,7 +178,7 @@ function mayRestoreDebugFocus(page: NativePage, target: NativeMouseTarget, guard
 interface DebugDispatchFailure {
   /** Native events accepted before failure. */ dispatched?: string[];
 }
-/** Other platforms use the existing native entry; the trusted exact-frame acknowledgement stays mandatory. */
+/** Other platforms, and a covered page on macOS, use the page's own input entry; the trusted exact-frame acknowledgement stays mandatory. */
 function sendDebugStockMouse(page: NativePage, point: DebugPoint, type: string, guard: () => void): string[] {
   guard();
   const events = type === 'mouseClick' ? ['mouseDown', 'mouseUp'] : [type],

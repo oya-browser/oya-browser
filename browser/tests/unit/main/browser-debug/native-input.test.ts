@@ -1,4 +1,4 @@
-/** A click from the agent that holds control reaches its own page under its own control shield. */
+/** A click reaches the agent's own page under whatever is mounted above it; a hidden window is refused. */
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -15,9 +15,10 @@ interface Sent {
   /** Electron's event name. */ type: string;
 }
 const bounds = { x: 0, y: 0, width: 900, height: 600 };
+let visible = true;
 const window = {
   isDestroyed: () => false,
-  isVisible: () => true,
+  isVisible: () => visible,
   isMinimized: () => false,
 } as unknown as BrowserWindow;
 
@@ -53,13 +54,27 @@ it('sends a click under the control shield to the owned page itself', () => {
   }
 });
 
-it('still refuses a click when any other native layer covers the page', () => {
+it("sends a click under the person's own tab to the owned page itself", () => {
   const real = process.platform;
   try {
     const { page, events } = setup('native_occlusion');
-    assert.throws(() => requireDebugMouseAvailable(page), { code: 'native_input_unavailable' } as object);
+    assert.doesNotThrow(() => requireDebugMouseAvailable(page));
+    sendDebugMouse(page, { x: 10, y: 20 }, 'mouseClick', () => {});
+    assert.deepEqual(events, ['mouseDown', 'mouseUp']);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: real, configurable: true });
+  }
+});
+
+it('refuses a hidden window before anything reaches the page', () => {
+  const real = process.platform;
+  try {
+    const { page, events } = setup('native_occlusion');
+    visible = false;
+    assert.throws(() => requireDebugMouseAvailable(page), /Show this lane/);
     assert.deepEqual(events, []);
   } finally {
+    visible = true;
     Object.defineProperty(process, 'platform', { value: real, configurable: true });
   }
 });

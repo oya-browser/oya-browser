@@ -25,7 +25,7 @@ export function inspectDebugMouseSurface(window: BrowserWindow, page: NativePage
   const above = views.slice(index + 1).filter((view) => overlapsDebugSurface(bounds, view.getBounds()));
   return { bounds, obstruction: classifyOverlap(above, shield) };
 }
-/** A shield cannot authorize clicking through a second view, even when the shield is topmost. */
+/** Names what is above the page: the shield alone, or anything else. Either way the click goes to the page itself. */
 function classifyOverlap(above: BrowserView[], shield: BrowserView | null): DebugObstruction | undefined {
   if (!above.length) return undefined;
   return above.length === 1 && above[0] === shield ? 'browser_control_shield' : 'native_occlusion';

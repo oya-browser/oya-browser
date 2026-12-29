@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Desktop: Cloudflare Turnstile passes again on a computer set to more than one language. Since 1.0.412 a signed-in profile replaced the page's language list whenever any entry differed from the profile's, and Turnstile then failed on every site, including the Oya sign-in page. The list is replaced only when its first language differs, as before 1.0.412, so on such a computer a page can again report a second language that Oya's requests do not send.
+
 ## [1.0.417](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.417) · 2026-12-29
 
 ### Changed

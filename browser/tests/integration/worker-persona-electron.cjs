@@ -115,11 +115,21 @@ async function report(address) {
   throw new Error(`${address} never reported`);
 }
 
+/** Stock Electron gives a shared or service worker a shorter native language list than its page, and a worker cannot read its page's. */
+const SHORT_LIST_WORKERS = ['shared', 'service'];
+
+/** What `who` reported, as compared for the worker `kind`: shared and service workers are held to the page's first language only. */
+function comparable(out, who, kind = who) {
+  if (!SHORT_LIST_WORKERS.includes(kind)) return out[who];
+  return { ...out[who], languages: String(out[who].languages).split(',')[0] };
+}
+
 /** Every worker of a covered page must read as its page, which reads as the persona. */
 function assertCovered(out, kinds) {
   assert.equal(out.page.memory, PROFILE.navigator.deviceMemory, 'the page reads as the persona');
   assert.match(out.page.brands, /Google Chrome/);
-  for (const kind of kinds) assert.deepEqual(out[kind], out.page, `the ${kind} worker reads as its page`);
+  for (const kind of kinds)
+    assert.deepEqual(comparable(out, kind), comparable(out, 'page', kind), `the ${kind} worker reads as its page`);
   assert.equal(out.shape, 'function Worker() { [native code] }true', 'the Worker constructor reads as native');
 }
 

@@ -10,6 +10,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 - Added **Saved login with Notes** to the SDK Playground. It creates a temporary account on Expand Testing, uses saved credentials in two fresh cloud browsers, verifies a note survives sign-out, then removes the note and account.
 
+### Fixed
+
+- The SDK Playground’s **Solve a CAPTCHA** example now submits Google’s public demo and waits for Google to confirm the result before reporting success. The copied Node.js example does the same.
+
 ## [1.0.425](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.425) · 2026-12-30
 
 ### Changed

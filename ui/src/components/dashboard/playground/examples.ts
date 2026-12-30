@@ -80,11 +80,9 @@ const result = await browser.ask(
   { secrets: { user: "totp@authenticationtest.com", password: "pa$$w0rd", seed: "I65VU7K5ZQL7WB4E" } }
 );
 console.log(result);`,
-  'Solve a CAPTCHA': `// Finds the CAPTCHA on Google's public demo.
-// Solving it needs a CAPTCHA solver in Settings.
-await browser.goto("https://www.google.com/recaptcha/api2/demo");
-const result = await browser.solveCaptcha();
-console.log(result);`,
+  'Solve a CAPTCHA': `// This example submits Google’s reCAPTCHA demo and checks Google’s response.
+// It requires an included Oya Cloud solve or a solver configured in Settings → Verification.
+await captchaDemo.verify();`,
   'Save and replay': `// 1. Do the task once with the agent.
 await browser.goto("https://httpbin.org/forms/post");
 const order = await browser.ask(

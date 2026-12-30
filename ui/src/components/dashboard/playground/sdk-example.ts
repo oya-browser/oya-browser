@@ -1,10 +1,11 @@
 /** The installed JavaScript SDK drives the same browser and URL shown in the example. */
 import { Oya } from '@oya-ai/browser';
+import { verifyCaptchaDemo } from './captcha.example.mjs';
 import { readProtocol } from './protocol.example.mjs';
 import { projectReport } from './project.example.mjs';
 import { replayNavigation } from './replay.example.mjs';
 import { apiOrigin } from '@/lib/api';
-import { PLAYBOOK_PREFIX, TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
+import { CAPTCHA_DEMO_LIMITS, PLAYBOOK_PREFIX, TITLE_ATTEMPTS, TITLE_INTERVAL_MS } from './constants';
 
 /** Only navigable web URLs without embedded credentials are accepted. */
 export function pageUrl(input: string) {
@@ -109,6 +110,7 @@ async function versionOf(sdk: Oya, id: string, signal: AbortSignal): Promise<Pro
 const scriptOperations = (sdk: Oya, browser: ProjectBrowser, signal: AbortSignal) => ({
   ...tabOperations(browser, signal),
   ...agentOperations(browser),
+  captchaDemo: (log: (line: string) => void) => verifyCaptchaDemo(browser, signal, log, CAPTCHA_DEMO_LIMITS),
   protocol: () => versionOf(sdk, browser.id, signal),
   replay: (url: string) => replayNavigation(browser, url),
   project: projectReport(sdk),

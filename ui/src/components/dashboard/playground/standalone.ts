@@ -1,11 +1,12 @@
 /** Generate the complete Node example from the same editor snapshot Run consumes. */
 import { compileScript, deadlineOf, usesNotes } from './script';
 import { notesSetup } from './notes-standalone';
-import { SDK_TIMEOUT_MS } from './constants';
 import {
+  CAPTCHA_DEMO_LIMITS,
   PLAYBOOK_PREFIX,
   PLAYGROUND_PROFILE,
   PLAYGROUND_PROFILE_CAP,
+  SDK_TIMEOUT_MS,
   TITLE_ATTEMPTS,
   TITLE_INTERVAL_MS,
 } from './constants';
@@ -43,15 +44,27 @@ const waitHelper = `async function waitForTab(id) {
 }`;
 
 /** Keep the allocation id if the SDK loses its connection while waiting for the browser. */
-const trackStart = `let sessionId;
-let taskSignal;
+const trackStart = `let sessionId, pendingLaunch = false;
+const stop = new AbortController();
+let taskSignal = stop.signal;
+process.once('SIGINT', () => stop.abort(new Error('Stopped.')));
+async function trackLaunch(response, earlierLaunch) {
+  // A rate-limited retry says nothing about a previous launch whose response was lost.
+  if (response.status >= 400 && response.status < 500) pendingLaunch = earlierLaunch;
+  if (!response.ok) return;
+  const session = await response.clone().json();
+  if (session.provider === 'oya-cloud' && !session.reused) sessionId = session.id;
+  pendingLaunch = false;
+}
 async function trackedFetch(url, init) {
+  const starting = new URL(url).pathname === '/api/browsers/start';
   const signals = [taskSignal, init?.signal].filter(Boolean);
-  const response = await fetch(url, { ...init, signal: signals.length ? AbortSignal.any(signals) : undefined });
-  if (response.ok && new URL(url).pathname === '/api/browsers/start') {
-    const session = await response.clone().json();
-    if (session.provider === 'oya-cloud' && !session.reused) sessionId = session.id;
-  }
+  // Always collect the launch receipt so Ctrl+C can still close the browser.
+  const earlierLaunch = pendingLaunch;
+  if (starting) pendingLaunch = true;
+  const response = await fetch(url, starting ? init : { ...init, signal: AbortSignal.any(signals) });
+  if (starting) await trackLaunch(response, earlierLaunch);
+  if (!starting || response.ok) taskSignal.throwIfAborted();
   return response;
 }`;
 
@@ -70,8 +83,14 @@ ${waitHelper}`;
 
 /** Cleanup covers readiness errors as well as errors from the editor. */
 const cleanup = `} finally {
-  if (sessionId) {
+  if (sessionId || pendingLaunch) {
     const cleanupSdk = new Oya({ apiKey: process.env.OYA_API_KEY, baseUrl });
+    if (!sessionId) {
+      // A lost reply may have launched a browser. Look up only this request, never start another.
+      const rows = await cleanupSdk.control.sessions();
+      sessionId = rows.find(row => row.provider === 'oya-cloud' && row.persona === options.profile && row.idempotencyKey === launchKey)?.id;
+      if (!sessionId) throw new Error('Could not confirm browser startup. Check your cloud sessions.');
+    }
     const result = await cleanupSdk.control.stop(sessionId);
     if (!result.sandboxRemoved) {
       const session = await cleanupSdk.control.session(sessionId);
@@ -88,8 +107,10 @@ async function startSession() {
   // A profile of its own, so the task never has your project's saved logins.
   const own = (await oya.personas.list()).find(p => p.name === '${PLAYGROUND_PROFILE}' && !p.isDefault);
   options.profile = (own ?? await oya.personas.create({ name: '${PLAYGROUND_PROFILE}', maxConcurrent: ${PLAYGROUND_PROFILE_CAP} })).id;
+  stop.signal.throwIfAborted();
   try { return await oya.browser.start(options); }
   catch (error) {
+    stop.signal.throwIfAborted();
     if (sessionId || (error.status >= 400 && error.status < 500)) throw error;
     // An uncertain response may already own a browser. Recover that same launch.
     console.error('Recovering start. If interrupted, retry with OYA_LAUNCH_KEY=' + launchKey);
@@ -97,13 +118,15 @@ async function startSession() {
   }
 }
 try {
-  session = await startSession();`;
+  session = await startSession();
+  if (!sessionId || session.id !== sessionId || session.reused) throw Error('Expected a new cloud browser.');`;
 
 /** Run the task until it ends, its time is up or Ctrl+C; each way the browser is closed after it. */
-const run = (timeoutMs: number) => `  taskSignal = AbortSignal.timeout(${timeoutMs});
+const run = (timeoutMs: number) => `  stop.signal.throwIfAborted();
+  taskSignal = AbortSignal.any([stop.signal, AbortSignal.timeout(${timeoutMs})]);
   const deadline = new Promise((_, reject) => {
-    taskSignal.addEventListener('abort', () => reject(new Error('The run timed out.')), { once: true });
-    process.once('SIGINT', () => reject(new Error('Stopped.')));
+    const ended = () => reject(new Error(stop.signal.aborted ? 'Stopped.' : 'The run timed out.'));
+    taskSignal.addEventListener('abort', ended, { once: true });
   });
   await Promise.race([runExample(), deadline]);`;
 
@@ -115,6 +138,7 @@ const DRAFT_WORDS = [
   ['.goto', 'goto'],
   ['.ask', 'ask'],
   ['.solveCaptcha', 'captcha'],
+  ['captchaDemo.', 'captchaDemo'],
   ['.toPlaybook', 'save'],
   ['.play(', 'play'],
 ];
@@ -152,6 +176,11 @@ const BROWSER_CALLS = {
 
 /** The baked helper files and what each defines, by the calls that need it. */
 const HELPERS = [
+  {
+    ops: ['captchaDemo'],
+    file: process.env.NEXT_PUBLIC_CAPTCHA_EXAMPLE,
+    call: `const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ${JSON.stringify(CAPTCHA_DEMO_LIMITS)}) };`,
+  },
   {
     ops: ['protocol'],
     file: process.env.NEXT_PUBLIC_PROTOCOL_EXAMPLE,

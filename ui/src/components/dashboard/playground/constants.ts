@@ -4,6 +4,8 @@ export const RUN_REQUEST_TIMEOUT_MS = 15_000;
 export const TITLE_ATTEMPTS = 12;
 /** Delay between title reads, in milliseconds. */
 export const TITLE_INTERVAL_MS = 500;
+/** Limit the demo to the main document and bound confirmation reads after its single submission. */
+export const CAPTCHA_DEMO_LIMITS = { frameStart: 100_000, attempts: 20, intervalMs: 500 };
 /** Overall deadline for an interactive SDK example, including opening the tab. */
 export const SDK_TIMEOUT_MS = 35_000;
 /** Overall deadline once a script uses the agent, which reads and acts on pages step by step. */

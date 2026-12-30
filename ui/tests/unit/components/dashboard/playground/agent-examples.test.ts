@@ -74,13 +74,15 @@ function runCopy(source: string) {
 
 /** The examples whose every call REPLIES can answer. */
 const ANSWERED = EXAMPLES.filter(
-  (name) => !['Getting started', 'CDP', 'Playbook', 'Full example', 'Saved login with Notes'].includes(name),
+  (name) =>
+    !['Getting started', 'CDP', 'Playbook', 'Full example', 'Saved login with Notes', 'Solve a CAPTCHA'].includes(name),
 );
 
 describe('the examples', () => {
   it.each(EXAMPLES)('%s is a program Play accepts', (name) => {
     const steps = compileScript(EXAMPLE_SOURCES[name]);
     if (name === 'Saved login with Notes') expect(steps.map((s) => s.op)).toEqual(['notes']);
+    else if (name === 'Solve a CAPTCHA') expect(steps.map((s) => s.op)).toEqual(['captchaDemo']);
     else expect(steps.length).toBeGreaterThan(1);
   });
 
@@ -95,11 +97,20 @@ describe('the examples', () => {
   it('gives a script that waits on the agent longer than one that does not', () => {
     const time = (name: keyof typeof EXAMPLE_SOURCES) => deadlineOf(compileScript(EXAMPLE_SOURCES[name]));
     expect(time('Ask a question')).toBeGreaterThan(time('Getting started'));
+    expect(time('Solve a CAPTCHA')).toBe(time('Ask a question'));
     expect(time('Project status')).toBe(time('Getting started'));
   });
 });
 
 describe('the agent', () => {
+  it('keeps the ordinary SDK solve available to custom drafts without submitting a form', async () => {
+    const source = 'const result = await browser.solveCaptcha(); console.log(result);';
+    const { output, sent } = await play(source);
+    expect(JSON.parse(output)).toEqual(REPLIES.captcha);
+    expect(sent.filter(([path]) => path.endsWith('/command'))).toHaveLength(0);
+    expect(runCopy(source).stdout).toContain('solved: true');
+  });
+
   it('gets secrets apart from the prompt, which names them only', async () => {
     const { body } = await play(EXAMPLE_SOURCES['Two-factor sign-in']);
     const { messages, secrets } = body('/chat');

@@ -22,6 +22,7 @@ const ARITY = {
   goto: [1, 1],
   ask: [1, WITH_VALUES],
   captcha: [0, 0],
+  captchaDemo: [0, 0],
   save: [1, 1],
   play: [1, WITH_VALUES],
   status: [0, 0],
@@ -42,6 +43,7 @@ const CALLS = new Map<string, keyof typeof ARITY>([
   ['browser.goto', 'goto'],
   ['browser.ask', 'ask'],
   ['browser.solveCaptcha', 'captcha'],
+  ['captchaDemo.verify', 'captchaDemo'],
   ['browser.toPlaybook', 'save'],
   ['browser.play', 'play'],
   ['project.status', 'status'],
@@ -52,7 +54,7 @@ const CALLS = new Map<string, keyof typeof ARITY>([
 ]);
 
 /** The calls that wait on the agent or a solver, so the whole run gets longer. */
-const SLOW = new Set<Operation>(['ask', 'captcha', 'save', 'play', 'notes']);
+const SLOW = new Set<Operation>(['ask', 'captcha', 'captchaDemo', 'save', 'play', 'notes']);
 
 /** How long a script may run. */
 export const deadlineOf = (steps: Step[]) =>
@@ -193,7 +195,7 @@ function expression(node: Node, src: Source): Pick<Step, 'op' | 'args'> {
 }
 
 /** The named SDK facilities cannot be shadowed by a draft. */
-const reserved = new Set(['browser', 'console', 'waitForTab', 'cdp', 'playbook', 'project', 'notes']);
+const reserved = new Set(['browser', 'console', 'waitForTab', 'cdp', 'playbook', 'project', 'notes', 'captchaDemo']);
 
 /** Export only literal identifier tokens and keep SDK bindings reserved. */
 function checkedName(name: Node, src: Source) {
@@ -251,8 +253,10 @@ export function compileScript(source: string) {
   return validateScope(nodes.map((node) => statement(node, src)));
 }
 
-/** A draft may never reuse a login, change the site, or trigger multiple registrations. */
+/** Fixed-site examples own the whole run so drafts cannot redirect or repeat their side effects. */
 function validateScope(steps: Step[]) {
+  if (steps.some((step) => step.op === 'captchaDemo') && (steps.length !== 1 || steps[0].binding))
+    throw Error('Run await captchaDemo.verify() on its own. It submits Google’s public demo once.');
   if (steps.some((step) => step.op === 'notes') && (steps.length !== 1 || steps[0].binding))
     throw Error('Run await notes.savedLogin() on its own. It manages its own temporary profiles.');
   return steps;

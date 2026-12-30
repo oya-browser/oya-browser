@@ -81,6 +81,7 @@ const operations = {
   goto: (s: Execution, args: Value[]) => s.browser.goto(stringArg(args[0])),
   ask: (s: Execution, args: Value[]) => s.browser.ask(stringArg(args[0]), namedArg(args[1])),
   captcha: (s: Execution) => s.browser.captcha(),
+  captchaDemo: (s: Execution) => s.browser.captchaDemo(s.log),
   save: (s: Execution, args: Value[]) => s.browser.save(stringArg(args[0])),
   play: (s: Execution, args: Value[]) => s.browser.play(stringArg(args[0]), namedArg(args[1])),
   status: (s: Execution) => s.browser.project.status(),

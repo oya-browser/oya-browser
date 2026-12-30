@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.426](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.426) · 2026-12-30
+
 ### Added
 
 - Added **Saved login with Notes** to the SDK Playground. It creates a temporary account on Expand Testing, uses saved credentials in two fresh cloud browsers, verifies a note survives sign-out, then removes the note and account.

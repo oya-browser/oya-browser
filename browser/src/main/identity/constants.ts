@@ -100,9 +100,10 @@ export const UNASKED: readonly string[] = [
 ];
 
 /**
- * Asked, through a proxied persona's own session, where its traffic comes out: any
- * service answering JSON with an IANA `timezone` field (ipinfo.io does). The exit's
- * IP is all it sees, never this machine's.
+ * Asked, through a persona's own session, where its traffic comes out: any service
+ * answering JSON with an IANA `timezone` field (ipinfo.io does). It sees the proxy's
+ * exit, or a cloud browser's own address when it has no proxy, which is the address
+ * sites see anyway. A desktop with no proxy never asks.
  */
 export const EXIT_GEO_URL = process.env.OYA_EXIT_GEO_URL || 'https://ipinfo.io/json';
 /** How long a session waits for that answer before keeping the persona's own zone. */

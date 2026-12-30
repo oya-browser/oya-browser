@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Cloud: a browser running without a proxy now reports the time zone of its own address. It reported UTC, the container's clock, which detectors such as Pixelscan and iphey flag as a spoofed time zone. If the address's zone cannot be found, the persona's own zone is used.
+
 ## [1.0.419](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.419) · 2026-12-29
 
 ### Fixed

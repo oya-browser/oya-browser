@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ownSession } from '../../../../src/main/native-contexts/index.ts';
-import { Protection, exitProxy } from '../../../../src/main/tabs/protection.ts';
+import { Protection, exitProxy, followsExit } from '../../../../src/main/tabs/protection.ts';
 import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
 import { nativeProtectionFixture } from '../../support/native-protection.ts';
 import { STOCK_PERSONA } from '../../../../src/shared/stock-persona.ts';
@@ -260,4 +260,40 @@ test('the same request cannot override the shared profile timezone', () => {
   const { ctx, session } = withProxy();
   ctx.protection.configureSession(session, 'America/Los_Angeles');
   assert.equal(ctx.protection.sessionRegion(session).timeZone, 'America/Chicago');
+});
+
+/** The same cloud persona with its proxy turned off: traffic leaves from the container's own address. */
+function direct(exitZone: string | null) {
+  const f = withProxy();
+  f.ctx.persona.active.proxy = null;
+  f.ctx.persona.exitZone = exitZone;
+  return f;
+}
+test("a cloud persona with no proxy takes its address's zone, not the container's", () => {
+  const { ctx, session } = direct('America/Chicago');
+  ctx.protection.configureSession(session);
+  assert.equal(ctx.protection.sessionRegion(session).timeZone, 'America/Chicago');
+});
+test("a cloud persona with no proxy keeps its own zone when the address's zone is unknown", () => {
+  const { ctx, session } = direct(null);
+  ctx.protection.configureSession(session);
+  assert.equal(ctx.protection.sessionRegion(session).timeZone, 'America/New_York');
+});
+test("a desktop persona with no proxy keeps this machine's zone", () => {
+  const { ctx, session } = direct('Pacific/Kiritimati');
+  delete ctx.config.values.provider;
+  ctx.protection.configureSession(session);
+  assert.equal(ctx.protection.sessionRegion(session).timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+});
+test('the zone follows the exit for any proxy and for a cloud browser, never for a desktop without one', () => {
+  const cloud = { values: { provider: 'oya-cloud' } };
+  const desktop = { values: {} };
+  const persona = { timezone: 'America/New_York' };
+  assert.equal(followsExit(persona, { host: 'proxy.test' }, desktop), true);
+  assert.equal(followsExit(persona, null, cloud), true);
+  assert.equal(followsExit(persona, null, desktop), false);
+});
+test('with no persona nothing asks where the exit is, since the session keeps the host settings', () => {
+  assert.equal(followsExit(null, null, { values: { provider: 'oya-cloud' } }), false);
+  assert.equal(followsExit(null, { host: 'proxy.test' }, { values: {} }), false);
 });

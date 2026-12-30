@@ -5,7 +5,7 @@ import type { AppServices } from './services.ts';
 import type { Persona } from './persona.ts';
 import { configureSession, type SessionExtras } from '../identity/session.ts';
 import { ExitZone } from '../identity/exit-zone.ts';
-import { exitProxy } from '../tabs/protection.ts';
+import { exitProxy, followsExit } from '../tabs/protection.ts';
 import { capturePersonaPolicy } from './persona-policy.ts';
 /** Only the services used to install native partition policy. */
 type Deps = Pick<
@@ -23,6 +23,7 @@ type Deps = Pick<
   | 'passkeys'
   | 'workers'
   | 'downloads'
+  | 'config'
 >;
 /** The exact identity and resolved egress of an already configured partition. */
 interface NativeSessionPlan {
@@ -119,14 +120,15 @@ export class PersonaSessionSetup {
     if (!governance.configuration) this.deps.downloads?.install(session, this.persona.partitionName());
     await configureSession(this.deps.electron.app, session, profile, this.sessionExtras());
     assertCurrent();
-    // Only a proxied persona asks: without one the zone is this machine's own, known already.
+    // A desktop with no proxy does not ask: its zone is this machine's own, known already.
     await this.protectSession(session, assertCurrent);
   }
 
   /** Resolve the pinned proxy before synchronously installing page and worker identity. */
   private async protectSession(session: Session, assertCurrent: () => void): Promise<void> {
     const proxy = exitProxy(this.persona.active, this.deps.governance.configuration?.proxy);
-    const exitZone = proxy ? await this.zone.timezone(session, proxy) : null;
+    const follows = followsExit(this.persona.active, proxy, this.deps.config);
+    const exitZone = follows ? await this.zone.timezone(session, proxy) : null;
     assertCurrent();
     this.persona.exitZone = exitZone;
     this.deps.protection.configureSession(session);

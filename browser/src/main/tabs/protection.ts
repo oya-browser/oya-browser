@@ -45,6 +45,15 @@ export function exitProxy(profile: ProxyProfile | null | undefined, governed: Pr
   const proxy = normalizeProxy(governed || profile?.proxy);
   return proxy?.host ? { ...proxy, host: proxy.host } : null;
 }
+/**
+ * Whether a persona's time zone follows where its traffic comes out. A proxied persona's does, and
+ * so does any cloud browser's: its container's clock is UTC wherever its address is, and a zone
+ * that disagrees with the address reads as spoofed. A desktop with no proxy is the person's own
+ * machine, whose zone is already the true one. With no persona nothing follows it: the session
+ * keeps the host's settings, so asking would be a request whose answer is thrown away.
+ */
+export const followsExit = (persona: unknown, proxy: unknown, config: Parameters<typeof desktopRuntime>[0]): boolean =>
+  !!persona && (!!proxy || !desktopRuntime(config));
 /** Native passkeys and consent remain browser-owned; direct unmanaged ICE stays native. */
 const NATIVE_INJECTION = {
   noPasskeyDialog: false,
@@ -142,7 +151,7 @@ export class Protection {
     const active = this.deps.persona.active;
     if (!active) return initialNativeProfile(session);
     const proxy = exitProxy(active, this.deps.governance.configuration?.proxy);
-    const timezone = proxy
+    const timezone = followsExit(active, proxy, this.deps.config)
       ? this.deps.persona.exitZone || active.timezone
       : Intl.DateTimeFormat().resolvedOptions().timeZone;
     const desktop = desktopRuntime(this.deps.config);

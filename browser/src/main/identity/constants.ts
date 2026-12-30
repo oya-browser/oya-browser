@@ -106,8 +106,19 @@ export const UNASKED: readonly string[] = [
  * sites see anyway. A desktop with no proxy never asks.
  */
 export const EXIT_GEO_URL = process.env.OYA_EXIT_GEO_URL || 'https://ipinfo.io/json';
-/** How long a session waits for that answer before keeping the persona's own zone. */
-export const EXIT_GEO_TIMEOUT_MS = 4000;
+/**
+ * How long each attempt at that answer may take; the list's length is the number of attempts. The
+ * first is the longest: it opens the proxy's tunnel, and on a residential exit that alone can pass
+ * the 4 s a single attempt used to get, which left the persona's own zone over another city's exit.
+ * Both timing out holds a cold session's start for their sum, once.
+ */
+const EXIT_GEO_FIRST_MS = 6000;
+/** A second attempt rides the tunnel the first one opened, so it gets the old allowance. */
+const EXIT_GEO_RETRY_MS = 4000;
+/** Each attempt's allowance, in order. */
+export const EXIT_GEO_DEADLINES_MS = [EXIT_GEO_FIRST_MS, EXIT_GEO_RETRY_MS];
+/** The only status whose body is read as an answer: an error page or a rate limit is a failed attempt. */
+export const EXIT_GEO_OK = 200;
 
 /** The page a governed browser may always show: it makes no request. */
 export const BLANK_PAGE = 'about:blank';

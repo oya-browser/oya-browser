@@ -6,6 +6,10 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- A persona behind a proxy keeps the time zone of its exit more reliably. The lookup that finds the exit's zone was tried once, for 4 seconds; a slow first connection or an error reply left the persona's own zone over another city's address. It is now tried twice, the first time for 6 seconds, an error reply counts as a failure, and the log says why an attempt failed.
+
 ## [1.0.422](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.422) · 2026-12-30
 
 ### Fixed

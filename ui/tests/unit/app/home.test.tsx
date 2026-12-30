@@ -434,6 +434,31 @@ describe('landing page', () => {
     expect(browserDownloads.map(({ href }) => href)).toEqual(['/download/mac', '/download/windows']);
   });
 
+  it.each([
+    ['GitHub', 'https://github.com/oya-browser/oya-browser'],
+    ['BrowserWars', 'https://browserwars.ai'],
+  ])('keeps the %s icon in the top header outside the collapsible menu', async (name, href) => {
+    await page();
+    const banner = within(screen.getByRole('banner'));
+    const link = banner.getByRole('link', { name });
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.getAttribute('title')).toBe(name);
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(link.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(link.closest('#main-links')).toBeNull();
+  });
+
+  it('tabs through the icons between Sign in and Book a demo', async () => {
+    await page();
+    const user = userEvent.setup();
+    const banner = within(screen.getByRole('banner'));
+    banner.getByRole('link', { name: 'Sign in' }).focus();
+    for (const name of ['GitHub', 'BrowserWars', 'Book a demo']) {
+      await user.tab();
+      expect(document.activeElement).toBe(banner.getByRole('link', { name }));
+    }
+  });
+
   it('keeps the main navigation focused and secondary destinations reachable in the footer and Product menu', async () => {
     await page();
     const main = within(screen.getByRole('navigation', { name: 'Main' }));

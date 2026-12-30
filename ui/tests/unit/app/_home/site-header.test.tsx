@@ -9,6 +9,12 @@ afterEach(() => {
 });
 
 describe('public header', () => {
+  it('keeps the project icons exclusive to the homepage', () => {
+    render(<SiteHeader />);
+    expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'BrowserWars' })).toBeNull();
+  });
+
   it('discovers coding-agent setup through Product and restores focus when the menu closes', () => {
     render(<SiteHeader />);
     const product = screen.getByRole('button', { name: 'Product' });

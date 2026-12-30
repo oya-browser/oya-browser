@@ -6,8 +6,9 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from './constants';
+import { GitHubMark } from '@/components/github-mark';
 import { OyaWordmark } from '@/components/oya-logo';
-import { foundersCall } from './content';
+import { foundersCall, repository } from './content';
 import { Arrow } from './arrow';
 import { PRODUCT, WORDS } from './nav-content';
 import { useNavigation } from './use-navigation';
@@ -86,6 +87,22 @@ function NavLinks(props: Navigation) {
   );
 }
 
+/** Keep the repository and benchmark links available even when the mobile menu is closed. */
+function ProjectLinks({ close }: Pick<Navigation, 'close'>) {
+  return (
+    <div className={styles.projects}>
+      <a href={repository} aria-label="GitHub" title="GitHub" onClick={close}>
+        <GitHubMark />
+      </a>
+      <a href="https://browserwars.ai" aria-label="BrowserWars" title="BrowserWars" onClick={close}>
+        <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+          <path d="M0 28 7 9h7L7 28Zm10 0L19 4h7l-9 24Zm10 0 5-14h7l-5 14Z" />
+        </svg>
+      </a>
+    </div>
+  );
+}
+
 /** The main action stays visible beside the small-screen menu trigger. */
 function NavActions({ state, toggle }: Navigation) {
   const path = usePathname();
@@ -140,6 +157,7 @@ export function Nav({
         </a>
         <OyaWordmark />
         <NavLinks {...nav} />
+        {home && <ProjectLinks close={nav.close} />}
         <NavActions {...nav} />
       </div>
     </header>

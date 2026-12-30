@@ -13,5 +13,5 @@
   "identifier": "oya-browser-oya-browser",
   "name": "Oya Browser",
   "tags": ["browser", "mcp", "playwright", "automation", "healthcare"],
-  "version": "1.0.421"
+  "version": "1.0.422"
 }

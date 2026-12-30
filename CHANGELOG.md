@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.424](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.424) · 2026-12-30
+
 ### Fixed
 
 - Cloud: a new Linux persona claims the graphics card the cloud really has (Mesa on Intel UHD 630). Detectors compare the claimed card with what the canvas draws, and every other claim read as an inconsistent fingerprint. Personas made before this release keep the card they have always had, and Windows and Mac personas are unchanged.

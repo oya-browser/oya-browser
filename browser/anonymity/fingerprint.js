@@ -236,9 +236,10 @@ function buildFingerprintBody(profile, { nativeWebRTC = false } = {}) {
   }
 
   // ── Screen ──
-  // Emulation.setDeviceMetricsOverride sets width/height natively, so matchMedia
-  // agrees with them. The avail* pair is always ours: an emulated screen has
-  // no taskbar, which is its own tell. devicePixelRatio is left native, a
+  // Nothing sets width/height natively: CSS device-width still shows the real
+  // screen, so the server gives new personas the cloud's real size (profile.ts)
+  // and the two agree. The avail* pair is always ours: Xvfb has no taskbar,
+  // which is its own tell. devicePixelRatio is left native, a
   // spoofed one disagrees with matchMedia('(resolution)').
   // A profile with no screen (the desktop app) presents the machine's own: spoofed in
   // JavaScript alone it disagrees with the real window and matchMedia.

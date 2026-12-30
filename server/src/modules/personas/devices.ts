@@ -319,3 +319,10 @@ export const LOCALE_CHOICES = [
  * claim read as an inconsistent fingerprint.
  */
 export const BACKED_LINUX_GPU = GPU_DB['Linux x86_64'].find((gpu) => gpu.unmaskedVendor === 'Intel');
+
+/**
+ * The screen the cloud image really has (Xvfb's default in browser/docker-entrypoint.sh). A page
+ * reads the real one through CSS `device-width`, so a persona claiming another size contradicts
+ * itself. An operator who changes the image's SCREEN_WIDTH or SCREEN_HEIGHT brings that back.
+ */
+export const BACKED_SCREEN = { width: 1920, height: 1080, dpr: 1 };

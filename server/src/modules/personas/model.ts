@@ -31,6 +31,8 @@ export type PersonaPrefs = {
   checked?: boolean;
   /** Set on personas made since 1.0.424: a Linux one claims only the graphics card the cloud image has (profile.ts). */
   gpuBacked?: boolean;
+  /** Set on personas made since 1.0.425: its screen is the size the cloud image really has (profile.ts). */
+  screenBacked?: boolean;
 };
 
 /** The persona's own proxy, as the caller gave it; fields beyond these pass through untouched. */
@@ -113,19 +115,21 @@ export const markChecked = (prefs: PersonaPrefs | null, checked: boolean) =>
   checked ? { ...(prefs || {}), checked: true } : prefs;
 
 /**
- * Every persona made from now on carries `gpuBacked`, whatever rule its prefs were validated
- * under: a Linux one then claims the card the cloud image has (profile.ts). Stamped at creation
- * only, never on an update, or an existing persona's card would move under its cookie jar.
+ * Every persona made from now on carries `gpuBacked` and `screenBacked`, whatever rule its prefs
+ * were validated under: a Linux one then claims the card the cloud image has, and every one the
+ * screen it has (profile.ts). Stamped at creation only, never on an update, or an existing
+ * persona's card or screen would move under its cookie jar.
  */
 export const markBacked = (prefs: PersonaPrefs | null | undefined): PersonaPrefs => ({
   ...(prefs || {}),
   gpuBacked: true,
+  screenBacked: true,
 });
 
 /** The device choices a caller made, without the internal marker. */
 export const publicPrefs = (prefs: PersonaPrefs | null) => {
   if (!prefs) return null;
-  const { checked, gpuBacked, ...choices } = prefs;
+  const { checked, gpuBacked, screenBacked, ...choices } = prefs;
   return Object.keys(choices).length ? choices : null;
 };
 

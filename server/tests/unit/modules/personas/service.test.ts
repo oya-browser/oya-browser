@@ -246,12 +246,12 @@ describe('PersonaService.create', () => {
   it('keeps only the device choices of its prefs, marked as checked under the current rule', () => {
     const { service } = personaService();
     const p = service.create('k', { prefs: { platform: 'MacIntel', seed: 5 } as any });
-    assert.deepEqual(p.prefs, { platform: 'MacIntel', checked: true, gpuBacked: true });
+    assert.deepEqual(p.prefs, { platform: 'MacIntel', checked: true, gpuBacked: true, screenBacked: true });
   });
 
   it('marks even a persona without prefs as checked, so the current rule applies to it', () => {
     const { service } = personaService();
-    assert.deepEqual(service.create('k').prefs, { checked: true, gpuBacked: true });
+    assert.deepEqual(service.create('k').prefs, { checked: true, gpuBacked: true, screenBacked: true });
   });
 
   it('keeps its own proxy', () => {
@@ -436,7 +436,12 @@ describe('PersonaService.clone', () => {
     const { service } = personaService({ repository: legacyRepository() });
     return service.restore().then(() => {
       const copy = service.clone('k', 'p-legacy00000000');
-      assert.deepEqual(copy.prefs, { platform: 'Win32', timezone: 'Europe/Berlin', gpuBacked: true });
+      assert.deepEqual(copy.prefs, {
+        platform: 'Win32',
+        timezone: 'Europe/Berlin',
+        gpuBacked: true,
+        screenBacked: true,
+      });
     });
   });
 

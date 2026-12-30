@@ -6,6 +6,7 @@
 import { createPRNG, pick } from './prng.ts';
 import {
   BACKED_LINUX_GPU,
+  BACKED_SCREEN,
   GPU_DB,
   SCREEN_RESOLUTIONS,
   FONT_SETS,
@@ -45,7 +46,7 @@ export function generateProfile(identity) {
   const rng = createPRNG(identity.seed);
   const prefs = prefsFor(identity);
   const platform = pickPlatform(prefs, rng);
-  const hardware = pickHardware(platform, rng, identity.prefs?.gpuBacked === true);
+  const hardware = pickHardware(platform, rng, identity.prefs || {});
   const place = pickPlace(identity, prefs, platform, rng);
   return buildProfile(identity, platform, hardware, place);
 }
@@ -72,11 +73,21 @@ function pickGpu(platform, rng, backed) {
   return backed && platform === 'Linux x86_64' ? BACKED_LINUX_GPU : seeded;
 }
 
-/** GPU, screen, fonts, cores, memory and noise seeds, in stream order. */
-function pickHardware(platform, rng, backed) {
+/**
+ * The screen a persona claims. The seeded pick is always drawn, so the rest of the stream is the
+ * same either way; a persona made under the backed rule then takes the cloud's real screen, the
+ * one CSS `device-width` shows a page. Older personas keep their pick, as with the card.
+ */
+function pickScreen(platform, rng, backed) {
+  const seeded = pick(SCREEN_RESOLUTIONS[platform] || SCREEN_RESOLUTIONS.Win32, rng);
+  return backed ? BACKED_SCREEN : seeded;
+}
+
+/** GPU, screen, fonts, cores, memory and noise seeds, in stream order; `prefs` carries the backed stamps. */
+function pickHardware(platform, rng, prefs) {
   return {
-    gpu: pickGpu(platform, rng, backed),
-    screen: pick(SCREEN_RESOLUTIONS[platform] || SCREEN_RESOLUTIONS.Win32, rng),
+    gpu: pickGpu(platform, rng, prefs.gpuBacked === true),
+    screen: pickScreen(platform, rng, prefs.screenBacked === true),
     fonts: FONT_SETS[platform] || FONT_SETS.Win32,
     hardwareConcurrency: pick(HARDWARE_CONCURRENCY, rng),
     deviceMemory: pick(DEVICE_MEMORY, rng),

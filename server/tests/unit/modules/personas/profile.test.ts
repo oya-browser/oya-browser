@@ -156,4 +156,20 @@ describe('generateProfile', () => {
       assert.deepEqual(after, before);
     }
   });
+
+  it('gives a persona made under the screen rule the screen the cloud image has, on every platform', () => {
+    for (const platform of PLATFORMS) {
+      const { screen } = generateProfile({ id: 'x', seed: 7, prefs: { platform, checked: true, screenBacked: true } });
+      assert.deepEqual([screen.width, screen.height, screen.devicePixelRatio], [1920, 1080, 1]);
+      assert.equal(screen.availHeight, 1080 - TASKBAR_PX);
+    }
+  });
+
+  it('changes nothing but the screen: the rest of the seeded stream is the same under the screen rule', () => {
+    for (const platform of PLATFORMS) {
+      const before = generateProfile({ id: 'x', seed: 7, prefs: { platform, checked: true } });
+      const after = generateProfile({ id: 'x', seed: 7, prefs: { platform, checked: true, screenBacked: true } });
+      assert.deepEqual({ ...after, screen: null }, { ...before, screen: null });
+    }
+  });
 });

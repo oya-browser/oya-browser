@@ -6,6 +6,16 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Oya now runs on Chrome 156. The cloud engine moves to Electron 45.8.3 and the desktop app to Electron 45.5.0; both used to report Chrome 152, seven versions behind the Chrome people run, which sites that score a browser's age counted against it.
+
+### Fixed
+
+- Cloud: the TLS handshake now carries the `trust_anchors` extension every Chrome since 147 sends. Without it Oya's handshake fingerprint (JA4) was one no Chrome has, and anti-bot services read that before any page loads. The desktop app still has the old fingerprint.
+- Cloud: a Windows persona reports the system colours real Chrome has on Windows (an active link is `rgb(0, 102, 204)`, not plain red), which CreepJS checks. A Mac persona reports the Mac's colours in light and dark.
+- Cloud: a new persona's screen is the size the cloud really has (1920x1080). A persona used to claim another size in `screen` while CSS `device-width` still showed the real one, and iphey read that as an inconsistent browser fingerprint. Personas made before this keep the size they have always had.
+
 ## [1.0.424](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.424) · 2026-12-30
 
 ### Fixed

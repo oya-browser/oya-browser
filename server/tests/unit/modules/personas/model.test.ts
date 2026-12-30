@@ -69,7 +69,9 @@ describe('markChecked', () => {
 
 describe('publicPrefs', () => {
   it('hides the internal marker', () => {
-    assert.deepEqual(publicPrefs({ platform: 'Win32', checked: true, gpuBacked: true }), { platform: 'Win32' });
+    assert.deepEqual(publicPrefs({ platform: 'Win32', checked: true, gpuBacked: true, screenBacked: true }), {
+      platform: 'Win32',
+    });
   });
 
   it('is null when only the marker, or nothing, is left', () => {

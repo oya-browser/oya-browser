@@ -577,10 +577,10 @@ the complete unpacked patched distribution at its root, including executable
 cannot replace this distribution.
 
 The pinned Linux cloud runtime is
-[`native-engine-44.5.1-linux-x64-20261011`](https://github.com/oya-browser/oya-browser/releases/tag/native-engine-44.5.1-linux-x64-20261011).
-Use its [Linux x64 archive](https://github.com/oya-browser/oya-browser/releases/download/native-engine-44.5.1-linux-x64-20261011/oya-native-linux-x64-44.5.1.tar.gz) with SHA-256
-`c988c5dfdeb1e120215025907748d3d9c21eed1f8217b91c96f78f0cc43093da`.
-`build-linux.sh` built it natively on EC2 with Electron's release configuration,
+[`native-engine-45.8.3-linux-x64-20261230`](https://github.com/oya-browser/oya-browser/releases/tag/native-engine-45.8.3-linux-x64-20261230).
+Use its [Linux x64 archive](https://github.com/oya-browser/oya-browser/releases/download/native-engine-45.8.3-linux-x64-20261230/oya-native-linux-x64-45.8.3.tar.gz) with SHA-256
+`cf5ffaa1ed77b80890f441a761acc12e7b8aea672dbb10d19a6a294f6d6058e4`.
+`build-linux.sh`'s steps built it natively on a Linux x64 cloud VM with Electron's release configuration,
 PGO and ThinLTO included, so it matches the npm Electron binary's speed. It does
 not add Linux desktop support. Desktop download workflows exclude runtime
 prereleases when selecting the latest desktop assets.
@@ -1157,3 +1157,58 @@ It has not been compiled. `tests/integration/cdp-console-errors.mjs` is the
 probe, and it passes only on a Linux engine built with the patch. Still open:
 hiding `Runtime.addBinding` globals and not pausing workers under
 `waitForDebuggerOnStart`. Desktop (stock Electron) is unaffected.
+
+## System colours by platform
+
+**In the engine since 45.8.3. `npm run test:native-system-colors` passes on it; the Linux and
+Windows-dark tables are still empty, so those sessions keep the engine's own colours.**
+
+Chromium answers CSS system colours (`ActiveText`, `ButtonFace`, `Highlight`, ...) from the host. On
+the Linux cloud every persona got the bare defaults, so a Windows persona reported an active link
+of plain red where real Chrome on Windows reports `rgb(0, 102, 204)`; CreepJS counts that
+(`hasKnownBgColor`). `patches/native-session-system-colors.patch` makes `LayoutTheme::SystemColor`
+answer from a table keyed by the session's platform (`GetOyaNavigatorPlatform()`, from
+`native-session-platform-blink.patch`, which must be applied first) and the colour scheme. A colour
+the table does not list, and a session with no platform, keep the engine's own answer.
+
+- **Data:** `system-colors.json`, as computed style prints it. `MacIntel` is a full capture from
+  Chrome 159 on macOS, both schemes. `Win32` holds only the light values seen in two Windows
+  vendors' CreepJS output. `Linux x86_64` is empty: capture it before building.
+- **Regenerate** after changing the data, with the pristine file from the pinned checkout:
+  `node browser/engine/tools/system-colors-patch.mjs <src>/third_party/blink/renderer/core/layout/layout_theme.cc`.
+  `tests/unit/engine-system-colors.test.ts` fails if the patch and the data disagree.
+- **To ship:** fold the patch into the overlay's `src` patch, update its manifest, publish the
+  tarball, update `desktop-source.json` and the engine pins, build with `build-linux.sh`, then run
+  `npm run test:native-system-colors` and `npm run test:native-platform` against the new engine.
+- **Known limits:** the painted selection colour comes from another path and is unchanged; accent
+  colours are left to the engine; every existing cloud persona's system colours change once.
+
+## Electron 45.8.3 and Chromium 156 (2026-12-30)
+
+The pinned engine is Electron `v45.8.3` (commit `3063fa910c04f81378d6d50fe1927cad605131bf`) on
+Chromium `156.0.8078.159`. The pinned source overlay is the only build input and the only source
+of truth for it: the per-feature files in `patches/` were written against Electron 44.5.1 and
+describe each capability, but they are not regenerated per release and do not all apply to 45.
+
+What changed in the port:
+
+- **Electron 45 moved APIs under the patches.** `insertText` and the `userAgent` property are
+  bound in C++ (`SetMethod<&X>`), so Oya's focused-frame `InsertText` replaces upstream's and the
+  `userAgent` setter goes through `SetUserAgentFromApi`. `lib/renderer/window-setup.ts` became
+  `shell/renderer/window_setup.cc`, where `prompt` is removed. `RenderFrameObserver::
+WillReleaseScriptContext` lost its isolate, `RequestExecuteScript` gained a script injector id and
+  a rejections list, and `loadURL` returns its promise on the refused User-Agent path.
+- **V8's wasm memory-map change is gone** from `v8.patch`: upstream made it.
+- **System colours** (`native-session-system-colors.patch`) and **TLS trust anchors**
+  (`../electron-patches/0001-trust-anchor-ids.patch`) are in the overlay for the first time. With
+  the second, the ClientHello carries the `trust_anchors` extension and JA4 reads `t13d1517h2_…`
+  where every earlier engine read `t13d1516h2_…`.
+- **The macOS passkey patches are not in the overlay.** Electron 45 has `app.configureWebAuthn`;
+  the desktop uses its Touch ID authenticator. `macos-native-passkeys.patch` and
+  `macos-native-passkey-phone.patch` stay as the experiment they were, for Apple's browser
+  entitlement.
+
+Checked on the built engine in the browser image: 17 real-engine suites pass (platform, system
+colours, user agent, UA metadata, client hints, worker client hints, locale, timezone, hardware,
+policy, contexts, storage, runtime worlds, pre-scripts, front door, choosers, drag).
+`native-frames` and `native-input` fail the same way on 44.5.1.

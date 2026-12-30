@@ -8,8 +8,8 @@ fi
 # Fork PRs can receive two empty repository variables. Keep the public release
 # and its digest together, and reject partial configuration on every event.
 if [[ "${OYA_FORK_PR:-}" == true && -z "${OYA_ENGINE_URL:-}" && -z "${OYA_ENGINE_SHA256:-}" ]]; then
-  OYA_ENGINE_URL='https://github.com/oya-browser/oya-browser/releases/download/native-engine-44.5.1-linux-x64-20261011/oya-native-linux-x64-44.5.1.tar.gz'
-  OYA_ENGINE_SHA256='c988c5dfdeb1e120215025907748d3d9c21eed1f8217b91c96f78f0cc43093da'
+  OYA_ENGINE_URL='https://github.com/oya-browser/oya-browser/releases/download/native-engine-45.8.3-linux-x64-20261230/oya-native-linux-x64-45.8.3.tar.gz'
+  OYA_ENGINE_SHA256='cf5ffaa1ed77b80890f441a761acc12e7b8aea672dbb10d19a6a294f6d6058e4'
 fi
 if [[ "${OYA_ENGINE_URL:-}" != https://* || ! "${OYA_ENGINE_SHA256:-}" =~ ^[[:xdigit:]]{64}$ ]]; then
   echo '::error::Configure OYA_NATIVE_LINUX_URL and OYA_NATIVE_LINUX_SHA256 with a pinned patched Oya distribution.'

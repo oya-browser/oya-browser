@@ -1,0 +1,176 @@
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -21,6 +21,10 @@
+ 
+ #include "third_party/blink/renderer/core/layout/layout_theme.h"
+ 
++#include <array>
++#include <optional>
++
++#include "base/containers/span.h"
+ #include "build/build_config.h"
+ #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
+ #include "third_party/blink/public/resources/grit/blink_resources.h"
+@@ -32,6 +36,7 @@
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
+ #include "third_party/blink/renderer/core/editing/frame_selection.h"
+ #include "third_party/blink/renderer/core/fileapi/file.h"
++#include "third_party/blink/renderer/core/frame/oya_navigator_platform.h"
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/html/forms/html_button_element.h"
+@@ -79,6 +84,144 @@
+ using mojom::blink::FormControlType;
+ 
+ namespace {
++
++// Oya: the system colours Chrome reports on the session's platform, where this
++// build's host defaults differ. A Windows or Mac persona on the Linux cloud
++// otherwise answers ActiveText with the bare default no real Chrome there has.
++// Generated from browser/engine/system-colors.json by
++// browser/engine/tools/system-colors-patch.mjs; do not edit by hand.
++struct OyaSystemColor {
++  CSSValueID id;
++  unsigned argb;
++};
++constexpr std::array<OyaSystemColor, 8> kOyaWin32Light = {{
++    {CSSValueID::kActivetext, 0xFF0066CC},
++    {CSSValueID::kButtonface, 0xFFF0F0F0},
++    {CSSValueID::kButtonhighlight, 0xFFF0F0F0},
++    {CSSValueID::kButtonshadow, 0xFFF0F0F0},
++    {CSSValueID::kGraytext, 0xFF6D6D6D},
++    {CSSValueID::kHighlight, 0xFF0078D7},
++    {CSSValueID::kLinktext, 0xFF0066CC},
++    {CSSValueID::kThreedface, 0xFFF0F0F0},
++}};
++constexpr std::array<OyaSystemColor, 0> kOyaWin32Dark = {};
++constexpr std::array<OyaSystemColor, 40> kOyaMacLight = {{
++    {CSSValueID::kActivetext, 0xFFFF0000},
++    {CSSValueID::kButtonborder, 0xFF000000},
++    {CSSValueID::kButtonface, 0xFFEFEFEF},
++    {CSSValueID::kButtontext, 0xFF000000},
++    {CSSValueID::kCanvas, 0xFFFFFFFF},
++    {CSSValueID::kCanvastext, 0xFF000000},
++    {CSSValueID::kField, 0xFFFFFFFF},
++    {CSSValueID::kFieldtext, 0xFF000000},
++    {CSSValueID::kGraytext, 0xFF808080},
++    {CSSValueID::kHighlight, 0x9980BCFE},
++    {CSSValueID::kHighlighttext, 0xFF000000},
++    {CSSValueID::kLinktext, 0xFF0000EE},
++    {CSSValueID::kMark, 0xFFFFFF00},
++    {CSSValueID::kMarktext, 0xFF000000},
++    {CSSValueID::kSelecteditem, 0xFFB3D7FF},
++    {CSSValueID::kSelecteditemtext, 0xFF000000},
++    {CSSValueID::kVisitedtext, 0xFF551A8B},
++    {CSSValueID::kActiveborder, 0xFF000000},
++    {CSSValueID::kActivecaption, 0xFFFFFFFF},
++    {CSSValueID::kAppworkspace, 0xFFFFFFFF},
++    {CSSValueID::kBackground, 0xFFFFFFFF},
++    {CSSValueID::kButtonhighlight, 0xFFEFEFEF},
++    {CSSValueID::kButtonshadow, 0xFFEFEFEF},
++    {CSSValueID::kCaptiontext, 0xFF000000},
++    {CSSValueID::kInactiveborder, 0xFF000000},
++    {CSSValueID::kInactivecaption, 0xFFFFFFFF},
++    {CSSValueID::kInactivecaptiontext, 0xFF808080},
++    {CSSValueID::kInfobackground, 0xFFFFFFFF},
++    {CSSValueID::kInfotext, 0xFF000000},
++    {CSSValueID::kMenu, 0xFFFFFFFF},
++    {CSSValueID::kMenutext, 0xFF000000},
++    {CSSValueID::kScrollbar, 0xFFFFFFFF},
++    {CSSValueID::kThreeddarkshadow, 0xFF000000},
++    {CSSValueID::kThreedface, 0xFFEFEFEF},
++    {CSSValueID::kThreedhighlight, 0xFF000000},
++    {CSSValueID::kThreedlightshadow, 0xFF000000},
++    {CSSValueID::kThreedshadow, 0xFF000000},
++    {CSSValueID::kWindow, 0xFFFFFFFF},
++    {CSSValueID::kWindowframe, 0xFF000000},
++    {CSSValueID::kWindowtext, 0xFF000000},
++}};
++constexpr std::array<OyaSystemColor, 40> kOyaMacDark = {{
++    {CSSValueID::kActivetext, 0xFFFF0000},
++    {CSSValueID::kButtonborder, 0xFFFFFFFF},
++    {CSSValueID::kButtonface, 0xFF6B6B6B},
++    {CSSValueID::kButtontext, 0xFFFFFFFF},
++    {CSSValueID::kCanvas, 0xFF121212},
++    {CSSValueID::kCanvastext, 0xFFFFFFFF},
++    {CSSValueID::kField, 0xFF3B3B3B},
++    {CSSValueID::kFieldtext, 0xFFFFFFFF},
++    {CSSValueID::kGraytext, 0xFF808080},
++    {CSSValueID::kHighlight, 0xCCB3D7FF},
++    {CSSValueID::kHighlighttext, 0xFF000000},
++    {CSSValueID::kLinktext, 0xFF9E9EFF},
++    {CSSValueID::kMark, 0xFFFFFF00},
++    {CSSValueID::kMarktext, 0xFF000000},
++    {CSSValueID::kSelecteditem, 0xFF99C8FF},
++    {CSSValueID::kSelecteditemtext, 0xFF3B3B3B},
++    {CSSValueID::kVisitedtext, 0xFFD0ADF0},
++    {CSSValueID::kActiveborder, 0xFFFFFFFF},
++    {CSSValueID::kActivecaption, 0xFF121212},
++    {CSSValueID::kAppworkspace, 0xFF121212},
++    {CSSValueID::kBackground, 0xFF121212},
++    {CSSValueID::kButtonhighlight, 0xFF6B6B6B},
++    {CSSValueID::kButtonshadow, 0xFF6B6B6B},
++    {CSSValueID::kCaptiontext, 0xFFFFFFFF},
++    {CSSValueID::kInactiveborder, 0xFFFFFFFF},
++    {CSSValueID::kInactivecaption, 0xFF121212},
++    {CSSValueID::kInactivecaptiontext, 0xFF808080},
++    {CSSValueID::kInfobackground, 0xFF121212},
++    {CSSValueID::kInfotext, 0xFFFFFFFF},
++    {CSSValueID::kMenu, 0xFF121212},
++    {CSSValueID::kMenutext, 0xFFFFFFFF},
++    {CSSValueID::kScrollbar, 0xFF121212},
++    {CSSValueID::kThreeddarkshadow, 0xFFFFFFFF},
++    {CSSValueID::kThreedface, 0xFF6B6B6B},
++    {CSSValueID::kThreedhighlight, 0xFFFFFFFF},
++    {CSSValueID::kThreedlightshadow, 0xFFFFFFFF},
++    {CSSValueID::kThreedshadow, 0xFFFFFFFF},
++    {CSSValueID::kWindow, 0xFF121212},
++    {CSSValueID::kWindowframe, 0xFFFFFFFF},
++    {CSSValueID::kWindowtext, 0xFFFFFFFF},
++}};
++constexpr std::array<OyaSystemColor, 0> kOyaLinuxLight = {};
++constexpr std::array<OyaSystemColor, 0> kOyaLinuxDark = {};
++base::span<const OyaSystemColor> OyaSystemColors(const String& platform,
++                                              bool dark) {
++  if (platform == "Win32") {
++    return dark ? base::span<const OyaSystemColor>(kOyaWin32Dark)
++                : base::span<const OyaSystemColor>(kOyaWin32Light);
++  }
++  if (platform == "MacIntel") {
++    return dark ? base::span<const OyaSystemColor>(kOyaMacDark)
++                : base::span<const OyaSystemColor>(kOyaMacLight);
++  }
++  if (platform == "Linux x86_64") {
++    return dark ? base::span<const OyaSystemColor>(kOyaLinuxDark)
++                : base::span<const OyaSystemColor>(kOyaLinuxLight);
++  }
++  return {};
++}
++// An unconfigured session and an unlisted colour keep the engine's own answer.
++std::optional<Color> OyaSystemColorFor(CSSValueID id,
++                                       mojom::blink::ColorScheme scheme) {
++  const String platform = GetOyaNavigatorPlatform();
++  if (platform.empty()) {
++    return std::nullopt;
++  }
++  const bool dark = scheme == mojom::blink::ColorScheme::kDark;
++  for (const auto& entry : OyaSystemColors(platform, dark)) {
++    if (entry.id == id) {
++      return Color::FromRGBA32(entry.argb);
++    }
++  }
++  return std::nullopt;
++}
+ 
+ // This function should match to the user-agent stylesheet.
+ AppearanceValue AutoAppearanceFor(const Element& element) {
+@@ -621,6 +764,9 @@
+                                mojom::blink::ColorScheme color_scheme,
+                                const ui::ColorProvider* color_provider,
+                                bool can_expose_accent_color) const {
++  if (const auto oya = OyaSystemColorFor(css_value_id, color_scheme)) {
++    return *oya;
++  }
+   if (color_provider && !WebTestSupport::IsRunningWebTest()) {
+     return SystemColorFromColorProvider(
+         css_value_id, color_scheme, color_provider, can_expose_accent_color);

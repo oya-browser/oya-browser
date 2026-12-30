@@ -1,5 +1,6 @@
 /** Verify native legacy platform policy independently from UA metadata, with no page getter replacement. */
 const assert = require('node:assert/strict');
+const colors = require('./native-system-colors.cjs');
 const enabled = process.env.OYA_CHECK_NATIVE_PLATFORM === '1';
 const values = ['Win32', 'Linux x86_64', 'MacIntel'];
 /** Exact desktop tokens are immutable; invalid input cannot install partial native state. */
@@ -45,6 +46,7 @@ async function lifecycle({ session, windowFor, snapshots, url }) {
   const host = await snapshots(baseline, url);
   const expectedHost = { darwin: 'MacIntel', win32: 'Win32', linux: 'Linux x86_64' }[process.platform];
   assert.equal(host.page.platform, expectedHost, 'unconfigured host ignores forged arguments');
+  const hostColors = await colors.read(baseline);
   baseline.destroy();
   for (const [index, value] of values.entries()) {
     const jar = session.fromPartition('platform-only-' + index);
@@ -52,6 +54,7 @@ async function lifecycle({ session, windowFor, snapshots, url }) {
     const window = windowFor(jar);
     for (const [surface, actual] of Object.entries(await snapshots(window, url)))
       assert.deepEqual(actual, { ...host[surface], platform: value }, surface + ' platform only');
+    colors.check(hostColors, await colors.read(window), value);
     frozen(jar, index);
     window.destroy();
     late(session.fromPartition('platform-baseline'));

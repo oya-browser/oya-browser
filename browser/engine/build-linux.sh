@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the patched Linux x64 cloud engine natively on a Linux x64 host (an EC2 Ubuntu 24.04 box),
 # from the pins in desktop-source.json. No cross-compiling, so no linux-cross patch is needed.
-# Usage: browser/engine/build-linux.sh [work-dir]   (needs ~350 GB free, node, git, curl, python3)
+# Usage: browser/engine/build-linux.sh [work-dir]   (needs ~350 GB free, Node 22, git, curl, python3)
 # Output: <work-dir>/oya-native-linux-x64-<version>.tar.gz and its .sha256, ready to pin as
 # OYA_NATIVE_LINUX_URL / OYA_NATIVE_LINUX_SHA256 after validating it on Linux.
 set -euo pipefail

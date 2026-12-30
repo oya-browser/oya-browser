@@ -1,7 +1,8 @@
 # Electron patches
 
-Oya ships a patched Electron. Each patch here applies to the Electron release in
-`../package.json` (now **v44.4.3**, Chromium 152.0.7977.130).
+The Linux cloud engine carries each patch here through its source overlay (`../engine/`, Electron
+**v45.8.3**, Chromium 156.0.8078.159). The desktop apps ship a stock Electron build and do not have
+them.
 
 ## 0001-trust-anchor-ids.patch
 

@@ -1,12 +1,12 @@
 /** Preserve the legacy tooling interfaces around minimatch's patched, nonrecursive matcher. */
 const fs = require('node:fs');
 const path = require('node:path');
-const { createRequire } = require('node:module');
 
 /** The reviewed upstream release; upgrades must recheck these compatibility interfaces. */
-const VERSION = '11.0.10';
-/** Identifies the appended adapter so repeated installs cannot wrap the parser twice. */
-const MARKER = '\n/* Oya minimatch compatibility: upstream matching, legacy tooling interfaces. */\n';
+const VERSION = '11.0.31';
+const COMMONJS = './dist/commonjs/index.min.js';
+const ESM = './dist/esm/index.min.js';
+const WRAPPER = './dist/commonjs/oya-compat.cjs';
 /** Runs inside minimatch's CommonJS module, preserving its ESM implementation unchanged. */
 function compatibility(api) {
   const parse = api.Minimatch.prototype.parse;
@@ -20,29 +20,27 @@ function compatibility(api) {
   return Object.assign(api.minimatch, api);
 }
 
-/** Only patches this install's own dependency; production installs can omit dev tooling entirely. */
-function installedEntry(directory) {
-  const dependency = path.join(directory, 'node_modules/minimatch/package.json');
-  if (!fs.existsSync(dependency)) return null;
-  const resolve = createRequire(path.join(directory, 'package.json'));
-  const entry = resolve.resolve('minimatch');
-  if (
-    resolve('minimatch/package.json').version !== VERSION ||
-    !entry.endsWith(path.join('dist', 'commonjs', 'index.js'))
-  )
-    throw new Error('Review the minimatch compatibility adapter before upgrading');
-  return entry;
+/** Node's module-sync condition now precedes require. Direct only CommonJS callers through the adapter. */
+function route(metadata) {
+  const entry = metadata.exports?.['.'];
+  const target = entry?.require?.default;
+  if (metadata.version !== VERSION || entry?.import?.default !== ESM ||
+      ![COMMONJS, WRAPPER].includes(target) || (target === COMMONJS && entry['module-sync']?.default !== ESM))
+    throw Error('Review the minimatch compatibility adapter before upgrading');
+  delete entry['module-sync'];
+  entry.require.default = WRAPPER;
 }
 
-/** An unexpected source layout fails installation instead of silently leaving incompatible tooling. */
+/** Leave both upstream implementations intact. The manifest is switched only after writing the wrapper. */
 function patch(directory) {
-  const entry = installedEntry(directory);
-  if (!entry) return;
-  const source = fs.readFileSync(entry, 'utf8');
-  if (source.includes(MARKER)) return;
-  if (!source.includes('exports.Minimatch = Minimatch;') || !source.includes('exports.minimatch = minimatch;'))
-    throw new Error('Unexpected minimatch CommonJS source; review the compatibility adapter');
-  fs.appendFileSync(entry, `${MARKER}module.exports = (${compatibility.toString()})(exports);\n`);
+  const root = path.join(directory, 'node_modules/minimatch');
+  const file = path.join(root, 'package.json');
+  if (!fs.existsSync(file)) return;
+  const metadata = JSON.parse(fs.readFileSync(file, 'utf8'));
+  route(metadata);
+  const body = `/** Keep legacy glob callers callable. */\nmodule.exports = (${compatibility.toString()})(require('./index.min.js'));\n`;
+  fs.writeFileSync(path.join(root, WRAPPER), body);
+  fs.writeFileSync(file, JSON.stringify(metadata, null, 2) + '\n');
 }
 
 if (require.main === module) patch(process.cwd());

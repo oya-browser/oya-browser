@@ -43,10 +43,10 @@
   },
   "overrides": {
     "qs": "6.16.1",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.31",
     "tar": "8.2.3",
     "ws": "$ws",
-    "glob": "14.0.6",
+    "glob": "15.0.20",
     "@hono/node-server": "2.1.11",
     "hono": "4.13.26",
     "fast-uri": "3.1.9",

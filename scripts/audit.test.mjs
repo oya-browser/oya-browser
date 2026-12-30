@@ -42,10 +42,9 @@ describe('the dependency audit', () => {
     assert.equal(blocking(report(advisory('GHSA-vfj7-8cjw-p6xm', 'high', 'braces'))).length, 1);
   });
 
-  it('exempts only the picomatch advisory that has no fixed release, and says why', () => {
-    assert.deepEqual(Object.keys(ALLOWED), ['GHSA-fc5q-39xc-vjpf']);
-    for (const reason of Object.values(ALLOWED)) assert.ok(reason.length > 0);
-    assert.deepEqual(blocking(report(advisory('GHSA-fc5q-39xc-vjpf', 'high', 'picomatch'))), []);
+  it('has no production exceptions after the picomatch advisory was withdrawn', () => {
+    assert.deepEqual(ALLOWED, {});
+    assert.equal(blocking(report(advisory('GHSA-fc5q-39xc-vjpf', 'high', 'picomatch'))).length, 1);
   });
 
   it('counts an advisory reached through several packages once, and skips the names that only point to it', () => {

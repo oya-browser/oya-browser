@@ -56,6 +56,16 @@ test('ASAR packs selected files and excludes ignored private files', async (t) =
   assert.equal(await packed(archive, 'one.js'), 'one.js');
 });
 
+test('the updated adapter keeps the ESM matcher separate from legacy CommonJS callers', async () => {
+  const esm = await import('minimatch');
+  const legacy = require('minimatch');
+  assert.equal(typeof legacy, 'function');
+  assert.equal(typeof esm.minimatch, 'function');
+  assert.notEqual(esm.Minimatch, legacy.Minimatch);
+  assert.equal(esm.minimatch('one.js', '*.js'), true);
+  assert.equal(legacy('one.js', '*.js'), true);
+});
+
 test('repeated installation leaves the reviewed adapter unchanged', () => {
   const entry = require.resolve('minimatch');
   const before = fs.readFileSync(entry, 'utf8');

@@ -15,6 +15,7 @@ import { seedFromString } from './prng.ts';
 import {
   shape,
   markChecked,
+  markBacked,
   cleanPrefs,
   DEFAULT_MAX_CONCURRENT,
   DEFAULT_PERSONA_MAX_CONCURRENT,
@@ -141,7 +142,7 @@ function fingerprintOf(persona: FingerprintSource, legacyLanguage: boolean) {
 /** A preview of the device these prefs give, speaking the language they would. */
 function previewFor(prefs: unknown) {
   const { id, seed } = newPersonaSeed();
-  const checked = markChecked(cleanPrefs(prefs), true);
+  const checked = markBacked(markChecked(cleanPrefs(prefs), true));
   return speaking(previewProfile({ id: `preview-${id}`, seed, prefs: checked }), languageOf(checked));
 }
 
@@ -260,10 +261,12 @@ export interface FirstBrowser {
  * it is made for, when that is one we offer. A Mac desktop given a random Linux
  * device draws Mac fonts and a Mac GPU under a Linux name, which detectors read
  * as an inconsistent fingerprint. Chosen here, at creation, and never after.
+ * With no known platform the persona gets no prefs at all, not even the backed-card stamp: it may
+ * be an older key's default being recorded for the first time, and must stay the device it was.
  */
 function firstBrowserPrefs(first?: FirstBrowser) {
   return first?.platform && PLATFORMS.includes(first.platform)
-    ? markChecked({ platform: first.platform }, true)
+    ? markBacked(markChecked({ platform: first.platform }, true))
     : undefined;
 }
 
@@ -284,7 +287,7 @@ function newPersona(ids: PersonaIds, { name, proxy, maxConcurrent, prefs, prefsC
   return shape({
     ...ids,
     name: nameOr(name, ids.id),
-    prefs: markChecked(cleanPrefs(prefs), prefsChecked),
+    prefs: markBacked(markChecked(cleanPrefs(prefs), prefsChecked)),
     proxy: proxy || null,
     maxConcurrent: capOr(maxConcurrent, DEFAULT_MAX_CONCURRENT),
     createdAt: new Date().toISOString(),

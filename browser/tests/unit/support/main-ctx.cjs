@@ -359,6 +359,7 @@ function fakeElectron() {
       getPath: () => require('node:os').tmpdir(),
       /** Stock Electron reads this; fake personas set a UA on the module. */
       userAgentFallback: '',
+      getPreferredSystemLanguages: () => [],
     }),
   };
 }

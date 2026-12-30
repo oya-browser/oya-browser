@@ -76,11 +76,17 @@ it('keeps native ICE opt-in and preserves the protected default injection', () =
 /** Runs the script's language check, alone, on a navigator natively reporting `native`; returns what it then reports. */
 function languagesSeen(source, native, persona) {
   const { runInNewContext } = require('node:vm');
-  const start = source.indexOf('if (navigator.language !==');
+  const start = source.search(/if \((navigator\.language !==|String\(navigator\.languages\) !==)/);
   const block = source.slice(start, source.indexOf('}', start) + 1);
   const proto = { language: native[0], languages: native };
   const _defineGetter = (target, key, value) => Object.defineProperty(target, key, { get: () => value });
-  const context = { navigator: Object.create(proto), Navigator: { prototype: proto }, _wn: proto, _defineGetter };
+  const context = {
+    navigator: Object.create(proto),
+    Navigator: { prototype: proto },
+    _wn: proto,
+    _defineGetter,
+    String,
+  };
   runInNewContext(block, { ...context, __fp: { navigator: { languages: persona } } });
   return [...context.navigator.languages];
 }
@@ -89,16 +95,20 @@ describe('persona languages', () => {
   const { buildWorkerBody } = require('../../../anonymity/fingerprint');
   const profile = generateProfile({ seed: 'languages', platform: 'MacIntel' });
   const scripts = { page: buildFingerprintBody(profile), worker: buildWorkerBody(profile) };
+  it("a page keeps the native list when only the computer's second language differs", () => {
+    assert.deepEqual(languagesSeen(scripts.page, ['en-US', 'pl-US'], ['en-US', 'en']), ['en-US', 'pl-US']);
+  });
+  it('a worker reports the whole list it is given whenever its native one differs at all', () => {
+    assert.deepEqual(languagesSeen(scripts.worker, ['en-US'], ['en-US', 'pl-US']), ['en-US', 'pl-US']);
+    assert.deepEqual(languagesSeen(scripts.worker, ['en-US', 'pl-US'], ['en-US', 'en']), ['en-US', 'en']);
+  });
   for (const [where, source] of Object.entries(scripts)) {
-    it(`a ${where} keeps the native list when only the computer's second language differs`, () => {
-      assert.deepEqual(languagesSeen(source, ['en-US', 'pl-US'], ['en-US', 'en']), ['en-US', 'pl-US']);
-    });
     it(`a ${where} reports the persona's whole list when the computer's first language differs`, () => {
       assert.deepEqual(languagesSeen(source, ['pl-PL', 'pl'], ['en-US', 'en']), ['en-US', 'en']);
     });
     it(`a ${where} keeps the native list when it already matches`, () => {
       const native = Object.freeze(['en-US', 'en']);
-      assert.deepEqual(languagesSeen(source, native, ['en-US', 'en']), ['en-US', 'en']);
+      assert.deepEqual(languagesSeen(source, native, ['en-US', 'en']), native);
     });
   }
 });

@@ -401,7 +401,7 @@ function buildWorkerBody(profile, { userAgent = null } = {}) {
     _ensure(_wn, navigator, 'platform', __fp.navigator.platform);
     _ensure(_wn, navigator, 'hardwareConcurrency', __fp.navigator.hardwareConcurrency);
     if ('deviceMemory' in _wn) _ensure(_wn, navigator, 'deviceMemory', __fp.navigator.deviceMemory);
-    if (navigator.language !== __fp.navigator.languages[0]) {
+    if (String(navigator.languages) !== String(__fp.navigator.languages)) {
       _defineGetter(_wn, 'languages', Object.freeze(__fp.navigator.languages.slice()));
       _defineGetter(_wn, 'language', __fp.navigator.languages[0]);
     }

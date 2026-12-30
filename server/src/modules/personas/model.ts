@@ -29,6 +29,8 @@ export type PersonaPrefs = {
   language?: string;
   /** Set when the prefs were validated under the current rule. */
   checked?: boolean;
+  /** Set on personas made since 1.0.424: a Linux one claims only the graphics card the cloud image has (profile.ts). */
+  gpuBacked?: boolean;
 };
 
 /** The persona's own proxy, as the caller gave it; fields beyond these pass through untouched. */
@@ -110,10 +112,20 @@ const usageOf = (p: any) => ({
 export const markChecked = (prefs: PersonaPrefs | null, checked: boolean) =>
   checked ? { ...(prefs || {}), checked: true } : prefs;
 
+/**
+ * Every persona made from now on carries `gpuBacked`, whatever rule its prefs were validated
+ * under: a Linux one then claims the card the cloud image has (profile.ts). Stamped at creation
+ * only, never on an update, or an existing persona's card would move under its cookie jar.
+ */
+export const markBacked = (prefs: PersonaPrefs | null | undefined): PersonaPrefs => ({
+  ...(prefs || {}),
+  gpuBacked: true,
+});
+
 /** The device choices a caller made, without the internal marker. */
 export const publicPrefs = (prefs: PersonaPrefs | null) => {
   if (!prefs) return null;
-  const { checked, ...choices } = prefs;
+  const { checked, gpuBacked, ...choices } = prefs;
   return Object.keys(choices).length ? choices : null;
 };
 

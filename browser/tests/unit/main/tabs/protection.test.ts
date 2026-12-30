@@ -2,7 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ownSession } from '../../../../src/main/native-contexts/index.ts';
-import { Protection, exitProxy, followsExit } from '../../../../src/main/tabs/protection.ts';
+import {
+  Protection,
+  exitProxy,
+  followsExit,
+  headerLanguages,
+  spokenLanguages,
+} from '../../../../src/main/tabs/protection.ts';
 import { mainCtx, FakeBrowserView } from '../../support/main-ctx.cjs';
 import { nativeProtectionFixture } from '../../support/native-protection.ts';
 import { STOCK_PERSONA } from '../../../../src/shared/stock-persona.ts';
@@ -296,4 +302,32 @@ test('the zone follows the exit for any proxy and for a cloud browser, never for
 test('with no persona nothing asks where the exit is, since the session keeps the host settings', () => {
   assert.equal(followsExit(null, null, { values: { provider: 'oya-cloud' } }), false);
   assert.equal(followsExit(null, { host: 'proxy.test' }, { values: {} }), false);
+});
+
+test("the computer's list is the one spoken when it leads with the persona's language", () => {
+  assert.deepEqual(spokenLanguages(['en-US', 'pl-US'], ['en-US', 'en']), ['en-US', 'pl-US']);
+});
+test("the persona's list is spoken when the computer leads with another language, or reports none", () => {
+  assert.deepEqual(spokenLanguages(['pl-PL', 'en-US'], ['en-US', 'en']), ['en-US', 'en']);
+  assert.deepEqual(spokenLanguages([], ['en-US', 'en']), ['en-US', 'en']);
+});
+test("a stock session's header and worker source carry the list its page reports", () => {
+  const { ctx, session } = fixture();
+  const hooks = stockSession(session);
+  const sent: string[] = [];
+  session.setUserAgent = (_agent: string, languages: string) => sent.push(languages);
+  ctx.persona.active = generateProfile({ seed: 'protection-test' });
+  const first = ctx.persona.active.navigator.languages[0];
+  ctx.electron.app.getPreferredSystemLanguages = () => [first, 'pl-US'];
+  ctx.protection.configureSession(session);
+  assert.equal(sent[0], headerLanguages([first, 'pl-US']).join(','));
+  const carried = swSource(hooks).replaceAll('\\', '');
+  assert.ok(carried.includes(JSON.stringify([first, 'pl-US'])), 'the worker source compares against that list');
+});
+
+test('the header adds each base language after its regional tags, as Chrome does, and never twice', () => {
+  assert.deepEqual(headerLanguages(['en-US']), ['en-US', 'en']);
+  assert.deepEqual(headerLanguages(['en-US', 'en-GB', 'pl-US']), ['en-US', 'en-GB', 'en', 'pl-US', 'pl']);
+  assert.deepEqual(headerLanguages(['en-US', 'en']), ['en-US', 'en']);
+  assert.deepEqual(headerLanguages(['de', 'en-US', 'de-AT']), ['de', 'en-US', 'en', 'de-AT']);
 });

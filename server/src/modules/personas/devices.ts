@@ -312,3 +312,10 @@ export const LOCALE_CHOICES = [
   'hi-IN',
   'id-ID',
 ];
+
+/**
+ * The one graphics card the cloud image really has (Mesa on an Intel UHD 630). A Linux persona
+ * runs only there, and detectors compare the claimed card with what the canvas draws: every other
+ * claim read as an inconsistent fingerprint.
+ */
+export const BACKED_LINUX_GPU = GPU_DB['Linux x86_64'].find((gpu) => gpu.unmaskedVendor === 'Intel');

@@ -6,6 +6,11 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Cloud: a new Linux persona claims the graphics card the cloud really has (Mesa on Intel UHD 630). Detectors compare the claimed card with what the canvas draws, and every other claim read as an inconsistent fingerprint. Personas made before this release keep the card they have always had, and Windows and Mac personas are unchanged.
+- Desktop: the Accept-Language header now carries the same language list as the page, with each base language added as Chrome does, and under a persona its service worker and the workers a page starts from a blob report that list too. They used to report the first language alone while the page listed the computer's own, a mismatch a site could read.
+
 ## [1.0.423](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.423) · 2026-12-30
 
 ### Fixed

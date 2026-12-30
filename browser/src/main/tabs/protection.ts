@@ -46,6 +46,29 @@ export function exitProxy(profile: ProxyProfile | null | undefined, governed: Pr
   return proxy?.host ? { ...proxy, host: proxy.host } : null;
 }
 /**
+ * The Accept-Language list Chrome sends for a language list: each language, then its base
+ * language once its regional tags are done ("en-US" sends "en-US,en"). Electron sends the list as
+ * given, and a Chrome user agent with a bare "en-US" is a tell on the commonest desktop setup.
+ */
+export function headerLanguages(spoken: readonly string[]): string[] {
+  const out: string[] = [];
+  spoken.forEach((tag, at) => {
+    const base = tag.split('-')[0];
+    for (const entry of spoken[at + 1]?.split('-')[0] === base ? [tag] : [tag, base]) {
+      if (!out.includes(entry)) out.push(entry);
+    }
+  });
+  return out;
+}
+/**
+ * The language list a stock page reports: the computer's own when it leads with the persona's
+ * language (the page keeps its native list then, since overriding it failed Cloudflare Turnstile),
+ * else the persona's. The header and the workers are given this same list, so a site comparing
+ * them with the page finds one answer. They used to say the first language alone.
+ */
+export const spokenLanguages = (system: readonly string[], persona: readonly string[]): readonly string[] =>
+  system.length && system[0] === persona[0] ? system : persona;
+/**
  * Whether a persona's time zone follows where its traffic comes out. A proxied persona's does, and
  * so does any cloud browser's: its container's clock is UTC wherever its address is, and a zone
  * that disagrees with the address reads as spoofed. A desktop with no proxy is the person's own
@@ -91,6 +114,11 @@ interface Injection extends NativeInjection {
   childFramesParam?: string;
   /** Stock Electron only, which has no worker hook: the page and its workers cover the blob workers they start. */
   coverWorkers?: boolean;
+}
+/** A profile as far as the language list goes: the sources read the rest untouched. */
+interface Spoken {
+  /** navigator.* values; only `languages` is replaced. */
+  navigator?: object;
 }
 /** Semantic inputs shared by the document and worker source builders. */
 interface NativeSourceInput {
@@ -179,13 +207,22 @@ export class Protection {
     return this.regions.get(session);
   }
   /** Semantic inputs the source builders take: profile, injection, user agent, and the brands. */
-  private sourceInput(session: Session, policy: NativePolicy, profile: object): NativeSourceInput {
+  private sourceInput(session: Session, policy: NativePolicy, profile: Spoken): NativeSourceInput {
     return {
-      profile: this.deps.persona.active ? profile : null,
+      profile: this.deps.persona.active ? this.speaking(session, policy, profile) : null,
       injection: this.injectionFor(session, policy),
       userAgent: policy.userAgent,
       metadata: policy.userAgentMetadata,
     };
+  }
+  /** The list a stock session's page reports, for its header and its workers. */
+  private spoken(policy: NativePolicy): readonly string[] {
+    return spokenLanguages(this.deps.electron.app.getPreferredSystemLanguages(), policy.languages);
+  }
+  /** On stock Electron the sources compare against the list the page reports; the patched engine sets the persona's natively. */
+  private speaking(session: Session, policy: NativePolicy, profile: Spoken): object {
+    if (isNativeEngine(session)) return profile;
+    return { ...profile, navigator: { ...profile.navigator, languages: this.spoken(policy) } };
   }
   /** The session's injection; on stock Electron also the policy's user-agent metadata and the child-frame runner (see Injection). */
   private injectionFor(session: Session, policy: NativePolicy): Injection {
@@ -205,7 +242,7 @@ export class Protection {
    * webRequest, the page source through the tab preload, and the worker source through the service-worker preload.
    */
   private configureStock(session: Session, policy: NativePolicy, sources: PreScriptPolicy): void {
-    session.setUserAgent(policy.userAgent, policy.languages.join(','));
+    session.setUserAgent(policy.userAgent, headerLanguages(this.spoken(policy)).join(','));
     new ClientHints(hintHeaders(policy.userAgentMetadata)).install(session);
     // Cross-origin iframe renderers read the app-wide fallback, not the session's; one persona per process.
     this.deps.electron.app.userAgentFallback = policy.userAgent;

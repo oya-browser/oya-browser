@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateProfile } from '../../../../src/modules/personas/profile.ts';
-import { GPU_DB, PLATFORMS } from '../../../../src/modules/personas/devices.ts';
+import { BACKED_LINUX_GPU, GPU_DB, PLATFORMS } from '../../../../src/modules/personas/devices.ts';
 import { COLOR_DEPTH, TASKBAR_PX } from '../../../../src/modules/personas/constants.ts';
 
 describe('generateProfile', () => {
@@ -116,6 +116,44 @@ describe('generateProfile', () => {
   it('only ever draws an offered platform', () => {
     for (let seed = 0; seed < 200; seed += 7) {
       assert.ok(PLATFORMS.includes(generateProfile({ id: 'x', seed: seed * 104729 }).navigator.platform));
+    }
+  });
+
+  /** The first seed whose Linux pick is a card the cloud image does not have. */
+  const unbackedSeed = () => {
+    for (let seed = 1; ; seed++) {
+      const prefs = { platform: 'Linux x86_64', checked: true };
+      if (generateProfile({ id: 'x', seed, prefs }).webgl !== BACKED_LINUX_GPU) return seed;
+    }
+  };
+
+  it('gives a Linux persona made under the backed rule the card the cloud image has', () => {
+    const prefs = { platform: 'Linux x86_64', checked: true, gpuBacked: true };
+    assert.equal(generateProfile({ id: 'x', seed: unbackedSeed(), prefs }).webgl, BACKED_LINUX_GPU);
+    assert.match(BACKED_LINUX_GPU.unmaskedRenderer, /Mesa Intel/);
+  });
+
+  it('leaves a Linux persona made before the backed rule with the card it has always claimed', () => {
+    const prefs = { platform: 'Linux x86_64', checked: true };
+    assert.notEqual(generateProfile({ id: 'x', seed: unbackedSeed(), prefs }).webgl, BACKED_LINUX_GPU);
+  });
+
+  it('changes nothing but the card: the rest of the seeded stream is the same under the backed rule', () => {
+    const seed = unbackedSeed();
+    const before = generateProfile({ id: 'x', seed, prefs: { platform: 'Linux x86_64', checked: true } });
+    const after = generateProfile({
+      id: 'x',
+      seed,
+      prefs: { platform: 'Linux x86_64', checked: true, gpuBacked: true },
+    });
+    assert.deepEqual({ ...after, webgl: null }, { ...before, webgl: null });
+  });
+
+  it('leaves Windows and Mac personas their seeded card under the backed rule', () => {
+    for (const platform of ['Win32', 'MacIntel']) {
+      const before = generateProfile({ id: 'x', seed: 7, prefs: { platform, checked: true } });
+      const after = generateProfile({ id: 'x', seed: 7, prefs: { platform, checked: true, gpuBacked: true } });
+      assert.deepEqual(after, before);
     }
   });
 });

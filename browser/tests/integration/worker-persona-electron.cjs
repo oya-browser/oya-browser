@@ -35,7 +35,11 @@ const CHROME = [
 ];
 const META = { brands: CHROME, fullVersionList: CHROME, platform: 'Windows', mobile: false, fullVersion: '152.0.0.0' };
 /** A Windows persona, so no value can match this machine by luck. */
-const PROFILE = { ...generateProfile({ seed: 'worker-persona', platform: 'Win32' }), timezone: 'Pacific/Auckland' };
+const DRAWN = { ...generateProfile({ seed: 'worker-persona', platform: 'Win32' }), timezone: 'Pacific/Auckland' };
+/** The list the sources are given, as Protection gives it: this machine's when it leads with the persona's language (spokenLanguages). */
+const spoken = (system, persona) => (system[0] === persona[0] ? system : persona);
+const LANGUAGES = spoken(app.getPreferredSystemLanguages(), DRAWN.navigator.languages);
+const PROFILE = { ...DRAWN, navigator: { ...DRAWN.navigator, languages: LANGUAGES } };
 const WORKER = buildWorkerScript(PROFILE, { userAgentMetadata: META, noPermissionPrompt: true, coverWorkers: true });
 const PAGE = buildInjectionScript(PROFILE, { userAgentMetadata: META, workerSource: WORKER });
 
@@ -115,14 +119,8 @@ async function report(address) {
   throw new Error(`${address} never reported`);
 }
 
-/** Stock Electron gives a shared or service worker a shorter native language list than its page, and a worker cannot read its page's. */
-const SHORT_LIST_WORKERS = ['shared', 'service'];
-
-/** What `who` reported, as compared for the worker `kind`: shared and service workers are held to the page's first language only. */
-function comparable(out, who, kind = who) {
-  if (!SHORT_LIST_WORKERS.includes(kind)) return out[who];
-  return { ...out[who], languages: String(out[who].languages).split(',')[0] };
-}
+/** What `who` reported. A shared or service worker's native language list is shorter than its page's; the worker source corrects it. */
+const comparable = (out, who) => out[who];
 
 /** Every worker of a covered page must read as its page, which reads as the persona. */
 function assertCovered(out, kinds) {

@@ -65,6 +65,14 @@ const nextConfig: NextConfig = {
   },
   // Copy the readable helper source alongside the same module the hosted runner imports.
   env: {
+    NEXT_PUBLIC_NOTES_EXAMPLE: readFileSync(
+      join(__dirname, 'src/components/dashboard/playground/notes.example.mjs'),
+      'utf8',
+    ),
+    NEXT_PUBLIC_NOTES_PAGE_EXAMPLE: readFileSync(
+      join(__dirname, 'src/components/dashboard/playground/notes-page.example.mjs'),
+      'utf8',
+    ),
     NEXT_PUBLIC_PROTOCOL_EXAMPLE: readFileSync(
       join(__dirname, 'src/components/dashboard/playground/protocol.example.mjs'),
       'utf8',

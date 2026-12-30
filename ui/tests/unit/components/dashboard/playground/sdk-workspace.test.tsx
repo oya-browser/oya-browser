@@ -54,6 +54,19 @@ function editBody(editor: HTMLElement, source: string) {
   fireEvent.change(editor, { target: { value: prefix + source + suffix } });
 }
 
+it('discloses the live account before Play, even in a pasted draft under a different example', () => {
+  render(<SdkWorkspace />);
+  open('Saved login with Notes');
+  const play = screen.getByRole('button', { name: 'Play' });
+  expect(play.getAttribute('aria-describedby')).toBe(
+    screen.getByText(/creates a temporary account/, { selector: 'p' }).id,
+  );
+  open('Getting started');
+  expect(play.hasAttribute('aria-describedby')).toBe(false);
+  editBody(screen.getByRole('textbox'), 'await notes.savedLogin();');
+  expect(screen.getByText(/live Expand Testing Notes site/)).toBeTruthy();
+});
+
 it('uses just Play and keeps the submitted editor snapshot through shutdown', async () => {
   serve();
   const finish = Promise.withResolvers<void>();

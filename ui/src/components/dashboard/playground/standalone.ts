@@ -1,5 +1,6 @@
 /** Generate the complete Node example from the same editor snapshot Run consumes. */
-import { compileScript, deadlineOf } from './script';
+import { compileScript, deadlineOf, usesNotes } from './script';
+import { notesSetup } from './notes-standalone';
 import { SDK_TIMEOUT_MS } from './constants';
 import {
   PLAYBOOK_PREFIX,
@@ -192,7 +193,9 @@ export const BODY_OFFSET = prefix.split('\n').length - 1;
 
 /** Keep every typed character while the source is incomplete or temporarily invalid. */
 export function exampleFile(source: string, origin: string) {
-  const parts = [preamble(origin), integrations(source), '', start, run(timeoutOf(source)), cleanup];
+  const parts = usesNotes(source)
+    ? [notesSetup(origin)]
+    : [preamble(origin), integrations(source), '', start, run(timeoutOf(source)), cleanup];
   const suffix = ['', '// End editable code.', '}', '', ...parts].join('\n');
   return { text: prefix + source + suffix, range: { from: prefix.length, tail: suffix.length } };
 }

@@ -8,10 +8,12 @@ import { PLAYGROUND_PROFILE, PLAYGROUND_PROFILE_CAP } from './constants';
 interface Receipt {
   /** Known before waiting for readiness. */ id: string;
   /** Persisted before admission. */ nonce: string;
+  /** On recovery, verify the profile name against the nonce before using this id. */ temporary?: string;
+  /** No browser can be running before admission or after a confirmed stop. */ profileOnly?: boolean;
 }
 
 /** Definitive refusals cannot have created a sandbox. */
-const REFUSED = new Set<number>([
+export const REFUSED = new Set<number>([
   Status.TOO_MANY_REQUESTS,
   Status.CONFLICT,
   Status.BAD_REQUEST,
@@ -86,7 +88,7 @@ export class CloudAllocation {
 
   /** Capture only verified cloud allocations, even when the SDK later fails to attach. */
   private async accepted(response: Response) {
-    if (REFUSED.has(response.status)) return this.save(EMPTY);
+    if (REFUSED.has(response.status)) return this.browserClosed();
     if (!response.ok) return;
     const reply = await response.clone().json();
     if (reply.provider === 'oya-cloud' && !reply.reused && typeof reply.id === 'string')
@@ -105,15 +107,35 @@ export class CloudAllocation {
     };
   }
 
-  /** Every normal Play submits a new nonce after prior cleanup is confirmed. */
-  async start(key: string, signal: AbortSignal) {
-    const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: this.transport(signal) });
-    const profile = await playgroundProfile(sdk);
+  /** Persist the profile before storing a login, even if Play never reaches browser admission. */
+  track(profile: string, nonce: string) {
+    if (this.record.nonce) throw Error('Previous launch unconfirmed.');
+    this.save({ nonce, id: '', temporary: profile, profileOnly: true });
+  }
+
+  /** Keep a profile-only receipt until removal is confirmed, including across reloads. */
+  private browserClosed() {
+    this.save(this.record.temporary ? { ...this.record, id: '', profileOnly: true } : EMPTY);
+  }
+
+  /** Only the owner of a new temporary profile may move it into admission. */
+  private admission(temporary?: string) {
+    if (this.record.temporary !== temporary || (temporary && !this.record.profileOnly))
+      throw Error('Unexpected profile.');
     const nonce = this.record.nonce || crypto.randomUUID();
-    this.save({ nonce, id: '' });
+    this.save({ nonce, id: '', temporary });
+    return nonce;
+  }
+
+  /** Every normal Play submits a new nonce after prior cleanup is confirmed. */
+  async start(key: string, signal: AbortSignal, temporary?: string) {
+    const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: this.transport(signal) });
+    const profile = temporary ?? (await playgroundProfile(sdk));
+    signal.throwIfAborted();
+    const nonce = this.admission(temporary);
     const browser = await sdk.browser.start({ ...LAUNCH, profile, idempotencyKey: nonce });
     if (browser.provider !== 'oya-cloud' || browser.reused) throw Error('Unable to verify a fresh cloud browser.');
-    this.save({ nonce, id: browser.id });
+    this.save({ ...this.record, id: browser.id });
     return browser.id;
   }
 
@@ -128,20 +150,56 @@ export class CloudAllocation {
     return match?.id;
   }
 
-  /** An explicit Play may resume the original admission only when it never acquired a browser. */
-  async unresolved(key: string) {
-    if (!this.restore() || this.record.id) return false;
-    return !(await this.findId(new Oya({ apiKey: key, baseUrl: apiOrigin() })));
+  /** An id from session storage cannot authorize deleting an arbitrary profile. */
+  private async verifiedProfile(sdk: Oya) {
+    const profile = await sdk.personas.get(this.record.temporary!);
+    if (profile.isDefault || profile.id !== this.record.temporary || profile.name !== 'Notes ' + this.record.nonce)
+      throw Error('Could not verify the temporary profile.');
+    return profile.id;
   }
 
-  /** Stop only the recorded browser and keep the receipt if cleanup cannot be confirmed. */
-  async close(key: string) {
-    if (!this.record.nonce) return false;
+  /** Resolve an unknown start with its original profile and nonce solely to retire it. */
+  private async reconcile(sdk: Oya) {
+    const profile = await (this.record.temporary ? this.verifiedProfile(sdk) : playgroundProfile(sdk));
+    const browser = await sdk.browser.start({ ...LAUNCH, profile, idempotencyKey: this.record.nonce });
+    if (browser.provider !== 'oya-cloud' || browser.reused) throw Error('Unable to verify the recovered browser.');
+    this.save({ ...this.record, id: browser.id });
+  }
+
+  /** Explicit Play may resume an ordinary admission. Notes must always start independently. */
+  async unresolved(key: string, notes: boolean) {
+    if (!this.restore() || this.record.id || this.record.profileOnly) return false;
     const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin() });
+    if (await this.findId(sdk)) return false;
+    if (!this.record.temporary && !notes) return true;
+    await this.reconcile(sdk);
+    return false;
+  }
+
+  /** Persist confirmed shutdown separately so a failed profile deletion never repeats the launch. */
+  private async retireBrowser(sdk: Oya) {
     const id = await this.findId(sdk);
     if (!id) throw Error('Waiting for the control plane to confirm the launch.');
     await this.stop(sdk, id);
+    this.browserClosed();
+  }
+
+  /** A lost delete response can leave a profile already gone. Never remove an unverified profile. */
+  private async removeTemporary(sdk: Oya) {
+    try {
+      await sdk.personas.remove(await this.verifiedProfile(sdk));
+    } catch (error) {
+      if (!(error instanceof OyaError && error.status === Status.NOT_FOUND)) throw error;
+    }
     this.save(EMPTY);
+  }
+
+  /** Release the browser before deleting the temporary profile that held its login. */
+  async close(key: string) {
+    if (!this.record.nonce) return false;
+    const sdk = new Oya({ apiKey: key, baseUrl: apiOrigin() });
+    if (!this.record.profileOnly) await this.retireBrowser(sdk);
+    if (this.record.temporary) await this.removeTemporary(sdk);
     return true;
   }
 

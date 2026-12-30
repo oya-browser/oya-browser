@@ -35,7 +35,7 @@ async function loadedTab(browser: ProjectBrowser, id: string, signal: AbortSigna
 }
 
 /** Attach the project and cancellation signal to all SDK requests. */
-function projectSdk(key: string, signal: AbortSignal) {
+export function projectSdk(key: string, signal: AbortSignal) {
   const fetchSdk: typeof fetch = (url, init) =>
     fetch(url, { ...init, signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : [])]) });
   return new Oya({ apiKey: key, baseUrl: apiOrigin(), fetch: fetchSdk });

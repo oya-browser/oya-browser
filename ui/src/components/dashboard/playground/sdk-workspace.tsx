@@ -1,6 +1,7 @@
 /** Edit a project-scoped SDK script alongside its live cloud browser and console. */
 import { Monitor, Play, Square, Terminal } from 'lucide-react';
-import type { useExamples } from './examples';
+import { NOTES_NOTICE, type useExamples } from './examples';
+import { usesNotes } from './script';
 import ExampleSelect from './example-select';
 import { BODY_OFFSET } from './standalone';
 import PageHeading from '../page-heading';
@@ -67,48 +68,50 @@ function runStatus(state: CloudState) {
 /** A single, stable execution control owns the whole browser lifecycle. */
 function ExecutionBar({
   compact,
+  notice,
   enabled,
   active,
   play,
   stop,
 }: {
   /** On a phone this toolbar serves all three panes. */ compact: boolean;
+  /** Describe live account creation before a run, including on small screens. */ notice: string;
   /** The project and source are ready for another Play. */ enabled: boolean;
   /** A run is starting or going on. */ active: boolean;
   /** Capture the current source. */ play: () => void;
   /** End the run and close its browser. */ stop: () => void;
 }) {
   return (
-    <header className="sdk-bar sdk-execution">
-      <h2>
-        <Monitor aria-hidden="true" />
-        {compact ? 'Cloud session' : 'Live view'}
-      </h2>
-      <div className="sdk-controls">
-        <button
-          type="button"
-          className="btn-primary sdk-run"
-          aria-disabled={!enabled || undefined}
-          onClick={() => {
-            if (enabled) play();
-          }}
-        >
-          <Play aria-hidden="true" />
-          Play
-        </button>
-        <button
-          type="button"
-          className="btn-ghost sdk-run"
-          aria-disabled={!active || undefined}
-          onClick={() => {
-            if (active) stop();
-          }}
-        >
-          <Square aria-hidden="true" />
-          Stop
-        </button>
-      </div>
-    </header>
+    <>
+      {notice && <p id="sdk-notice">{notice}</p>}
+      <header className="sdk-bar sdk-execution">
+        <h2>
+          <Monitor aria-hidden="true" />
+          {compact ? 'Cloud session' : 'Live view'}
+        </h2>
+        <div className="sdk-controls">
+          <button
+            type="button"
+            className="btn-primary sdk-run"
+            aria-describedby={notice ? 'sdk-notice' : undefined}
+            aria-disabled={!enabled || undefined}
+            onClick={enabled ? play : undefined}
+          >
+            <Play aria-hidden="true" />
+            Play
+          </button>
+          <button
+            type="button"
+            className="btn-ghost sdk-run"
+            aria-disabled={!active || undefined}
+            onClick={active ? stop : undefined}
+          >
+            <Square aria-hidden="true" />
+            Stop
+          </button>
+        </div>
+      </header>
+    </>
   );
 }
 
@@ -168,6 +171,9 @@ export default function SdkWorkspace(p: Props) {
     <div key="session" className="sdk-session">
       <ExecutionBar
         compact={!!compact}
+        notice={
+          usesNotes(p.examples.source) ? (p.apiKey ? NOTES_NOTICE : 'Choose a project with cloud browser access.') : ''
+        }
         enabled={enabled}
         active={['starting', 'running'].includes(job.phase)}
         play={play}

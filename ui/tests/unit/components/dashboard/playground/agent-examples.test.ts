@@ -73,11 +73,15 @@ function runCopy(source: string) {
 }
 
 /** The examples whose every call REPLIES can answer. */
-const ANSWERED = EXAMPLES.filter((name) => !['Getting started', 'CDP', 'Playbook', 'Full example'].includes(name));
+const ANSWERED = EXAMPLES.filter(
+  (name) => !['Getting started', 'CDP', 'Playbook', 'Full example', 'Saved login with Notes'].includes(name),
+);
 
 describe('the examples', () => {
   it.each(EXAMPLES)('%s is a program Play accepts', (name) => {
-    expect(compileScript(EXAMPLE_SOURCES[name]).length).toBeGreaterThan(1);
+    const steps = compileScript(EXAMPLE_SOURCES[name]);
+    if (name === 'Saved login with Notes') expect(steps.map((s) => s.op)).toEqual(['notes']);
+    else expect(steps.length).toBeGreaterThan(1);
   });
 
   it.each(ANSWERED)('%s runs in the page and as the copied file', async (name) => {

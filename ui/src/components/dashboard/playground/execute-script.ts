@@ -87,6 +87,9 @@ const operations = {
   events: (s: Execution) => s.browser.project.events(),
   profiles: (s: Execution) => s.browser.project.profiles(),
   vendors: (s: Execution) => s.browser.project.vendors(),
+  notes: () => {
+    throw Error('Saved login with Notes requires its own temporary profiles.');
+  },
   log: (s: Execution, args: Value[]) => {
     s.log(printLine(args));
     return undefined;

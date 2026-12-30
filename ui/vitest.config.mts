@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     env: {
+      NEXT_PUBLIC_NOTES_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/notes.example.mjs', import.meta.url), 'utf8'),
+      NEXT_PUBLIC_NOTES_PAGE_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/notes-page.example.mjs', import.meta.url), 'utf8'),
       NEXT_PUBLIC_PROTOCOL_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/protocol.example.mjs', import.meta.url), 'utf8'),
       NEXT_PUBLIC_REPLAY_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/replay.example.mjs', import.meta.url), 'utf8'),
       NEXT_PUBLIC_PROJECT_EXAMPLE: readFileSync(new URL('./src/components/dashboard/playground/project.example.mjs', import.meta.url), 'utf8'),

@@ -2,7 +2,8 @@
 import { CloudAllocation } from './cloud-allocation';
 import { CLEANUP_BACKOFF_MS } from './constants';
 import { executeScript } from './execute-script';
-import { compileScript, deadlineOf } from './script';
+import { compileScript, deadlineOf, usesNotes } from './script';
+import { runNotes } from './notes-run';
 
 /** Phases shared by the execution toolbar, preview and Output. */
 type Phase = 'idle' | 'starting' | 'running' | 'stopping' | 'finished' | 'cleanupFailed';
@@ -162,18 +163,39 @@ export class CloudSession {
     }
   }
 
+  /** Detach the live feed before retiring the previous browser. */
+  private closeNotes = async () => {
+    this.update({ id: '' });
+    const released = await this.allocation.close(this.key);
+    if (released) this.update({ closed: true });
+    return released;
+  };
+
+  /** A Notes run holds the same project lease across its successive isolated browsers. */
+  private async notes(signal: AbortSignal) {
+    const open = async (profile: string) => {
+      const id = await this.allocation.start(this.key, signal, profile);
+      this.update({ phase: 'running', id, closed: false });
+      return id;
+    };
+    const log = (line: string) => this.update({ output: this.state.output + line + '\n' });
+    const track = (profile: string, nonce: string) => this.allocation.track(profile, nonce);
+    await runNotes(this.key, signal, { track, open, close: this.closeNotes, log });
+  }
+
   /** Validate before allocating, and never submit a stale snapshot after navigation. */
   private async launch(source: string, signal: AbortSignal) {
-    compileScript(source);
+    const steps = compileScript(source);
+    if (steps[0]?.op === 'notes') return this.notes(AbortSignal.any([signal, AbortSignal.timeout(deadlineOf(steps))]));
     const id = await this.allocation.start(this.key, signal);
     signal.throwIfAborted();
     await this.execute(source, id, signal);
   }
 
   /** Only a new Play can re-submit an unresolved nonce; opening the page never allocates. */
-  private async preparePlay() {
+  private async preparePlay(source: string) {
     try {
-      return (await this.allocation.unresolved(this.key)) || this.retire();
+      return (await this.allocation.unresolved(this.key, usesNotes(source))) || this.retire();
     } catch (error) {
       return this.unconfirmed(message(error));
     }
@@ -181,7 +203,7 @@ export class CloudSession {
 
   /** Always retire a known or uncertain allocation, even when readiness or execution fails. */
   private async cycle(source: string, signal: AbortSignal, example: string) {
-    if (!(await this.preparePlay())) return;
+    if (!(await this.preparePlay(source))) return;
     if (signal.aborted) return this.update({ phase: 'finished' });
     this.update({ ...EMPTY_CLOUD, phase: 'starting', example });
     await this.launch(source, signal)

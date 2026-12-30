@@ -6,7 +6,7 @@ import { STARTER } from './constants';
 export const EXAMPLE_GROUPS = {
   Basics: ['Getting started', 'CDP', 'Playbook', 'Full example'],
   'Plain language': ['Ask a question', 'Compare two sites', 'Fill in a form'],
-  'Sign in': ['Password sign-in', 'Two-factor sign-in', 'Solve a CAPTCHA'],
+  'Sign in': ['Password sign-in', 'Saved login with Notes', 'Two-factor sign-in', 'Solve a CAPTCHA'],
   Playbooks: ['Save and replay'],
   'Your project': ['Project status', 'Event log', 'Device profiles', 'Browser vendors'],
 } as const;
@@ -14,6 +14,9 @@ export const EXAMPLE_GROUPS = {
 export const EXAMPLES = Object.values(EXAMPLE_GROUPS).flat();
 /** Stable key for a draft and its corresponding execution. */
 export type Example = (typeof EXAMPLES)[number];
+/** Explain the live side effects before Play and in the standalone file. */
+export const NOTES_NOTICE =
+  'This example creates a temporary account on the live Expand Testing Notes site, signs in twice, then deletes the note and account. No personal login needed.';
 /** Initial programs contain only operations the editor and full-file export both support. */
 export const EXAMPLE_SOURCES: Record<Example, string> = {
   'Getting started': STARTER,
@@ -63,6 +66,13 @@ const result = await browser.ask(
   { secrets: { user: "simpleForm@authenticationtest.com", password: "pa$$w0rd" } }
 );
 console.log(result);`,
+  'Saved login with Notes': `// ${NOTES_NOTICE}
+// 1. Register with a generated login.
+// 2. Save it on a fresh profile, sign in and create a note.
+// 3. Sign out. Use another empty profile to recover the note.
+// 4. Edit, complete, search and remove it. Verify account removal.
+// See the SDK calls below in savedLogin and signIn.
+await notes.savedLogin();`,
   'Two-factor sign-in': `// {{seed|totp}} types the current one-time code. This is a public test account.
 await browser.goto("https://authenticationtest.com/totpChallenge/");
 const result = await browser.ask(

@@ -41,10 +41,12 @@ export function alive(contents: WebContents, wait = TAB_PROBE_MS): Promise<boole
 /**
  * A person's Reload of `tab`: a page that does not answer has its renderer ended
  * (the reload follows in rendererGone); one that answers gets `otherwise` (reload, or
- * stop a load). A second click while one is being checked or recovered does nothing.
+ * stop a load). A second click while one is being checked or recovered does nothing, and neither
+ * does a click on a tab whose page is already torn down: Electron then has no contents to ask,
+ * and reading them threw into the shell ("reading 'isCrashed'").
  */
 export async function reloadOrRecover(deps: RecoveryDeps, tab: Tab, otherwise: () => void): Promise<void> {
-  if (tab.probing || tab.recovering) return;
+  if (tab.probing || tab.recovering || !tab.view.webContents) return;
   if (tab.window || tab.home || tab.view.webContents.isCrashed()) return otherwise();
   tab.probing = true;
   try {
@@ -65,7 +67,8 @@ async function askThenAct(deps: RecoveryDeps, tab: Tab, otherwise: () => void): 
 
 /** Whether the tab is still open, live, and the person's after the wait: an agent may have claimed it meanwhile. */
 function stillThePersons(deps: RecoveryDeps, tab: Tab): boolean {
-  const open = deps.tabs.list.includes(tab) && !tab.view.webContents.isDestroyed();
+  const contents = tab.view.webContents;
+  const open = deps.tabs.list.includes(tab) && !!contents && !contents.isDestroyed();
   return open && deps.agentTab.humanMay(tab.id);
 }
 

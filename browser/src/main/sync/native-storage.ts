@@ -2,7 +2,7 @@
 import { withinTime } from '../../shared/within-time.ts';
 import type { Origins } from '../../page/login-state.ts';
 import type { NativeStoragePort, StorageListener, StorageSyncDeps } from './native-storage-types.ts';
-import { storageImport, storageOrigin, storageValues } from './native-storage-values.ts';
+import { skipOversized, storageImport, storageOrigin, storageValues } from './native-storage-values.ts';
 import { STORAGE_CAPTURE_TIMEOUT_MS, STORAGE_ORIGINS_MAX } from './constants.ts';
 export type { NativeStoragePort, StorageSyncDeps } from './native-storage-types.ts';
 /** The engine methods native storage sync needs; only the patched (Linux cloud) engine has them. */
@@ -32,6 +32,8 @@ export class NativeStorageSync {
   private readonly dirty = new Set<string>();
   /** Latest snapshots retained until the transport accepts them, including empty logout state. */
   private readonly unsent = new Map<string, Record<string, string>>();
+  /** Origins too large for the engine to read: left out of saves and not re-read on each mutation. */
+  private readonly skipped = new Set<string>();
   /** A discarded persona can never publish a late native reply. */
   private closed = false;
   /** Failed native capture must be reported by flush, never mistaken for a saved profile. */
@@ -88,13 +90,22 @@ export class NativeStorageSync {
   /** Ignore foreign/late events; loss of observation is a hard sync failure. */
   private onChange(origin: string, available: boolean): void {
     if (this.closed || !this.watching.has(origin)) return;
-    if (!available) {
-      this.failure = Error('Native storage observer disconnected');
-      return;
-    }
+    if (!available) return this.disconnected();
+    if (this.skipped.has(origin)) return this.changedWhileSkipped(origin);
     void this.capture(origin).catch(() => {
       this.failure = Error('Native storage capture failed');
     });
+  }
+  /** Losing the observer means changes go unseen, so the next save must fail rather than look complete. */
+  private disconnected(): void {
+    this.failure = Error('Native storage observer disconnected');
+  }
+  /**
+   * A skipped origin is not read on each change, but a retry already reading it must read again:
+   * without that, a write landing mid-read would be missing from the copy the retry saves.
+   */
+  private changedWhileSkipped(origin: string): void {
+    if (this.reading.has(origin)) this.dirty.add(origin);
   }
   /** A native read already in flight must loop when a later mutation invalidates it. */
   private capture(origin: string): Promise<void> {
@@ -116,9 +127,23 @@ export class NativeStorageSync {
   }
   /** Check ownership again after a native read, before retaining any values. */
   private async snapshot(origin: string, deadline: number): Promise<void> {
-    const entries = await this.bounded(() => this.deps.session._readOyaLocalStorage(origin), deadline - Date.now());
+    const read = () => this.deps.session._readOyaLocalStorage(origin).catch(skipOversized);
+    const entries = await this.bounded(read, deadline - Date.now());
     this.assertOpen();
+    if (!entries) return this.skip(origin);
+    this.skipped.delete(origin);
     this.unsent.set(origin, storageValues(entries));
+  }
+  /**
+   * Leave one oversized origin out of this save rather than fail it: a failed save blocks the
+   * browser's stop. Nothing is sent for it, so the server keeps its previous copy. Said once per
+   * origin, and without naming it: the name is browsing history.
+   */
+  private skip(origin: string): void {
+    if (!this.skipped.has(origin)) {
+      console.warn('[sync] one site has more localStorage than can be saved; the profile keeps its previous copy');
+    }
+    this.skipped.add(origin);
   }
   /** Capture all watched origins and deliver retained snapshots; not a durable server acknowledgment. */
   async flush(): Promise<boolean> {
@@ -185,5 +210,6 @@ export class NativeStorageSync {
     this.watching.clear();
     this.unsent.clear();
     this.dirty.clear();
+    this.skipped.clear();
   }
 }

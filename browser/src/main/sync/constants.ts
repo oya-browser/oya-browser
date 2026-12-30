@@ -21,6 +21,12 @@ export const STORAGE_ORIGINS_MAX = 1024;
 export const STORAGE_ENTRIES_MAX = 4096;
 /** Maximum UTF-16 code units in one origin's snapshot. */
 export const STORAGE_UNITS_MAX = 1_048_576;
+/**
+ * What the patched engine rejects a read with when one site's localStorage is over its snapshot
+ * limit. The engine gives no code, so this text is the only signal; the real-engine storage suite
+ * (`npm run test:native-storage`) holds it, so a reworded engine fails there, not quietly in the cloud.
+ */
+export const STORAGE_OVER_LIMIT = 'Native localStorage snapshot exceeds limit';
 /** A constantly mutating page must not hold profile flushing forever. */
 export const STORAGE_CAPTURE_TIMEOUT_MS = 20_000;
 

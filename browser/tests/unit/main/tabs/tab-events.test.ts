@@ -178,6 +178,14 @@ describe('tab events', () => {
     assert.equal(tab.loadError, null);
   });
 
+  it('does nothing when the person reloads a tab whose page is already torn down', async () => {
+    const contents = tab.view.webContents;
+    tab.view.webContents = undefined;
+    await ctx.tabs.reloadActivePage();
+    tab.view.webContents = contents;
+    assert.ok(!tab.probing);
+  });
+
   /** The person clicks Reload on a page that never answers, and the wait runs out. */
   async function reloadHung() {
     tab.view.webContents.probeImpl = () => new Promise(() => {});

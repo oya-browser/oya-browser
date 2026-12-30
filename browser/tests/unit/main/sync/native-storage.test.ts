@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { NativeStorageSync } from '../../../../src/main/sync/native-storage.ts';
-import { STORAGE_CAPTURE_TIMEOUT_MS } from '../../../../src/main/sync/constants.ts';
+import { STORAGE_CAPTURE_TIMEOUT_MS, STORAGE_OVER_LIMIT } from '../../../../src/main/sync/constants.ts';
 const origin = 'https://example.test';
 /** A controllable native reply, without sleeps or network access. */
 function deferred() {
@@ -195,4 +195,88 @@ it('coalesces duplicate subscriptions and rejects readiness after disposal', asy
   assert.equal(calls, 1);
   assert.equal(f.state.reads, 0);
   assert.deepEqual(f.unwatched, [origin]);
+});
+
+const big = 'https://big.test';
+/** A session whose engine refuses to read `big` while `state.oversized` is set, as it does over its snapshot limit. */
+function oversized() {
+  const f = fixture();
+  const state = Object.assign(f.state, { oversized: true, bigReads: 0 });
+  const read = f.session._readOyaLocalStorage;
+  f.session._readOyaLocalStorage = async (o: string) => {
+    if (o !== big) return read(o);
+    state.bigReads++;
+    if (state.oversized) throw Error(STORAGE_OVER_LIMIT);
+    return [['flags', 'small']];
+  };
+  return { ...f, state };
+}
+it('a site with too much storage is left out of the save, which still succeeds with the others', async () => {
+  const f = oversized();
+  f.state.entries = [['account', 'Alice']];
+  await f.sync.watch(origin);
+  await f.sync.watch(big);
+  assert.equal(await f.sync.flush(), true);
+  assert.deepEqual(f.sent.at(-1).origins, { [origin]: { account: 'Alice' } });
+  assert.equal(await f.sync.flush(), true);
+  f.sync.dispose();
+});
+it('a site that grew too large is never sent as empty, so the saved copy is not wiped', async () => {
+  const f = oversized();
+  f.state.oversized = false;
+  await f.sync.watch(big);
+  await f.sync.flush();
+  f.state.oversized = true;
+  await f.sync.flush();
+  assert.equal(f.sent.length, 1);
+  assert.deepEqual(f.sent[0].origins, { [big]: { flags: 'small' } });
+  f.sync.dispose();
+});
+it('a skipped site is not read again on each of its changes', async () => {
+  const f = oversized();
+  await f.sync.watch(big);
+  const before = f.state.bigReads;
+  f.session.emit('oya-local-storage-changed', {}, big, true);
+  f.session.emit('oya-local-storage-changed', {}, big, true);
+  await f.sync.flushPending();
+  assert.equal(f.state.bigReads, before);
+  f.sync.dispose();
+});
+it('a skipped site is saved again once it fits', async () => {
+  const f = oversized();
+  await f.sync.watch(big);
+  await f.sync.flush();
+  f.state.oversized = false;
+  assert.equal(await f.sync.flush(), true);
+  assert.deepEqual(f.sent.at(-1).origins, { [big]: { flags: 'small' } });
+  f.sync.dispose();
+});
+it('a skipped site whose observer disconnects still fails the save', async () => {
+  const f = oversized();
+  await f.sync.watch(big);
+  f.session.emit('oya-local-storage-changed', {}, big, false);
+  await assert.rejects(f.sync.flush(), /disconnected/);
+  f.sync.dispose();
+});
+it('a change landing while a skipped site is being read again is read once more, so the save has it', async () => {
+  const f = oversized();
+  await f.sync.watch(big);
+  f.state.oversized = false;
+  const first = deferred();
+  const read = f.session._readOyaLocalStorage;
+  let held = true;
+  f.session._readOyaLocalStorage = async (o: string) => {
+    const entries = await read(o);
+    if (!held) return [['flags', 'latest']];
+    held = false;
+    await first.promise;
+    return entries;
+  };
+  const flushed = f.sync.flush();
+  await new Promise((done) => setImmediate(done));
+  f.session.emit('oya-local-storage-changed', {}, big, true);
+  first.resolve();
+  assert.equal(await flushed, true);
+  assert.deepEqual(f.sent.at(-1).origins, { [big]: { flags: 'latest' } });
+  f.sync.dispose();
 });

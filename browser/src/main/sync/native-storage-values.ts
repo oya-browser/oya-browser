@@ -1,6 +1,21 @@
 /** Validate complete imports before mutation and native snapshots before sending them off the browser. */
 import type { Origins } from '../../page/login-state.ts';
-import { STORAGE_ENTRIES_MAX, STORAGE_ORIGINS_MAX, STORAGE_UNITS_MAX, STORAGE_PAIR_LENGTH } from './constants.ts';
+import {
+  STORAGE_ENTRIES_MAX,
+  STORAGE_ORIGINS_MAX,
+  STORAGE_OVER_LIMIT,
+  STORAGE_UNITS_MAX,
+  STORAGE_PAIR_LENGTH,
+} from './constants.ts';
+/**
+ * Null for a read the engine refused because the site's storage is too large, and the same error
+ * again for anything else. One oversized site (a feature-flag cache can pass the limit) is left out
+ * of a save; every other failed read still fails it, so a broken capture is never taken for saved.
+ */
+export function skipOversized(error: unknown): null {
+  if ((error as Error | null)?.message === STORAGE_OVER_LIMIT) return null;
+  throw error;
+}
 /** Canonical origins are capabilities, not arbitrary URLs or opaque frame identities. */
 export function storageOrigin(origin: string): string {
   const parsed = URL.parse(origin);

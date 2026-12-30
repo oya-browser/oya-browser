@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const { once } = require('node:events');
 const { app, BrowserWindow, session } = require('electron');
+const { STORAGE_OVER_LIMIT } = require('../../src/main/sync/constants.ts');
 if (!process.env.OYA_STORAGE_PROFILE) throw Error('Use the disposable native storage launcher');
 app.setPath('userData', process.env.OYA_STORAGE_PROFILE);
 app.on('window-all-closed', () => {});
@@ -91,6 +92,10 @@ async function run() {
     assert.deepEqual(await read(), {});
     await wc.loadURL(origin);
     assert.equal(wc.getTitle(), 'Signed out', 'native reads do not resurrect cleared login state');
+    // Sync leaves such a site out of a save by matching this exact text; the engine gives no code.
+    await wc.executeJavaScript('for (const k of "abc") localStorage.setItem(k, "x".repeat(400000))');
+    await assert.rejects(jar._readOyaLocalStorage(origin), { message: STORAGE_OVER_LIMIT });
+    await wc.executeJavaScript('localStorage.clear()');
     jar._unwatchOyaLocalStorage(origin);
     const cancelledOrigin = `http://localhost:${site.address().port}`;
     const watching = jar._watchOyaLocalStorage(cancelledOrigin);

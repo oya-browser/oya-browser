@@ -6,6 +6,11 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Fixed
+
+- Cloud: a browser that visited a site with very large local storage (Zillow is one) can be stopped again. Saving the profile failed on that one site and every later stop was refused until a forced stop. That site's storage is now left out of the save, the profile keeps its previous copy of it, and everything else is saved.
+- Desktop: Reload no longer raises an error when the tab's page has already been torn down.
+
 ## [1.0.421](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.421) · 2026-12-30
 
 ### Changed

@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.425](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.425) · 2026-12-30
+
 ### Changed
 
 - Oya now runs on Chrome 156. The cloud engine moves to Electron 45.8.3 and the desktop app to Electron 45.5.0; both used to report Chrome 152, seven versions behind the Chrome people run, which sites that score a browser's age counted against it.

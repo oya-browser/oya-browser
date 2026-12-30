@@ -371,9 +371,8 @@ try {
         "hardwareConcurrency is the persona's, not this machine's",
       );
       assert(
-        (await inPage('Intl.DateTimeFormat().resolvedOptions().timeZone')) ===
-          Intl.DateTimeFormat().resolvedOptions().timeZone,
-        'a direct native session uses the host timezone, matching its unproxied egress policy',
+        (await inPage('Intl.DateTimeFormat().resolvedOptions().timeZone')) === fp.timezone,
+        "a direct cloud session whose address's zone is unknown keeps the persona's zone, not the host's",
       );
       assert((await inPage('navigator.webdriver')) === false, 'navigator.webdriver reads false');
       assert(!/HeadlessChrome/.test(await inPage('navigator.userAgent')), 'the UA carries no headless marker');

@@ -54,9 +54,11 @@ function copy(mode: string) {
 
 it('exports the same numeric limits as Play in the original single-line helper', () => {
   const lines = standaloneExample(source, 'https://example.test').split('\n');
-  const expected = JSON.stringify(CAPTCHA_DEMO_LIMITS);
-  expect(lines.filter((line) => line.includes('const captchaDemo ='))).toEqual([
-    `const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ${expected}) };`,
+  const helpers = lines.filter((line) => line.includes('const captchaDemo ='));
+  expect(helpers).toHaveLength(1);
+  expect(helpers[0].split(JSON.stringify(CAPTCHA_DEMO_LIMITS))).toEqual([
+    'const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ',
+    ') };',
   ]);
 });
 

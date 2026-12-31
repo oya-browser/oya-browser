@@ -73,8 +73,13 @@ describe('ConfigStore', () => {
     store.load();
     store.merge({ apiKey: 'k' });
     store.save();
-    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).apiKey, 'k');
+    const fd = fs.openSync(file, 'r');
+    try {
+      assert.equal(fs.fstatSync(fd).mode & 0o777, 0o600);
+      assert.equal(JSON.parse(fs.readFileSync(fd, 'utf8')).apiKey, 'k');
+    } finally {
+      fs.closeSync(fd);
+    }
   });
 
   it('keeps the workspace key sealed when saving the privacy signal', () => {

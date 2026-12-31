@@ -174,12 +174,20 @@ const BROWSER_CALLS = {
   play: 'browser.play = async (name, data) => session.play(playgroundName(name), data, { autoHeal: false });',
 };
 
+/** Only the three positive integer settings shared with Play can enter the exported expression. */
+function captchaLimits() {
+  const { frameStart, attempts, intervalMs } = CAPTCHA_DEMO_LIMITS;
+  if (![frameStart, attempts, intervalMs].every((value) => Number.isSafeInteger(value) && value > 0))
+    throw Error('Invalid CAPTCHA demo limits.');
+  return `{"frameStart":${frameStart},"attempts":${attempts},"intervalMs":${intervalMs}}`;
+}
+
 /** The baked helper files and what each defines, by the calls that need it. */
 const HELPERS = [
   {
     ops: ['captchaDemo'],
     file: process.env.NEXT_PUBLIC_CAPTCHA_EXAMPLE,
-    call: `const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ${JSON.stringify(CAPTCHA_DEMO_LIMITS)}) };`,
+    call: `const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ${captchaLimits()}) };`,
   },
   {
     ops: ['protocol'],

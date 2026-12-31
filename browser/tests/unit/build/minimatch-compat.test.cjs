@@ -78,6 +78,29 @@ test('production installs without development tooling require no adapter', (t) =
   assert.doesNotThrow(() => patch(tree(t)));
 });
 
+test('a replacement at the manifest path cannot receive edits meant for the validated dependency', (t) => {
+  const cwd = tree(t);
+  const root = path.join(cwd, 'node_modules/minimatch');
+  const file = path.join(root, 'package.json');
+  const original = path.join(root, 'original.json');
+  const read = fs.readFileSync;
+  const metadata = JSON.parse(read(path.join(browser, 'node_modules/minimatch/package.json'), 'utf8'));
+  fs.mkdirSync(path.join(root, 'dist/commonjs'), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ ...metadata, description: 'déjà vu' }, null, 4));
+  const capture = t.mock.method(fs, 'readFileSync', (...args) => {
+    const bytes = read(...args);
+    capture.mock.restore();
+    fs.renameSync(file, original);
+    fs.writeFileSync(file, 'replacement');
+    return bytes;
+  });
+  patch(cwd);
+  assert.equal(read(file, 'utf8'), 'replacement');
+  const updated = JSON.parse(read(original, 'utf8'));
+  assert.equal(updated.description, 'déjà vu');
+  assert.equal(updated.exports['.'].require.default, './dist/commonjs/oya-compat.cjs');
+});
+
 test('an unreviewed minimatch version is refused before any source mutation', (t) => {
   const cwd = tree(t);
   const dependency = path.join(cwd, 'node_modules/minimatch');

@@ -52,6 +52,14 @@ function copy(mode: string) {
   });
 }
 
+it('exports the same numeric limits as Play in the original single-line helper', () => {
+  const lines = standaloneExample(source, 'https://example.test').split('\n');
+  const expected = JSON.stringify(CAPTCHA_DEMO_LIMITS);
+  expect(lines.filter((line) => line.includes('const captchaDemo ='))).toEqual([
+    `const captchaDemo = { verify: () => verifyCaptchaDemo(session, taskSignal, console.log, ${expected}) };`,
+  ]);
+});
+
 it('submits the current button once and waits past a stale page and an iframe verdict', async () => {
   const run = await play('delayed');
   expect(run.error).toBe('');

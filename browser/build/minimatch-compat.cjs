@@ -31,16 +31,47 @@ function route(metadata) {
   entry.require.default = WRAPPER;
 }
 
-/** Leave both upstream implementations intact. The manifest is switched only after writing the wrapper. */
-function patch(directory) {
-  const root = path.join(directory, 'node_modules/minimatch');
-  const file = path.join(root, 'package.json');
-  if (!fs.existsSync(file)) return;
-  const metadata = JSON.parse(fs.readFileSync(file, 'utf8'));
+/** Production installs may omit the tooling. Permission and parsing errors still fail the install. */
+function openManifest(root) {
+  try {
+    return fs.openSync(path.join(root, 'package.json'), 'r+');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  }
+}
+
+/** Read and write the same open file. The preceding read left the shared cursor at EOF. */
+function writeManifest(fd, metadata) {
+  const bytes = Buffer.from(JSON.stringify(metadata, null, 2) + '\n');
+  let offset = 0;
+  while (offset < bytes.length) {
+    const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, offset);
+    if (!written) throw Error('Could not update the minimatch manifest');
+    offset += written;
+  }
+  fs.ftruncateSync(fd, bytes.length);
+}
+
+/** Leave both upstream implementations intact. Switch the manifest only after writing the wrapper. */
+function install(root, fd) {
+  const metadata = JSON.parse(fs.readFileSync(fd, 'utf8'));
   route(metadata);
   const body = `/** Keep legacy glob callers callable. */\nmodule.exports = (${compatibility.toString()})(require('./index.min.js'));\n`;
   fs.writeFileSync(path.join(root, WRAPPER), body);
-  fs.writeFileSync(file, JSON.stringify(metadata, null, 2) + '\n');
+  writeManifest(fd, metadata);
+}
+
+/** Hold the reviewed manifest open across validation and installation, even on a repeat install. */
+function patch(directory) {
+  const root = path.join(directory, 'node_modules/minimatch');
+  const fd = openManifest(root);
+  if (fd === null) return;
+  try {
+    install(root, fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 if (require.main === module) patch(process.cwd());

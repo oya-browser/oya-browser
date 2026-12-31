@@ -60,7 +60,8 @@ function scope({ refuse = () => false, without = [] } = {}) {
 function covered(options) {
   const s = scope(options);
   s.preamble = buildMaskPreamble();
-  vm.runInContext(`(function(){'use strict';${s.preamble}${buildWorkerCoverBody(JSON.stringify(SOURCE))}})();`, s.self);
+  const body = `'use strict';${s.preamble}${buildWorkerCoverBody('workerSource')}`;
+  vm.compileFunction(body, ['workerSource'], { parsingContext: s.self })(SOURCE);
   return s;
 }
 

@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.427](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.427) · 2026-12-31
+
 ### Changed
 
 - Moved macOS and Windows builds to a separate workflow that starts after the server and Linux browser deploy. Existing downloads stay available until the new installers and update feeds are verified. Retired the `release-local-mac` publishing shortcut so a local build cannot preempt the signed CI artifacts.

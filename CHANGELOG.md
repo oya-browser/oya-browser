@@ -6,6 +6,8 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+## [1.0.428](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.428) · 2026-12-31
+
 ### Changed
 
 - Grouped Sign in, Meet the Founders and Download in the homepage header. GitHub and the BrowserWars speedometer now sit after a divider.

@@ -12,7 +12,9 @@ describe('public header', () => {
   it('keeps the project icons exclusive to the homepage', () => {
     render(<SiteHeader />);
     expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'BrowserWars' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'BrowserWars benchmarks' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByRole('link', { name: 'Meet the Founders' })).toBeNull();
   });
 
   it('discovers coding-agent setup through Product and restores focus when the menu closes', () => {

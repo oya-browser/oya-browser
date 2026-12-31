@@ -387,6 +387,11 @@
     width: calc(100% - 40px);
   }
 }
+@media (max-width: 639px) {
+  .page.home {
+    --nav-clearance: 7.5rem;
+  }
+}
 @media (max-width: 374px) {
   .page :global(.hero .btn-row) {
     width: 100%;

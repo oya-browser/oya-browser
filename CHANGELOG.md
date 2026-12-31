@@ -6,6 +6,14 @@ Add what a change does under **Unreleased** as it lands. `make release` refuses 
 
 ## Unreleased
 
+### Changed
+
+- Grouped Sign in, Meet the Founders and Download in the homepage header. GitHub and the BrowserWars speedometer now sit after a divider.
+
+### Security
+
+- Kept package installation and configuration checks on the same open file. Restricted Playground exports to numeric demo settings and passed worker test data separately from executable code.
+
 ## [1.0.427](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.427) · 2026-12-31
 
 ### Changed

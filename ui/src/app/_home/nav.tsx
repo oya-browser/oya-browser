@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { ChevronDown, Download, Gauge, Menu, X } from 'lucide-react';
 import { SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from './constants';
 import { GitHubMark } from '@/components/github-mark';
 import { OyaWordmark } from '@/components/oya-logo';
@@ -46,6 +46,12 @@ function ProductPanel({ open }: { /** Whether its trigger is expanded. */ open: 
 /** Disclosure state shared by the header's small presentation components. */
 type Navigation = ReturnType<typeof useNavigation>;
 
+/** The homepage groups sign-in with the other actions. Public pages retain their shared navigation. */
+type HeaderNavigation = Navigation & {
+  /** Only the landing page has the installer section and the two project links. */
+  home: boolean;
+};
+
 /** The whole Product row is one disclosure button: a split link and chevron left most of the row dead on phones. */
 function ProductDisclosure({ state, toggle }: Navigation) {
   return (
@@ -65,8 +71,9 @@ function ProductDisclosure({ state, toggle }: Navigation) {
 }
 
 /** Following any navigation destination dismisses the small-screen disclosure. */
-function NavLinks(props: Navigation) {
+function NavLinks(props: HeaderNavigation) {
   const pathname = usePathname();
+  const links = props.home ? WORDS.filter(({ href }) => href !== '/login') : WORDS;
   return (
     <nav
       className={styles.links}
@@ -78,7 +85,7 @@ function NavLinks(props: Navigation) {
       }}
     >
       <ProductDisclosure {...props} />
-      {WORDS.map(({ word, href }) => (
+      {links.map(({ word, href }) => (
         <a key={word} href={href} aria-current={pathname === href ? 'page' : undefined}>
           {word}
         </a>
@@ -94,30 +101,68 @@ function ProjectLinks({ close }: Pick<Navigation, 'close'>) {
       <a href={repository} aria-label="GitHub" title="GitHub" onClick={close}>
         <GitHubMark />
       </a>
-      <a href="https://browserwars.ai" aria-label="BrowserWars" title="BrowserWars" onClick={close}>
-        <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-          <path d="M0 28 7 9h7L7 28Zm10 0L19 4h7l-9 24Zm10 0 5-14h7l-5 14Z" />
-        </svg>
+      <a
+        href="https://browserwars.ai"
+        aria-label="BrowserWars benchmarks"
+        title="BrowserWars benchmarks"
+        onClick={close}
+      >
+        <Gauge aria-hidden="true" />
       </a>
     </div>
   );
 }
 
-/** The main action stays visible beside the small-screen menu trigger. */
-function NavActions({ state, toggle }: Navigation) {
+/** Keep all three actions in one keyboard sequence, even when the row moves below the wordmark. */
+function HomeActions({ close }: Pick<Navigation, 'close'>) {
+  return (
+    <>
+      <div className={styles.actions}>
+        <a className="btn btn--secondary" href="/login" onClick={close}>
+          Sign in
+        </a>
+        <a
+          className="btn btn--primary"
+          href={foundersCall}
+          data-track="cta_clicked"
+          data-track-label="header_founders"
+          onClick={close}
+        >
+          Meet the Founders
+          <Arrow />
+        </a>
+        <a className="btn btn--secondary" href="#download" onClick={close}>
+          <Download size={16} aria-hidden="true" />
+          Download
+        </a>
+      </div>
+      <ProjectLinks close={close} />
+    </>
+  );
+}
+
+/** Other public pages keep their existing booking link, including the secondary action on Tools. */
+function DemoLink() {
   const path = usePathname();
   const action = path === '/tools' || path?.startsWith('/tools/') ? 'btn--secondary' : 'btn--primary';
   return (
+    <a
+      className={`btn ${action} ${styles.demo}`}
+      href={foundersCall}
+      data-track="cta_clicked"
+      data-track-label="header_founders"
+    >
+      Book a demo
+      <Arrow />
+    </a>
+  );
+}
+
+/** Keep the shared menu trigger available beside the actions on smaller screens. */
+function NavActions({ state, toggle, close, home }: HeaderNavigation) {
+  return (
     <>
-      <a
-        className={`btn ${action} ${styles.demo}`}
-        href={foundersCall}
-        data-track="cta_clicked"
-        data-track-label="header_founders"
-      >
-        Book a demo
-        <Arrow />
-      </a>
+      {home ? <HomeActions close={close} /> : <DemoLink />}
       <button
         className={styles.toggle}
         type="button"
@@ -156,9 +201,8 @@ export function Nav({
           Skip to content
         </a>
         <OyaWordmark />
-        <NavLinks {...nav} />
-        {home && <ProjectLinks close={nav.close} />}
-        <NavActions {...nav} />
+        <NavLinks {...nav} home={home} />
+        <NavActions {...nav} home={home} />
       </div>
     </header>
   );

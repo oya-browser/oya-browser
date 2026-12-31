@@ -107,7 +107,7 @@ describe('landing page', () => {
         'Start with a prior authorization, eligibility check or claim-status lookup, and Oya saves the successful steps as a playbook you can replay with new inputs.',
       ),
     ).toBeTruthy();
-    const demos = screen.getAllByRole('link', { name: /Book a demo/ });
+    const demos = screen.getAllByRole('link', { name: /Book a demo|Meet the Founders/ });
     expect(demos.length).toBeGreaterThanOrEqual(3);
     expect(demos.every((a) => a.getAttribute('href') === foundersCall)).toBe(true);
     expect(screen.getByRole('link', { name: 'Start building' }).getAttribute('href')).toBe('/dashboard');
@@ -436,7 +436,7 @@ describe('landing page', () => {
 
   it.each([
     ['GitHub', 'https://github.com/oya-browser/oya-browser'],
-    ['BrowserWars', 'https://browserwars.ai'],
+    ['BrowserWars benchmarks', 'https://browserwars.ai'],
   ])('keeps the %s icon in the top header outside the collapsible menu', async (name, href) => {
     await page();
     const banner = within(screen.getByRole('banner'));
@@ -448,15 +448,34 @@ describe('landing page', () => {
     expect(link.closest('#main-links')).toBeNull();
   });
 
-  it('tabs through the icons between Sign in and Book a demo', async () => {
+  it('keeps three landing actions before the two project links in keyboard order', async () => {
     await page();
     const user = userEvent.setup();
     const banner = within(screen.getByRole('banner'));
     banner.getByRole('link', { name: 'Sign in' }).focus();
-    for (const name of ['GitHub', 'BrowserWars', 'Book a demo']) {
+    for (const name of ['Meet the Founders', 'Download', 'GitHub', 'BrowserWars benchmarks']) {
       await user.tab();
       expect(document.activeElement).toBe(banner.getByRole('link', { name }));
     }
+  });
+
+  it('keeps the login, booking and installer destinations and closes an expanded menu on download', async () => {
+    await page();
+    const banner = within(screen.getByRole('banner'));
+    const signIn = banner.getByRole('link', { name: 'Sign in' });
+    const meet = banner.getByRole('link', { name: 'Meet the Founders' });
+    const download = banner.getByRole('link', { name: 'Download' });
+    expect(signIn.getAttribute('href')).toBe('/login');
+    expect(meet.getAttribute('href')).toBe(foundersCall);
+    expect(meet.getAttribute('data-track-label')).toBe('header_founders');
+    expect(download.getAttribute('href')).toBe('#download');
+    expect(screen.getByRole('navigation', { name: 'Browser downloads' }).id).toBe('download');
+    expect([signIn, meet, download].every((link) => link.classList.contains('btn'))).toBe(true);
+    const menu = banner.getByRole('button', { name: 'Menu' });
+    fireEvent.click(menu);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(download);
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('keeps the main navigation focused and secondary destinations reachable in the footer and Product menu', async () => {
@@ -467,7 +486,6 @@ describe('landing page', () => {
       'Pricing',
       'Docs',
       'Security',
-      'Sign in',
     ]);
     expect(main.getByRole('link', { name: 'Pricing' }).getAttribute('href')).toBe('/pricing');
     fireEvent.click(screen.getByRole('button', { name: 'Product' }));

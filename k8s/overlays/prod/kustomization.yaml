@@ -65,3 +65,6 @@ patches:
 - path: cdp-route.yaml
 # Staged independently. See ../../warm-pool/README.md for activation and rollback.
 - path: worker-pool.yaml
+
+# Desktop feeds update independently after the server and Linux rollout.
+- path: desktop-downloads.yaml

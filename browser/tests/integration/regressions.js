@@ -92,26 +92,15 @@ const prodwf = fs.readFileSync(
   path.join(__dirname, '..', '..', '..', '.github', 'workflows', 'deploy-prod.yaml'),
   'utf8',
 );
-// Two halves now: the tag's own assets, and, for a release cut with
-// `release.sh --no-desktop`, which ships no macOS build, the same files
-// carried forward from the last release that had them. Miss either and mac
-// clients 404 on the feed and quietly stop updating.
-assert.ok(
-  /for pattern in [^\n]*'latest-mac\.yml' 'latest\.yml'/.test(prodwf),
-  'deploy must ship both supported desktop update feeds to /downloads or updates 404',
-);
-assert.ok(
-  /carry 'latest-mac\.yml'/.test(prodwf),
-  'deploy must carry latest-mac.yml forward when a release ships no desktop build',
-);
-assert.ok(
-  /for pattern in [^\n]*'\*\.zip'/.test(prodwf),
-  'deploy must ship the macOS zip to /downloads, Squirrel cannot use the dmg',
-);
-assert.ok(
-  /carry '\*-universal\.zip'/.test(prodwf),
-  'deploy must carry the macOS zip forward when a release ships no desktop build',
-);
+// A new tag has no installers at deploy time. Preserve both feeds now and update
+// them through the independently gated desktop release after deployment.
+assert.match(prodwf, /node k8s\/desktop\/carry\.mjs/);
+assert.match(prodwf, /gh workflow run release-desktop\.yaml/);
+assert.doesNotMatch(prodwf, /runs-on: (windows|macos)-latest/);
+const desktop = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/release-desktop.yaml'), 'utf8');
+for (const file of ['latest-mac.yml', 'latest.yml', 'universal.zip', 'universal.dmg', 'x64.exe']) {
+  assert.ok(desktop.includes(file), 'desktop release must stage ' + file);
+}
 assert.ok(
   build.artifactName && !/\$\{productName\}/.test(build.artifactName),
   'artifactName must not use productName, GitHub rewrites the spaces and every update 404s',
@@ -138,8 +127,11 @@ assert.strictEqual(pkg.scripts['dist:linux'], undefined);
 assert.strictEqual(build.win?.artifactName, 'Oya.Browser-${version}-x64.${ext}');
 
 const release = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'k8s', 'scripts', 'release.sh'), 'utf8');
-assert.ok(/latest-mac\.yml/.test(release), 'release.sh must publish latest-mac.yml');
-assert.ok(/gh release create[^\n]*SRC_ZIP/.test(release), 'release.sh must upload the update zip');
+assert.doesNotMatch(release, /dist:mac|SRC_ZIP|--local-mac|gh release upload/);
+assert.match(
+  release,
+  /gh release create "\$TAG" --verify-tag --title "Oya Browser \$TAG" --notes-file "\$NOTES_FILE"$/m,
+);
 
 // DAYTONA_SNAPSHOT must only ever name a snapshot that exists, or a deploy sends
 // cloud browsers to one that was never created. The prod workflow registers it,

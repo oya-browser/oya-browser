@@ -1,0 +1,17 @@
+# The desktop release workflow owns this optional map. Mount the directory so updates reach running pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+spec:
+  template:
+    spec:
+      volumes:
+      - name: desktop-channels
+        configMap:
+          name: oya-desktop-channels
+          optional: true
+      containers:
+      - name: server
+        volumeMounts:
+        - {name: desktop-channels, mountPath: /var/run/oya/desktop, readOnly: true}

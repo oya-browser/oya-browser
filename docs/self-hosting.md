@@ -402,9 +402,9 @@ credentials, URLs, page content and protocol session IDs. Batches are bounded an
 Offline use, queue limits, a changed workspace or shutdown can drop measurements. An interrupted
 session may have no close event. Reporting never blocks browser commands.
 
-New desktops include an optional, fixed failure reason on local tool events. For the first rollout,
-use the production workflow’s server-only deployment and verify it succeeds **before tagging** the
-desktop release. Installers can become available before a tag's server deployment completes.
+New desktops include an optional, fixed failure reason on local tool events. Upgrade self-hosted
+receivers before installing the desktop release. Hosted desktop builds begin after the production
+server and Linux browser deploy.
 Older receivers reject an entire batch containing the new field.
 Existing clients keep working with the updated receiver. In the 30-minute digest, each version’s failure
 rate divides errors and command timeouts by all local calls for that version. Confirmed expired waits

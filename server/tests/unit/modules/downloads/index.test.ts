@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 import { downloadFiles, downloadRoutes, latestInstaller } from '../../../../src/modules/downloads/index.ts';
+import { sample } from './sample.ts';
+import { installBundle } from '../../../../src/modules/downloads/repository.ts';
 import { Status } from '../../../../src/platform/http-status.ts';
 
 const dirs: string[] = [];
@@ -26,14 +28,14 @@ function folder(...names: string[]) {
 }
 
 /** Exercise the public addresses without following redirects to the real website. */
-async function request(dir: string, path: string, method = 'GET') {
+async function request(dir: string, path: string, method = 'GET', headers = {}) {
   const app = express().use('/download', downloadRoutes(dir)).use('/downloads', downloadFiles(dir));
   // On 127.0.0.1 itself: another program there could hold the same port as a wildcard listener, and answer instead.
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
     const port = (server.address() as any).port;
-    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, redirect: 'manual' });
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers, redirect: 'manual' });
     return {
       status: res.status,
       location: res.headers.get('location'),
@@ -99,6 +101,22 @@ describe('stable download addresses', () => {
     );
     assert.deepEqual(await get(dir, 'mac'), { status: 302, location: '/downloads/Oya.Browser-1.0.223-universal.dmg' });
     assert.deepEqual(await get(dir, 'windows'), { status: 302, location: '/downloads/Oya.Browser-1.0.223-x64.exe' });
+  });
+
+  it('switches the feed with the installer and retains range support for an in-flight older update', async () => {
+    const dir = folder();
+    const old = sample('mac', '1.0.9');
+    const next = sample('mac', '1.0.10');
+    await installBundle(dir, 'mac', old.feed, old.request);
+    const filename = '/downloads/Oya.Browser-1.0.9-universal.dmg';
+    writeFileSync(join(dir, 'Oya.Browser-1.0.10-universal.dmg'), 'staged');
+    assert.equal((await get(dir, 'mac')).location, filename);
+    await installBundle(dir, 'mac', next.feed, next.request);
+    assert.equal((await get(dir, 'mac')).location, '/downloads/Oya.Browser-1.0.10-universal.dmg');
+    assert.equal((await request(dir, '/downloads/latest-mac.yml')).body, next.feed);
+    const range = await request(dir, filename, 'GET', { range: 'bytes=1-2' });
+    assert.equal(range.status, Status.PARTIAL_CONTENT);
+    assert.equal(range.body, 'mg');
   });
 
   it('compares versions as numbers, not as text', async () => {

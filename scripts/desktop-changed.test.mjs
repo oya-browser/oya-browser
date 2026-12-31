@@ -37,23 +37,43 @@ function history(t) {
 }
 
 /** The script's answer for `tag` when the feed serves `served` (null: the feed cannot be read). */
-function answer(dir, tag, served) {
+function answer(dir, tag, served, windows = served) {
   const feed = join(dir, 'latest-mac.yml');
   if (served) writeFileSync(feed, `version: ${served}\nfiles: []\n`);
-  const env = { ...process.env, DESKTOP_FEED: served ? `file://${feed}` : 'file:///nonexistent/feed.yml' };
-  return execFileSync('bash', [SCRIPT, tag], { cwd: dir, env }).toString().trim();
+  const win = join(dir, 'latest.yml');
+  if (windows) writeFileSync(win, `version: ${windows}\nfiles: []\n`);
+  const env = {
+    ...process.env,
+    WINDOWS_FEED: `file://${win}`,
+    DESKTOP_FEED: served ? `file://${feed}` : 'file:///nonexistent/feed.yml',
+  };
+  return execFileSync('bash', [SCRIPT, tag], { cwd: dir, env }).toString().trim().split('\n');
 }
 
 test('builds the desktop when a release since the live one changed it, even if that release never shipped', (t) => {
-  assert.equal(answer(history(t), 'v1.0.3', '1.0.1'), 'changed=true');
+  assert.equal(answer(history(t), 'v1.0.3', '1.0.1').at(-1), 'changed=true');
 });
 
 test('skips the desktop when nothing in it changed since the live release', (t) => {
-  assert.equal(answer(history(t), 'v1.0.3', '1.0.2'), 'changed=false');
+  assert.equal(answer(history(t), 'v1.0.3', '1.0.2').at(-1), 'changed=false');
 });
 
 test('builds the desktop when the live version cannot be read or has no tag', (t) => {
   const dir = history(t);
-  assert.equal(answer(dir, 'v1.0.3', null), 'changed=true');
-  assert.equal(answer(dir, 'v1.0.3', '9.9.9'), 'changed=true');
+  assert.equal(answer(dir, 'v1.0.3', null).at(-1), 'changed=true');
+  assert.equal(answer(dir, 'v1.0.3', '0.0.9').at(-1), 'changed=true');
+});
+
+test('only the platform still behind needs signing when a release partially succeeded', (t) => {
+  const dir = history(t);
+  assert.deepEqual(answer(dir, 'v1.0.3', '1.0.2', '1.0.1'), ['mac=false', 'windows=true', 'changed=true']);
+  assert.deepEqual(answer(dir, 'v1.0.3', '1.0.1', '1.0.2'), ['mac=true', 'windows=false', 'changed=true']);
+});
+
+test('never rebuild a tag that is already installed or superseded', (t) => {
+  assert.deepEqual(answer(history(t), 'v1.0.3', '1.0.10', '1.0.3'), ['mac=false', 'windows=false', 'changed=false']);
+});
+
+test('a Windows CRLF feed for the deployed tag never starts a second signing job', (t) => {
+  assert.deepEqual(answer(history(t), 'v1.0.3', '1.0.3', '1.0.3\r'), ['mac=false', 'windows=false', 'changed=false']);
 });

@@ -1,19 +1,8 @@
 #!/bin/bash
-# Build browser, update download links, create GitHub release, tag and push.
-# Runs start to finish with no prompt. The tag's prod workflow publishes the
-# npm SDK (@oya-ai/browser) and CLI (@oya-ai/cli) at the same version.
-# Usage: ./release.sh [version] [--local-mac]
-#   ./release.sh             , auto-increments patch (v1.0.0 → v1.0.1)
-#   ./release.sh 1.2.0       , tags as v1.2.0
-#   ./release.sh --local-mac , build and notarize the macOS app on this Mac too
-#
-# Every desktop build, macOS included, runs in GitHub Actions on the tag: the
-# macOS job signs with the Developer ID certificate and notarizes from secrets
-# (MAC_CERTIFICATE_P12, MAC_CERTIFICATE_PASSWORD, APPLE_ID,
-# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID). --local-mac is the fallback for a
-# release that has to ship while those secrets are missing: the macOS app is then
-# built here, as it used to be, and attached to the release before CI runs.
-# --no-desktop is still accepted and now means the default.
+# Stamp and push a versioned release. CI deploys the server and Linux browser
+# before a separate workflow signs and publishes either desktop application.
+# Usage: ./release.sh [version]   (default: increment the latest patch)
+# --no-desktop remains accepted for existing callers.
 
 set -e
 
@@ -26,12 +15,10 @@ log_err()  { echo -e "\033[0;31m[ERR]\033[0m $1"; }
 
 # ── Determine version ──
 
-BUILD_DESKTOP=0
 VERSION_ARG=""
 for arg in "$@"; do
   case "$arg" in
-    --local-mac)  BUILD_DESKTOP=1 ;;
-    --no-desktop) BUILD_DESKTOP=0 ;;
+    --no-desktop) continue ;;
     -*)           log_err "Unknown option: $arg"; exit 1 ;;
     *)            VERSION_ARG="$arg" ;;
   esac
@@ -69,24 +56,6 @@ log_info "Version:    $VERSION"
 log_info "Branch:     $(git branch --show-current)"
 echo ""
 
-# ── Preflight: notarization credentials ──
-
-# The universal build takes ~5min and notarization runs at the very end, so a
-# revoked app-specific password used to cost a full build before surfacing.
-if [ "$BUILD_DESKTOP" = "1" ]; then
-log_info "Checking Apple notarization credentials"
-if ! xcrun notarytool history \
-  --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" \
-  >/dev/null 2>&1; then
-  log_err "Apple rejected APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID."
-  log_err "App-specific passwords are revoked whenever the Apple ID password changes."
-  log_err "Generate a new one at appleid.apple.com and update it in ~/.zshrc."
-  exit 1
-fi
-log_ok "Notarization credentials valid"
-echo ""
-fi
-
 log_info "Releasing $TAG"
 
 # ── Update browser/package.json version ──
@@ -122,69 +91,6 @@ node -e '
   }
 ' "$VERSION"
 
-# ── Build browser ──
-#
-# macOS only: Linux and Windows are built by GitHub Actions on the tag. This is
-# the slow step, and a release that does not touch browser/ does not need it.
-
-if [ "$BUILD_DESKTOP" = "0" ]; then
-  log_info "macOS, Windows and Linux are built, signed and attached by CI for this tag."
-else
-
-  log_info "Building browser app..."
-  cd "$ROOT/browser"
-
-  log_info "Building macOS DMG (universal)"
-  npm run dist:mac
-
-  cd "$ROOT"
-
-  # ── Copy macOS binary to server/downloads ──
-
-  log_info "Copying binaries to server/downloads/"
-  mkdir -p server/downloads
-
-  # build.artifactName already emits the dotted name the download links use.
-  SRC_DMG="browser/dist/Oya.Browser-${VERSION}-universal.dmg"
-  DST_DMG="server/downloads/Oya.Browser-${VERSION}-universal.dmg"
-
-  if [ -f "$SRC_DMG" ]; then
-    cp "$SRC_DMG" "$DST_DMG"
-    log_ok "Copied → $(basename "$DST_DMG")"
-  else
-    log_err "macOS DMG not found, check build output"
-    exit 1
-  fi
-
-  # Auto-update reads latest-mac.yml and downloads the zip; Squirrel.Mac cannot
-  # install from a DMG. Miss either and every client silently stops updating.
-  SRC_ZIP="browser/dist/Oya.Browser-${VERSION}-universal.zip"
-  SRC_YML="browser/dist/latest-mac.yml"
-  for f in "$SRC_ZIP" "$SRC_YML"; do
-    if [ ! -f "$f" ]; then
-      log_err "$(basename "$f") not found, auto-update would be dead on this release"
-      exit 1
-    fi
-  done
-  log_ok "Update feed ready: $(basename "$SRC_ZIP") + latest-mac.yml"
-
-
-  # ── Update download links in UI ──
-
-  log_info "Updating download links → $VERSION"
-
-  # Every page that links a binary, not just the landing page, the docs page was
-  # left out and sat three releases behind pointing at files CI no longer ships.
-  UI_PAGES="ui/src/app/page.tsx ui/src/app/docs/page.tsx"
-  for UI_PAGE in $UI_PAGES; do
-    if [ -f "$UI_PAGE" ]; then
-      sed -i.bak "s/Oya\.Browser-[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*-/Oya.Browser-${VERSION}-/g" "$UI_PAGE"
-      rm -f "${UI_PAGE}.bak"
-      log_ok "Updated $UI_PAGE"
-    fi
-  done
-fi
-
 # ── Commit, tag, push ──
 
 # Unreleased becomes this version, its heading linked to the GitHub release below.
@@ -193,11 +99,10 @@ NOTES_FILE="$(mktemp)"
 node scripts/changelog.mjs notes "$VERSION" > "$NOTES_FILE"
 log_ok "CHANGELOG.md stamped with $VERSION"
 
-log_info "Committing version bump and link updates"
+log_info "Committing release versions and notes"
 git add CHANGELOG.md browser/package.json browser/package-lock.json packages/sdk/package.json packages/cli/package.json package-lock.json \
   plugins/oya-browser/.claude-plugin/plugin.json server.json server/src/public/.well-known/mcp/server-card.json lhm.plugin.json
-for UI_PAGE in $UI_PAGES; do [ -f "$UI_PAGE" ] && git add "$UI_PAGE"; done
-git commit -m "release: $TAG, update versions and download links"
+git commit -m "release: $TAG, update versions and release notes"
 
 # An annotated tag carrying the release's notes, so `git show $TAG` says what changed.
 git tag -a "$TAG" -F "$NOTES_FILE"
@@ -206,28 +111,14 @@ log_ok "Tagged $TAG"
 git push origin "$(git branch --show-current)"
 # The annotated tag goes up before the release, which then uses it (--verify-tag).
 # Left to gh release create, the remote tag was a plain one made by GitHub, the push
-# of this annotated one was refused, and the tag lost its notes. CI starting on the
-# tag is fine: wait-release.sh holds it until the release below is published.
+# of this annotated one was refused, and the tag lost its notes. The release below receives
+# the signed desktop assets after the server and Linux rollout.
 git push origin "$TAG"
 log_ok "Pushed branch and tag; publishing the release"
 
-# ── Create GitHub release with binaries ──
-
-log_info "Creating GitHub release $TAG..."
-
-# With --no-desktop there are no local assets: CI attaches the Linux and
-# Windows builds to this release, and the macOS binary stays on the release
-# that last shipped one.
-if [ "$BUILD_DESKTOP" = "0" ]; then
-  gh release create "$TAG" --verify-tag --title "Oya Browser $TAG" --notes-file "$NOTES_FILE"
-  log_ok "GitHub release $TAG created (no desktop build in this one)"
-else
-  gh release create "$TAG" "$DST_DMG" "$SRC_ZIP" "$SRC_YML" --verify-tag \
-    --title "Oya Browser $TAG" \
-    --notes-file "$NOTES_FILE"
-  log_ok "GitHub release $TAG created with macOS binary and update feed"
-fi
-log_ok "Published release $TAG"
+# Only the verified, post-deployment desktop workflow may attach installers.
+gh release create "$TAG" --verify-tag --title "Oya Browser $TAG" --notes-file "$NOTES_FILE"
+log_ok "GitHub release $TAG created. Desktop builds follow a successful deployment."
 
 # ── SDK and CLI ──
 #
@@ -240,5 +131,7 @@ log_ok "Published release $TAG"
 # deploy uses it. If registration fails the deploy keeps the snapshot prod is
 # already running, read from the cluster, so nothing here waits on CI any more.
 
-log_ok "Released $TAG. CI builds the desktop apps, the images and the snapshot, then deploys:"
+log_ok "Published $TAG. CI deploys the server and Linux browser first, then requests the desktop release."
 log_info "  gh run watch \$(gh run list --workflow=deploy-prod.yaml --branch $TAG --limit 1 --json databaseId --jq '.[0].databaseId')"
+
+log_info "  gh run list --workflow=release-desktop.yaml --branch $TAG --limit 1"

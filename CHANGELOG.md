@@ -1,10 +1,18 @@
 # Changelog
 
-What changed in each Oya Browser release: the server, the desktop app, the SDK and the CLI ship together under one version. The same notes are published at [oyabrowser.com/release-notes](https://oyabrowser.com/release-notes).
+What changed in each Oya Browser release: the server, desktop apps, SDK and CLI share a release tag. Desktop updates follow the server and Linux deployment. The same notes are published at [oyabrowser.com/release-notes](https://oyabrowser.com/release-notes).
 
 Add what a change does under **Unreleased** as it lands. `make release` refuses to cut a release with nothing listed there, turns Unreleased into the new version linked to its GitHub release, and puts the same notes on the release and its tag.
 
 ## Unreleased
+
+### Changed
+
+- Moved macOS and Windows builds to a separate workflow that starts after the server and Linux browser deploy. Existing downloads stay available until the new installers and update feeds are verified. Retired the `release-local-mac` publishing shortcut so a local build cannot preempt the signed CI artifacts.
+
+### Security
+
+- Updated the browser, server, console and developer dependencies to address advisories in js-yaml, minimatch, glob, tar and semver.
 
 ## [1.0.426](https://github.com/oya-browser/oya-browser/releases/tag/v1.0.426) · 2026-12-30
 

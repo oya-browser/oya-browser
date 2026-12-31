@@ -109,8 +109,25 @@ Write what a change does under **Unreleased** in `CHANGELOG.md` as it lands. `ma
 refuses to cut a release with nothing listed there, turns Unreleased into the version, and puts
 the same notes on the tag and the GitHub release.
 
-`make release` tags and pushes; GitHub Actions then builds every desktop app, macOS included,
-and deploys. The macOS job signs and notarizes from five repository secrets:
+`make release` tags and pushes. **Deploy Prod (oyabrowser.com)** tests the tag and rolls out the
+server and Linux cloud browser. Only a successful tag deployment queues **Release desktop apps**.
+Manual server-only deployments skip it. Each platform compares its live feed against that tag,
+so a failed Windows build can be retried independently of a successful Mac build.
+
+For a desktop failure, use **Re-run failed jobs** in the desktop run. If the dispatch could not
+be confirmed, check Actions for an existing run first. To queue a missing run, use
+`gh workflow run release-desktop.yaml --ref "$TAG" -f revision="$COMMIT_SHA" -f production_run="$RUN_ID"`
+with the deployed version tag, full commit SHA and corresponding production run ID. The workflow
+checks the deployment and main-branch ancestry before signing. A tag with changed release assets
+cannot replace a published installer in place. Cut a new version for changed binaries.
+
+The production server retains the previous complete downloads in its image. The desktop
+publisher verifies the public GitHub assets and updates one key per platform in the
+`oya-desktop-channels` ConfigMap. The server checks the size and SHA-512 of every file, then
+switches the feed. Publication waits for the public feed and installer to match. A later
+deployment leaves this ConfigMap in place.
+
+The macOS job signs and notarizes using these repository secrets.
 
 | Secret | What it holds |
 |:---|:---|
@@ -120,8 +137,8 @@ and deploys. The macOS job signs and notarizes from five repository secrets:
 | `APPLE_APP_SPECIFIC_PASSWORD` | An app-specific password for it, from appleid.apple.com |
 | `APPLE_TEAM_ID` | The team the certificate belongs to |
 
-Until they are set, `make release-local-mac` builds and notarizes the macOS app on your own Mac,
-as releases used to.
+Set these before releasing macOS. `npm run dist:mac --prefix browser` still builds locally for
+testing. Only the post-deployment desktop workflow publishes the installers and updater feeds.
 
 Windows releases use Microsoft Artifact Signing Public Trust through GitHub OIDC. A paid
 eligible Azure subscription, validated legal publisher identity and active Public Trust

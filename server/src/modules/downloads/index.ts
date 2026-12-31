@@ -9,6 +9,8 @@ import { readdir } from 'node:fs/promises';
 import express, { Router, type Request, type Response } from 'express';
 import { notFound, sendError } from '../../platform/errors.ts';
 import { Status } from '../../platform/http-status.ts';
+import { installedVersion } from './repository.ts';
+export { followDesktopReleases } from './updates.ts';
 import { DOWNLOADS_DIR } from '../../platform/paths.ts';
 
 /** Each platform's installer, by the end of its file name. */
@@ -33,7 +35,16 @@ const filesIn = (dir: string) => readdir(dir).catch(() => [] as string[]);
 /** The newest installer for `platform` in `dir`, or null when there is none or the platform is unknown. */
 export async function latestInstaller(dir: string, platform: string): Promise<string | null> {
   if (!Object.hasOwn(SUFFIX, platform)) return null;
-  const installers = (await filesIn(dir)).filter((name) => name.endsWith(SUFFIX[platform]) && versionOf(name));
+  const names = await filesIn(dir);
+  const version = await installedVersion(dir, platform as 'windows' | 'mac').catch(() => null);
+  const committed = 'Oya.Browser-' + version + SUFFIX[platform];
+  if (version && names.includes(committed)) return committed;
+  return latestByName(names, platform);
+}
+
+/** Existing self-hosted directories may contain installers without update manifests. */
+function latestByName(names: string[], platform: string) {
+  const installers = names.filter((name) => name.endsWith(SUFFIX[platform]) && versionOf(name));
   return installers.reduce<string | null>(
     (best, name) => (!best || newer(versionOf(name), versionOf(best)) ? name : best),
     null,

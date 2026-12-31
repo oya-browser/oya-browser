@@ -1,6 +1,6 @@
 # Keyless GKE deploys from GitHub Actions
 
-`deploy-dev.yaml`, `deploy-prod.yaml` and `redeploy-prod.yaml` sign in to Google Cloud with
+`deploy-dev.yaml`, `deploy-prod.yaml`, `release-desktop.yaml` and `redeploy-prod.yaml` sign in to Google Cloud with
 Workload Identity Federation once the repository variable `GCP_WIF_PROVIDER` is set. Until then
 they fall back to the long-lived JSON key in the `GKE_SA_KEY` secret. These are the one-time
 steps that move them over, after which the key is deleted.
@@ -13,12 +13,13 @@ allowed one gets nothing.
 |:---|:---|:---|
 | `deploy-dev.yaml` | repository `oya-browser/oya-browser`, ref `refs/heads/main` | `github-dev` |
 | `deploy-prod.yaml` | same repository, environment `production`, ref `refs/tags/v*` | `github-prod` |
+| `release-desktop.yaml`, publish job | same repository, environment `production`, ref `refs/tags/v*` | `github-prod` |
 | `redeploy-prod.yaml` | same repository, environment `production`, this workflow file | `github-prod` |
 | `deploy-prod.yaml`, server-only dispatch | same repository, environment `production`, this workflow file run from `refs/heads/main` | `github-prod` |
 
-`redeploy-prod.yaml` is dispatched by hand from a branch, not a tag, so the prod provider also
-accepts that one workflow, and `deploy-prod.yaml` when its server-only mode is dispatched from `main`;
-every prod path still waits for an approver on the `production` environment.
+`redeploy-prod.yaml` and the server-only mode of `deploy-prod.yaml` need the branch exceptions
+shown above. Each production job follows the protection rules configured on the `production`
+environment. Only the desktop publish job needs GKE access to update the verified download feeds.
 
 ## 1. Fill in the values
 

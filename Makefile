@@ -73,11 +73,8 @@ deploy-dev: ## Push to main (triggers dev deploy)
 
 deploy-prod: release ## Tag and push (triggers prod deploy)
 
-release: ## Full release, no prompts: tag and push; CI builds every desktop app and publishes npm SDK + CLI (V=1.2.0 to pin the version)
+release: ## Tag and push, then deploy the server and Linux browser before desktop builds (V=1.2.0 to pin the version)
 	@./k8s/scripts/release.sh $(V)
-
-release-local-mac: ## Release, building and notarizing the macOS app on this Mac (fallback while CI signing secrets are missing)
-	@./k8s/scripts/release.sh --local-mac $(V)
 
 release-no-desktop: release ## Kept for muscle memory: every release now leaves the desktop builds to CI
 

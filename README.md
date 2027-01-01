@@ -20,11 +20,16 @@
 
 # Oya Browser
 
-Oya Browser is a HIPAA-compliant browser for healthcare and regulated work: an AI browser on your
-desktop, and an agentic browser your agents run in the cloud or self-hosted, with every action on a
-tamper-evident audit trail. An agent completes a task once in natural language; Oya records the
-steps as a playbook that replays deterministically, without calling a model, and repairs individual
-steps when a page changes. People can watch any session and take control at any time.
+Oya Browser is the browser for AI agents that **records a task once and replays it as Playwright
+code — with no LLM in the loop**. An agent completes a task in natural language; Oya saves it as a
+playbook you can read and diff. Later runs replay those steps with new inputs, and when a page
+changes Oya repairs just the broken step. It is also a full browser for agents — on your desktop,
+in Oya Cloud, or self-hosted — with stable identities, sealed logins, human takeover, and a
+tamper-evident audit trail for HIPAA and regulated work. People can watch any session and take
+control at any time.
+
+If Oya saves you a model call, **[star the repo](https://github.com/oya-browser/oya-browser)** so
+more people find it.
 
 This repository contains the community edition: the browser, the control plane, the web console,
 the CLI, and the SDKs: [TypeScript on npm](https://www.npmjs.com/package/@oya-ai/browser)

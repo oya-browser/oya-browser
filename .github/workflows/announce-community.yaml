@@ -1,0 +1,23 @@
+name: Post community update to Discord
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Message to post in the release channel
+        required: true
+        type: string
+
+jobs:
+  post:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          test -n "$WEBHOOK"
+          jq -n --arg content "$MESSAGE" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK" > /dev/null
